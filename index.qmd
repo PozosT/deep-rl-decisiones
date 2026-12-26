@@ -1,0 +1,23 @@
+---
+title: "Deep RL para la toma de decisiones"
+subtitle: "Departamento de Ingeniería Industrial · Universidad de los Andes"
+toc: false
+---
+
+Cuánto pedir, a quién admitir, qué producir o cómo repartir un recurso escaso son decisiones que se
+repiten sin saber qué va a pasar. Este curso enseña a construir reglas para tomarlas con aprendizaje
+por refuerzo profundo, a medir cuánto se puede confiar en ellas y a convertirlas en una
+recomendación.
+
+## Esta semana
+
+[**Semana 1. Decidir hoy pensando en mañana**](semanas/s01/index.qmd). Empiece por la
+[lectura para hacer sin IA](semanas/s01/lectura.qmd). Necesita 25 minutos, lápiz y papel.
+
+## Qué hay en el sitio
+
+| Pieza | Para qué sirve |
+|:--|:--|
+| [Libro](semanas/index.qmd) | La lectura corta, el capítulo interactivo, las diapositivas y el bono de cada semana |
+| [Ejercicios](ejercicios.qmd) | La app donde usted practica, ve sus errores y sabe qué repasar |
+| [Programa](programa.qmd) | Calendario, evaluación, bonos y reglas para usar la IA |

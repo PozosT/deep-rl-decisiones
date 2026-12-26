@@ -1,0 +1,29 @@
+---
+title: "S01 · Decidir hoy pensando en mañana"
+subtitle: "Decisión secuencial y programación dinámica"
+toc: false
+---
+
+Una unidad hospitalaria decide cada mañana a cuántos pacientes programados admite, sin saber
+cuántas urgencias llegarán. Una regla que cuida el día de hoy puede resultar peor, usada
+durante un año, que no pensar en las urgencias. Esta semana se aprende a escribir ese problema, a calcular la mejor regla
+y a decir de qué supuestos depende.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura para hacer sin IA](lectura.qmd), unos 25 minutos, con lápiz y papel. Después, la [comprobación](../../app/index.html#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga las respuestas que escribió en las pausas de la lectura. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html#modelamiento) y de [implementación](../../app/index.html#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 2 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Al terminar la semana
+
+- Identificar el estado, la decisión, la información exógena, la transición y el objetivo de un
+  problema descrito en palabras.
+- Decir si un estado cumple la propiedad de Markov, y qué le falta cuando no la cumple.
+- Calcular a mano una actualización de Bellman y evaluar una política pequeña.
+- Programar la iteración de valor y saber cuándo detenerla.
+- Explicar por qué la mejor decisión de hoy puede ser distinta de la que minimiza el costo de hoy.

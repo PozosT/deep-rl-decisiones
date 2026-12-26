@@ -1,0 +1,19 @@
+/* El fondo de los paneles queda claro también en el tema oscuro. */
+[data-panel] { background: #fff; color: #1f2933; border: 1px solid #cfd8e3; border-radius: 8px; padding: .8rem 1rem .5rem; margin: 1.4rem 0; }
+[data-panel] .controles { display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; margin-bottom: .6rem; align-items: center; }
+[data-panel] .control { display: flex; align-items: center; gap: .5rem; font-size: .95rem; }
+[data-panel] .control output { min-width: 2.2em; font-weight: 700; }
+[data-panel] input[type=range] { width: 150px; accent-color: #1f4e79; }
+[data-panel] .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1rem; align-items: start; }
+[data-panel] .rotulo { font-weight: 700; margin: 0 0 .3rem; font-size: .95rem; }
+[data-panel] .lectura-panel { margin: .4rem 0; font-size: .97rem; }
+[data-panel] table { font-size: .93rem; border-collapse: collapse; color: #1f2933; }
+[data-panel] th, [data-panel] td { padding: .25rem .8rem .25rem 0; border-bottom: 1px solid #e3e8ee; text-align: left; color: #1f2933; }
+[data-panel] button { background: #f6f8fa; color: #1f2933; border: 1px solid #9aa5b1; border-radius: 5px; padding: .3rem .8rem; font-size: .95rem; cursor: pointer; }
+[data-panel] svg { font-family: inherit; display: block; }
+.reveal [data-panel] { font-size: 21px; padding: .5rem .9rem .3rem; margin: .3rem 0; }
+.reveal [data-panel] p { margin: .2rem 0; }
+.reveal [data-panel] svg { max-height: 400px; }
+.reveal [data-panel] .dos svg { max-height: 430px; }
+.reveal [data-panel] .control, .reveal [data-panel] .rotulo, .reveal [data-panel] .lectura-panel, .reveal [data-panel] button { font-size: 19px; }
+.reveal [data-panel] table { font-size: 18px; }

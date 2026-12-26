@@ -1,0 +1,26 @@
+---
+title: "Ejercicios"
+toc: false
+---
+
+Los ejercicios se hacen en la [app del curso](app/index.html). Hay de **modelamiento**, en los que se pasa
+de un problema en palabras a un modelo, y de **implementación**, en los que se programa en Python
+dentro del navegador, sin instalar nada.
+
+Cada vez que usted revisa una respuesta, la app guarda el intento, le explica el error y le indica
+qué sección del libro repasar. Puede intentarlo las veces que quiera. Equivocarse no baja la nota.
+
+| Semana | Lectura | Modelamiento | Implementación |
+|:--|:-:|:-:|:-:|
+| S01 · Decidir hoy pensando en mañana | [3 preguntas](app/index.html#lectura) | [8 ejercicios](app/index.html#modelamiento) | [5 ejercicios](app/index.html#implementacion) |
+
+## Su registro
+
+El registro queda en su navegador y no se envía a ningún lugar. En «Mi registro» lo puede ver, y
+descargarlo para entregarlo donde indique la profesora. Si cambia de computador, abra allí el
+archivo que descargó y continúe.
+
+## Ejercicios a mano
+
+Cada semana trae además un [bono](semanas/s01/bono.qmd) opcional que se resuelve con lápiz y papel, y se
+presenta en el horario de atención ante el monitor.

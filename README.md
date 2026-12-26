@@ -1,0 +1,61 @@
+# Deep RL para la toma de decisiones
+
+Material del curso de aprendizaje por refuerzo profundo aplicado. Departamento de Ingeniería
+Industrial, Universidad de los Andes.
+
+La semana 1 está completa y sirve de modelo para las demás.
+
+| Pieza | Dónde está |
+|---|---|
+| Lectura sin IA para el comienzo de la semana | `semanas/s01/lectura.qmd` |
+| Capítulo del libro interactivo | `semanas/s01/capitulo.qmd` |
+| Diapositivas de clase en HTML | `semanas/s01/diapositivas.qmd` |
+| Ejercicios a mano para el bono | `semanas/s01/bono.qmd` |
+| App de ejercicios | `app/`, con los ejercicios de cada semana en `app/semanas/` |
+| Tablero para leer los registros de los estudiantes | `app/tablero.html` |
+
+## Ver el curso en su computador
+
+Necesita [Quarto](https://quarto.org), Python 3.11 o posterior y Node.
+
+```bash
+pip install -r requirements.txt
+bash app/instalar_pyodide.sh   # una sola vez
+quarto preview
+```
+
+La app necesita un servidor web, así que `quarto preview` funciona y abrir el archivo con doble clic no.
+En las diapositivas, la tecla `F` pasa a pantalla completa, `E` prepara la versión para PDF y `M` abre el menú.
+
+## Publicar
+
+El flujo `.github/workflows/publicar.yml` prueba la app, construye el sitio y lo publica con cada cambio en
+`main`. Antes hay que escoger **GitHub Actions** en Settings → Pages. Con una cuenta gratuita de GitHub,
+Pages exige que el repositorio sea público.
+
+## Agregar una semana
+
+1. Copie `semanas/s01/` como `semanas/s02/` y reemplace el contenido.
+2. Agregue las páginas al menú en `_quarto.yml` y en `semanas/index.qmd`.
+3. Escriba los ejercicios en `app/semanas/s02.js` con el formato de `s01.js` y cárguelo en `app/index.html` y
+   `app/tablero.html`. La app abre la semana que indica la dirección, por ejemplo `app/index.html?semana=s02`.
+   Cada ejercicio declara la solución y los errores que se esperan, cada uno con la explicación y el tema
+   que se debe repasar.
+4. Ejecute las pruebas y `quarto render`, y guarde también los cambios de `_freeze/`.
+
+```bash
+node --test pruebas/prueba_unidad.cjs pruebas/prueba_app.cjs
+python pruebas/prueba_codigo.py
+```
+
+## Registros de los estudiantes
+
+La app no tiene servidor. Los intentos quedan en el navegador de cada estudiante, que los descarga y los
+entrega. El tablero lee esos archivos en el computador de la profesora y no los envía a ningún lugar.
+
+Las respuestas de la app se pueden encontrar en el código fuente. Por eso la app sirve para practicar y no
+para calificar.
+
+## Soluciones
+
+Las soluciones del bono y las guías del monitor no se guardan en este repositorio.

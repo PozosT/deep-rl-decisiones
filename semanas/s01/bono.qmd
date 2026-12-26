@@ -1,0 +1,43 @@
+---
+title: "Bono"
+subtitle: "S01 · Para resolver a mano"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. Los números están escogidos para que las cuentas salgan a mano. El monitor le pedirá que
+explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+El valor del bono está en el [programa](../../programa.qmd#bonos).
+
+## Ejercicio 1. Los dos últimos kits
+
+Un equipo de socorro tiene **dos** kits médicos y sabe que antes del relevo recibirá exactamente **tres**
+solicitudes, una tras otra. Cada solicitud es grave o leve con probabilidad 1/2, sin relación con
+las anteriores. Un kit entregado a una solicitud grave vale 10 y a una leve vale 4. El equipo
+conoce la gravedad cuando recibe la solicitud, decide si entrega un kit y no puede cambiar de
+opinión después. Los kits que sobran no valen nada. Se quiere el mayor valor esperado.
+
+a. Escriba el estado, la decisión, la información exógena y la transición. Tenga cuidado con el
+   momento en que se conoce la gravedad.
+b. Sea $V_n(k)$ el valor esperado cuando faltan $n$ solicitudes y quedan $k$ kits, antes de conocer la
+   gravedad de la siguiente. Escriba la ecuación que relaciona $V_n(k)$ con $V_{n-1}(k)$ y $V_{n-1}(k-1)$.
+c. Calcule $V_1(1)$, $V_2(1)$, $V_2(2)$ y $V_3(2)$, y diga qué se hace con cada tipo de solicitud en cada caso.
+d. ¿Cuánto se gana frente a entregar un kit a cada solicitud hasta que se acaben?
+e. La primera solicitud es leve. Explique, sin usar los números de la parte (c), por qué
+   rechazarla no hace perder ningún kit y por qué la respuesta no cambia si una entrega leve vale 9.
+
+## Ejercicio 2. Operar o cargar
+
+Un dron de reparto empieza cada turno con la batería **alta** o **baja**. Con batería alta siempre opera,
+no cuesta nada y termina el turno con la batería baja con probabilidad 1/4. Con batería baja hay dos
+decisiones. *Operar* cuesta 4 por las entregas que se demoran, y la batería sigue baja. *Cargar* cuesta
+6 por las entregas que se pierden, y el turno siguiente empieza con batería alta. Se minimiza el
+costo descontado con $\gamma = 0{,}8$.
+
+a. ¿Qué decide quien solo mira el costo del turno actual?
+b. Escriba las dos ecuaciones de Bellman de la política «operar siempre» y resuélvalas.
+c. Haga un paso de mejora. ¿Cambia la decisión con batería baja?
+d. Evalúe la política nueva y compruebe que es óptima.
+e. ¿Hasta qué costo de cargar convendría seguir cargando?

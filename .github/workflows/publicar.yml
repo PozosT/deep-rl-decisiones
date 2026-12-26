@@ -1,0 +1,60 @@
+name: Publicar el sitio en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Las salidas del código están congeladas en _freeze/; Python solo se usa
+      # si alguna página cambió y no se volvió a renderizar localmente.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+
+      # Python para el navegador, que usa la app de ejercicios
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar Pyodide
+        run: bash app/instalar_pyodide.sh
+
+      - name: Probar la app y los modelos
+        run: |
+          node --test pruebas/prueba_unidad.cjs pruebas/prueba_app.cjs
+          python pruebas/prueba_codigo.py
+
+      - name: Renderizar
+        run: quarto render
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4

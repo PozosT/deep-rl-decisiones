@@ -1,0 +1,74 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+  resources:
+    - "app/**"
+    - "interactivos/**"
+
+lang: es
+
+execute:
+  freeze: auto
+  echo: true
+  warning: false
+
+bibliography: referencias.bib
+
+website:
+  title: "Deep RL para la toma de decisiones"
+  description: "Departamento de Ingeniería Industrial · Universidad de los Andes"
+  search: true
+  page-navigation: true
+  back-to-top-navigation: true
+  navbar:
+    left:
+      - href: index.qmd
+        text: Inicio
+      - href: programa.qmd
+        text: Programa
+      - href: semanas/index.qmd
+        text: Libro
+      - href: ejercicios.qmd
+        text: Ejercicios
+  sidebar:
+    - id: libro
+      title: Libro del curso
+      style: docked
+      contents:
+        - semanas/index.qmd
+        - section: "S01 · Decidir hoy pensando en mañana"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s01/index.qmd
+            - text: "Lectura sin IA"
+              href: semanas/s01/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s01/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono a mano"
+              href: semanas/s01/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s01/diapositivas.qmd
+  page-footer:
+    left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
+    right: "Alejandra Tabares Pozos"
+
+format:
+  html:
+    theme:
+      light: [cosmo, estilos/claro.scss]
+      dark: [cosmo, estilos/claro.scss, estilos/oscuro.scss]
+    toc: true
+    toc-title: "En esta página"
+    number-sections: false
+    html-math-method: mathjax
+    code-copy: true
+    code-overflow: wrap
+    fig-align: center
+    fig-width: 7
+    fig-height: 4
+    link-external-newwindow: true
+    include-in-header: estilos/fuentes.html

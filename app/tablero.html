@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tablero de registros</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><strong>Tablero de registros</strong><nav><a href="../index.html">Volver al curso</a></nav></header>
+<main>
+<h1>Qué intentó el grupo y en qué se equivocó</h1>
+<p>Escoja los archivos que entregaron los estudiantes. Se leen en este computador y no se envían a ningún lugar.</p>
+<p><input type="file" id="archivos" accept=".json" multiple aria-label="Archivos de registro"></p>
+<div id="salida" aria-live="polite"></div>
+</main>
+<script src="motor.js"></script>
+<script src="semanas/s01.js"></script>
+<script src="tablero.js"></script>
+</body>
+</html>
