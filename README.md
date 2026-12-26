@@ -7,7 +7,7 @@ La semana 1 está completa y sirve de modelo para las demás.
 
 | Pieza | Dónde está |
 |---|---|
-| Lectura sin IA para el comienzo de la semana | `semanas/s01/lectura.qmd` |
+| Lectura de dos páginas, sin IA, para el comienzo de la semana | `semanas/s01/lectura.qmd` |
 | Capítulo del libro interactivo | `semanas/s01/capitulo.qmd` |
 | Diapositivas de clase en HTML | `semanas/s01/diapositivas.qmd` |
 | Ejercicios a mano para el bono | `semanas/s01/bono.qmd` |
@@ -32,6 +32,15 @@ En las diapositivas, la tecla `F` pasa a pantalla completa, `E` prepara la versi
 El flujo `.github/workflows/publicar.yml` prueba la app, construye el sitio y lo publica con cada cambio en
 `main`. Antes hay que escoger **GitHub Actions** en Settings → Pages. Con una cuenta gratuita de GitHub,
 Pages exige que el repositorio sea público.
+
+## Imprimir la lectura
+
+La versión de dos páginas se compila con LaTeX y se guarda junto a la lectura.
+
+```bash
+quarto render semanas/s01/lectura.qmd --profile impreso --to pdf
+cp _impreso/semanas/s01/lectura.pdf semanas/s01/lectura.pdf
+```
 
 ## Agregar una semana
 

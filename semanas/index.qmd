@@ -3,11 +3,11 @@ title: "Libro del curso"
 toc: false
 ---
 
-Cada semana trae una lectura corta para hacer sin IA, un capítulo con paneles interactivos, las
+Cada semana trae una lectura de dos páginas para hacer sin IA, un capítulo con paneles interactivos, las
 diapositivas de la clase, ejercicios en la app y un bono a mano.
 
 | Semana | Tema | Lectura | Capítulo | Diapositivas | Bono |
 |:--|:--|:-:|:-:|:-:|:-:|
-| [S01](s01/index.qmd) | Decidir hoy pensando en mañana | [Leer](s01/lectura.qmd) | [Abrir](s01/capitulo.qmd) | [Ver](s01/diapositivas.qmd) | [Resolver](s01/bono.qmd) |
+| [S01](s01/index.qmd) | Decisión secuencial y programación dinámica | [Leer](s01/lectura.qmd) | [Abrir](s01/capitulo.qmd) | [Ver](s01/diapositivas.qmd) | [Resolver](s01/bono.qmd) |
 
 Las demás semanas se publican a medida que avanza el semestre.

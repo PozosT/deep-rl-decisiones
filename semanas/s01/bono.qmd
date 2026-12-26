@@ -1,17 +1,18 @@
 ---
 title: "Bono"
-subtitle: "S01 · Para resolver a mano"
+subtitle: "S01 · Decisión secuencial y programación dinámica"
 toc: false
 ---
 
 Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
 resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
-dispositivo. Los números están escogidos para que las cuentas salgan a mano. El monitor le pedirá que
+dispositivo. El monitor le pedirá que
 explique un paso y le cambiará un dato. Puede presentar uno o los dos.
 
-El valor del bono está en el [programa](../../programa.qmd#bonos).
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
 
-## Ejercicio 1. Los dos últimos kits
+## Ejercicio 1
 
 Un equipo de socorro tiene **dos** kits médicos y sabe que antes del relevo recibirá exactamente **tres**
 solicitudes, una tras otra. Cada solicitud es grave o leve con probabilidad 1/2, sin relación con
@@ -28,7 +29,7 @@ d. ¿Cuánto se gana frente a entregar un kit a cada solicitud hasta que se acab
 e. La primera solicitud es leve. Explique, sin usar los números de la parte (c), por qué
    rechazarla no hace perder ningún kit y por qué la respuesta no cambia si una entrega leve vale 9.
 
-## Ejercicio 2. Operar o cargar
+## Ejercicio 2
 
 Un dron de reparto empieza cada turno con la batería **alta** o **baja**. Con batería alta siempre opera,
 no cuesta nada y termina el turno con la batería baja con probabilidad 1/4. Con batería baja hay dos
@@ -36,7 +37,7 @@ decisiones. *Operar* cuesta 4 por las entregas que se demoran, y la batería sig
 6 por las entregas que se pierden, y el turno siguiente empieza con batería alta. Se minimiza el
 costo descontado con $\gamma = 0{,}8$.
 
-a. ¿Qué decide quien solo mira el costo del turno actual?
+a. ¿Qué decisión tiene el menor costo en el turno actual con la batería baja?
 b. Escriba las dos ecuaciones de Bellman de la política «operar siempre» y resuélvalas.
 c. Haga un paso de mejora. ¿Cambia la decisión con batería baja?
 d. Evalúe la política nueva y compruebe que es óptima.

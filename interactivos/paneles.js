@@ -97,8 +97,8 @@
       });
       graf.replaceChildren(g);
       lee.textContent = est.fut
-        ? `Contando el futuro conviene admitir a ${mejor.a}. El costo descontado desde este estado es ${num(min)}.`
-        : `Mirando solo el día de hoy conviene admitir a ${mejor.a}, con un costo esperado de ${num(min)}.`;
+        ? `Con el costo de hoy y el futuro, conviene admitir a ${mejor.a}. El costo descontado desde este estado es ${num(min)}.`
+        : `Con el costo de hoy solamente, conviene admitir a ${mejor.a}, con un costo esperado de ${num(min)}.`;
     }
     pintar();
   };
@@ -137,7 +137,7 @@
       op.pi.forEach((f, o) => f.forEach((a, w) => { if (a !== base.pi[o][w]) dif++; }));
       g.replaceChildren(mapa(op.pi, { titulo: "Política óptima", max: 8, marca: (o, w) => op.pi[o][w] !== base.pi[o][w] }));
       const c0 = U.costoDiario(op.m, op.pi);
-      const filas = [["Óptima", c0]].concat([0, 1, 2, 3].map(r => [`Reservar ${r}`, U.costoDiario(op.m, U.reserva(op.m, r))]), [["Mirar solo hoy", U.costoDiario(op.m, U.miope(op.m))]]);
+      const filas = [["Óptima", c0]].concat([0, 1, 2, 3].map(r => [`Reservar ${r}`, U.costoDiario(op.m, U.reserva(op.m, r))]), [["Miope", U.costoDiario(op.m, U.miope(op.m))]]);
       const cuerpo = el("tbody"); filas.forEach(([n, c]) => cuerpo.append(el("tr", {}, [el("td", { texto: n }), el("td", { texto: num(c) }), el("td", { texto: n === "Óptima" ? "" : "+" + num(100 * (c / c0 - 1), 1) + " %" })])));
       tabla.replaceChildren(el("p", { class: "rotulo", texto: "Costo promedio por día" }),
         el("table", {}, [el("thead", {}, [el("tr", {}, ["Regla", "Costo", "Exceso"].map(t => el("th", { texto: t })))]), cuerpo]));
@@ -148,7 +148,7 @@
 
   // 4. Tres reglas frente al mismo escenario.
   paneles.simulacion = function (caja) {
-    const op = U.optimo(), reglas = [["Óptima", op.pi, VERDE], ["Sin reserva", U.reserva(op.m, 0), ROJO], ["Mirar solo hoy", U.miope(op.m), OCRE]];
+    const op = U.optimo(), reglas = [["Óptima", op.pi, VERDE], ["Sin reserva", U.reserva(op.m, 0), ROJO], ["Miope", U.miope(op.m), OCRE]];
     let semilla = 1; const dias = 120, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
     const b = el("button", { type: "button", texto: "Otro escenario" });
     b.addEventListener("click", () => { semilla++; pintar(); });
@@ -167,7 +167,7 @@
       tr.forEach((t, i) => svg.append(s("path", { d: "M" + X(0) + "," + Y(0) + t.map((d, k) => `L${X(k + 1)},${Y(d.acum)}`).join(""), fill: "none", stroke: reglas[i][2], "stroke-width": 2 })));
       fin.forEach(f => svg.append(s("text", { x: an - xd + 6, y: f.y + 4, "font-size": 12, fill: reglas[f.i][2], "font-weight": 700 }, `${reglas[f.i][0]}`)));
       g.replaceChildren(svg);
-      lee.textContent = `Escenario ${semilla}. Costo acumulado en ${dias} días: ` + tr.map((t, i) => `${reglas[i][0].toLowerCase()} ${num(t[dias - 1].acum, 0)}`).join(", ") + ". Las tres reglas reciben las mismas urgencias y los mismos programados.";
+      lee.textContent = `Escenario ${semilla}. Costo acumulado en ${dias} días: ` + tr.map((t, i) => `${reglas[i][0].toLowerCase()} ${num(t[dias - 1].acum, 0)}`).join(", ") + ". Las tres políticas reciben las mismas urgencias y los mismos programados.";
     }
     pintar();
   };

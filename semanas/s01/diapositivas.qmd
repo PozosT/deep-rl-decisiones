@@ -1,5 +1,5 @@
 ---
-title: "Decidir hoy pensando en mañana"
+title: "Decisión secuencial y programación dinámica"
 subtitle: "Deep RL para la toma de decisiones · Semana 1"
 author: "Alejandra Tabares Pozos"
 format:
@@ -41,29 +41,30 @@ c_r = {r: costo(u.reserva(r)) for r in range(4)}
 assert mi[7, 5] == 0 and pi[7, 5] == 2 and c_mio > c_r[0] > c_r[2] > c_r[1] > c_opt
 ```
 
-## Objetivo de la clase
+## Plan de la sesión
 
 Al terminar, usted pasa de la descripción de un sistema a un modelo de decisión secuencial, calcula
-la mejor política y dice de qué supuestos depende.
+la política óptima e identifica los supuestos de los que depende.
 
-Una sola pregunta recorre la clase: **¿a cuántos pacientes admitir esta mañana?**
+La clase resuelve el problema de la lectura, **a cuántos pacientes admitir cuando la unidad amanece con siete
+camas ocupadas y cinco pacientes en la lista**.
 
-| Parte | Qué se construye | Minutos |
-|:--|:--|:-:|
-| 1 | El modelo: qué se sabe, qué se decide y qué llega después | 45 |
-| 2 | El valor de una regla usada muchas veces | 35 |
-| 3 | La ecuación de la mejor regla | 35 |
-| 4 | Dos algoritmos para resolverla | 35 |
-| 5 | La decisión, y cuánto confiar en ella | 30 |
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Modelo de decisión: estado, decisión, información exógena, transición y costo | 45 |
+| 2 | Evaluación de una política: valor y ecuación de Bellman | 35 |
+| 3 | Política óptima: ecuación de optimalidad y demostración | 35 |
+| 4 | Iteración de valor e iteración de política | 35 |
+| 5 | Recomendación y sensibilidad a los supuestos | 30 |
 
 ::: {.notes}
 Dejar una pausa de diez minutos después de la parte 2 y recortarla de las partes 3 y 4.
 :::
 
-## Una mañana en la unidad
+## El problema: admisión diaria en una unidad de 10 camas
 
-Son las siete de la mañana. La unidad tiene **10 camas, 7 ocupadas, y 5 pacientes en la lista de
-espera**. En promedio llega una urgencia al día.
+A las siete de la mañana la unidad tiene **7 camas ocupadas de 10 y 5 pacientes en la lista de espera**. En
+promedio llegan una urgencia y dos pacientes programados al día.
 
 - Cada paciente que sigue en espera cuesta **1**.
 - Cada urgencia que se remite a otro hospital cuesta **15**.
@@ -72,37 +73,29 @@ espera**. En promedio llega una urgencia al día.
 La unidad de medida es un *día de espera de un paciente*.
 
 ::: {.caso}
-¿Qué número escribió en la primera pausa de la lectura? ¿Qué información usó para escogerlo?
+Pregunta 1 de la lectura: ¿a cuántos pacientes admitiría usted, y por qué?
 :::
 
 ::: {.notes}
-Anotar en el tablero cuántos dijeron 0, 1, 2 y 3. Se vuelve a este conteo al final.
+Anotar en el tablero cuántos dijeron 0, 1, 2 y 3. Comparar con la recomendación al final.
 :::
 
-# 1. El modelo
+# 1. Modelo de decisión
 
-## Todo problema secuencial tiene cinco elementos
-
-::: {.enlace}
-Para responder con argumentos hay que escribir primero qué hay en el problema.
-:::
+## Elementos de un problema de decisión secuencial
 
 | Elemento | Pregunta | En la unidad |
 |:--|:--|:--|
 | Estado $S_t$ | ¿Qué hay que saber hoy para decidir? | Camas ocupadas $o$, pacientes en espera $w$ |
 | Decisión $a_t$ | ¿Qué se controla? | Cuántos programados admitir |
 | Información exógena $W_{t+1}$ | ¿Qué se conoce después? | Urgencias $U$, altas $D$, programados nuevos $N$ |
-| Transición | ¿Cómo se llega a mañana? | Dos ecuaciones |
+| Transición | ¿Cómo se calcula el estado siguiente? | Una ecuación para $o$ y otra para $w$ |
 | Objetivo | ¿Qué se minimiza y por cuánto tiempo? | Espera, remisión y lista llena |
 
-Este es el marco de @powell2022. Sirve igual para inventarios, producción, rutas, portafolios o
-ayuda en una emergencia.
+La clasificación es la de @powell2022 y se usará en todos los problemas del curso, de inventarios, producción,
+logística, finanzas, salud y desastres.
 
-## La decisión se toma antes de conocer el día
-
-::: {.enlace}
-El orden de los hechos hace parte del modelo.
-:::
+## Orden de los eventos en un día
 
 ```{=html}
 <svg viewBox="0 0 1100 230" style="width:100%" role="img" aria-label="Orden de los hechos en un día">
@@ -114,37 +107,37 @@ El orden de los hechos hace parte del modelo.
 <g font-weight="700"><text x="130" y="78">Estado (o, w)</text><text x="350" y="78">Decisión a</text><text x="700" y="78">Información exógena</text><text x="1000" y="78">Estado (o′, w′)</text></g>
 <text x="130" y="150">7:00 a. m.</text><text x="350" y="150">7:30 a. m.</text><text x="560" y="150">urgencias U</text><text x="700" y="150">altas D</text><text x="840" y="150">nuevos N</text><text x="1000" y="150">mañana, 7:00</text>
 <line x1="455" y1="40" x2="455" y2="200" stroke="#c0392b" stroke-dasharray="7 6" stroke-width="2"/>
-<text x="455" y="222" fill="#c0392b" font-size="20">a la derecha, nadie lo conoce al decidir</text>
+<text x="455" y="222" fill="#c0392b" font-size="20">a la derecha, lo que se desconoce al decidir</text>
 </g></svg>
 ```
 
 ::: {.caso}
-«Admitir a todos los que quepan después de atender las urgencias de hoy» da un resultado excelente en
-una simulación. ¿Por qué la jefe de la unidad no la puede usar?
+Un analista simula la regla «admitir a todos los que quepan después de atender las urgencias de hoy» y
+obtiene un costo muy bajo. ¿Por qué no se puede usar en la unidad?
 :::
 
-## El estado debe bastar para predecir
+## Variable de estado y propiedad de Markov
 
 ::: {.definicion}
 **Propiedad de Markov.** Dados $S_t$ y $a_t$, la distribución de $S_{t+1}$ y del costo no depende de lo que
 ocurrió antes de $t$.
 :::
 
-Aquí cada paciente sale con probabilidad 0,4 cada día, sin importar cuánto lleva hospitalizado. Por eso
-basta **contar** las camas ocupadas.
+En el modelo, cada paciente recibe el alta con probabilidad 0,4 cada día, sin importar cuánto lleva
+hospitalizado. Por eso el estado solo necesita el número de camas ocupadas.
 
 ::: {.caso}
-Los médicos dicen que casi nadie sale en los dos primeros días. Dos unidades tienen siete camas
-ocupadas. En una, los siete pacientes ingresaron ayer. En la otra, hace una semana. ¿Cuál tendrá más
-camas mañana? ¿Qué le falta al estado?
+Pregunta 3 de la lectura. Suponga que casi nadie recibe el alta en los dos primeros días. Dos unidades tienen siete camas
+ocupadas. En una, los siete pacientes ingresaron ayer; en la otra, hace una semana. ¿Cuál tendrá más
+camas libres mañana? ¿Qué hay que agregar al estado?
 :::
 
 ::: {.notes}
-Respuesta: cuántos llevan un día, cuántos dos y cuántos tres o más. El estado crece, y ese es el precio
-de un modelo más fiel.
+Respuesta: cuántos llevan un día, cuántos dos y cuántos tres o más. El número de estados
+crece.
 :::
 
-## La transición sigue el orden del día
+## Ecuaciones de transición
 
 Con $0 \le a \le \min(w,\,10 - o)$,
 
@@ -164,7 +157,7 @@ Hoy $o = 7$, $w = 5$ y se admiten $a = 2$. Llegan $U = 3$ urgencias, hay $D = 4$
 estado de mañana y el costo del día.
 :::
 
-## Un día calculado a mano
+## Cálculo a mano de un día
 
 $$
 \begin{aligned}
@@ -180,11 +173,11 @@ $$
 $$
 
 ::: {.caso}
-Si solo hubiera llegado una urgencia, el mismo $a = 2$ habría costado 3. La decisión se juzga por el costo
-**esperado**, no por el día que tocó.
+Si hubiera llegado una sola urgencia, la misma decisión habría costado 3. Las decisiones se comparan por el
+costo **esperado** sobre todos los días posibles.
 :::
 
-## El costo de hoy es un promedio
+## Costo esperado de un día
 
 $$
 c(s,a) = \operatorname{E}\big[\,1\cdot z + 15\,(y + U - 10)^+ + 10\,(z + N - 10)^+\,\big]
@@ -204,18 +197,18 @@ assert abs(e9 - pu[0]) < 1e-3
   1 + 15 × `{python} es(e9, 3)` = `{python} es(1 + R[9], 2)`.
 
 ::: {.caso}
-Guardar la última cama cuesta menos de la mitad que usarla.
+Con una cama libre conviene no admitir, porque el costo esperado de hoy es menor de la mitad.
 :::
 
-## Con tres camas libres la comparación es reñida
+## Costo esperado de hoy en el estado (7, 5)
 
 ::: {.enlace}
-En el estado de esta mañana, (7, 5), hay cuatro decisiones posibles.
+Con tres camas libres se puede admitir a 0, 1, 2 o 3 pacientes.
 :::
 
 <div data-panel="decision" data-futuro="no"></div>
 
-## Admitir a uno más tiene un precio marginal
+## Costo marginal de admitir a un paciente más
 
 Pasar de $y$ a $y + 1$ ocupadas hace que se remita una urgencia más siempre que $U \ge 10 - y$.
 
@@ -229,18 +222,19 @@ El ahorro es 1 por la espera, más algo por la menor probabilidad de llenar la l
 `{python} es(C[5]-C[4], 2)`.
 
 ::: {.caso}
-Quien mira solo el día de hoy deja unas tres camas libres. En (7, 5) no admite a nadie.
+La **política miope** escoge en cada estado la decisión de menor costo esperado hoy. Mantiene unas tres camas
+libres, y en (7, 5) no admite a nadie.
 :::
 
-## La regla cuidadosa es la peor de estas cuatro
+## Costo promedio por día de cuatro reglas
 
 ::: {.enlace}
-Se usa cada regla durante mucho tiempo y se mide su costo promedio por día.
+Costo promedio por día cuando la unidad usa la misma regla durante mucho tiempo.
 :::
 
 ```{python}
 fig, ax = plt.subplots(figsize=(10, 3.1))
-nom = ["Mirar solo el día de hoy", "Admitir a todos los que quepan", "Dejar dos camas libres", "Dejar una cama libre"]
+nom = ["Política miope", "Admitir a todos los que quepan", "Dejar dos camas libres", "Dejar una cama libre"]
 val = [c_mio, c_r[0], c_r[2], c_r[1]]
 ax.barh(nom[::-1], val[::-1], color=[AZUL]*3 + [ROJO], height=.62)
 for i, v in enumerate(val[::-1]): ax.text(v + .03, i, es(v, 2), va="center")
@@ -248,43 +242,42 @@ coma(ax); ax.set_xlim(0, 3.2); ax.set_xlabel("Costo por día"); ax.tick_params(a
 plt.tight_layout(); plt.show()
 ```
 
-Cada decisión de la primera regla es la mejor para su día. Usada siempre, cuesta
-`{python} es(c_mio / c_r[0] - 1, 0, pct=True)` más que no pensar en las urgencias.
+La política miope cuesta `{python} es(c_mio / c_r[0] - 1, 0, pct=True)` más que admitir a todos los que quepan,
+aunque cada día escoge la decisión de menor costo esperado para ese día.
 
 ::: {.caso}
-¿Qué dejó por fuera la cuenta de un solo día?
+¿Qué costos produce la decisión de hoy que no aparecen en $c(s,a)$?
 :::
 
-# 2. El valor de una regla
+# 2. Evaluación de una política
 
-## Una política dice qué hacer en cada estado
+## Política
 
 ::: {.definicion}
 **Política.** Una función $\pi$ que asigna a cada estado una decisión factible.
 :::
 
 - «Dejar siempre una cama libre» es $\pi(o, w) = \min\big(w,\,(10 - o - 1)^+\big)$.
-- «Hoy admita a dos» no es una política. No dice qué hacer mañana.
+- «Admitir hoy a dos» es una decisión. Para ser política tendría que indicar qué hacer en los demás estados.
 
-La cuenta de un día juzgó decisiones sueltas. Lo que se usa todos los días es una política, y hay que
-juzgarla por **todo lo que produce**.
+La unidad usa una política todos los días, así que su costo es la suma de los costos de todos esos días.
 
-## El valor resume todos los días que siguen
+## Valor de una política
 
 ::: {.definicion}
 **Valor de una política.** Con $0 \le \gamma < 1$,
 $$v_\pi(s) = \operatorname{E}\Big[\,c(S_0,\pi(S_0)) + \gamma\, c(S_1,\pi(S_1)) + \gamma^2 c(S_2,\pi(S_2)) + \cdots \,\Big|\, S_0 = s\Big].$$
 :::
 
-- $\gamma = 0{,}95$. Un costo de mañana pesa 5 % menos que uno de hoy.
-- Los pesos suman $1/(1 - \gamma) = 20$ días. Es una medida de qué tan lejos se mira.
-- Con $\gamma = 0$ se recupera la cuenta de un solo día.
+- Con $\gamma = 0{,}95$, un costo de mañana pesa 5 % menos que uno de hoy, y los pesos de todos los días suman
+  $1/(1 - \gamma) = 20$.
+- Con $\gamma = 0$ solo cuenta el costo de hoy, y la mejor política es la miope.
 
 ::: {.caso}
-¿Quién escoge $\gamma$ en la unidad hospitalaria, y qué pasaría con las admisiones si lo bajara?
+Si la dirección de la unidad usara un $\gamma$ menor, ¿admitiría más o menos pacientes en (7, 5)?
 :::
 
-## El primer día se separa de los demás
+## Ecuación de Bellman de una política
 
 $$
 v_\pi(s) = \underbrace{c(s,\pi(s))}_{\text{hoy}} + \gamma \operatorname{E}\Big[\underbrace{c(S_1,\pi(S_1)) + \gamma\, c(S_2,\pi(S_2)) + \cdots}_{\text{esto es } v_\pi(S_1)} \Big]
@@ -296,10 +289,9 @@ la única solución de
 $$v(s) = c(s,\pi(s)) + \gamma \sum_{s'} p(s' \mid s, \pi(s))\, v(s') \quad \text{para todo } s.$$
 :::
 
-El paso usa la propiedad de Markov. Lo que cueste desde mañana depende solo de cómo amanezca la
-unidad.
+La igualdad usa la propiedad de Markov, según la cual el costo desde mañana depende solo de $S_1$.
 
-## Dos estados y dos ecuaciones
+## Ejemplo a mano con dos estados
 
 Un servicio amanece **tranquilo** o **congestionado**. El día cuesta 1 o 10. Si está tranquilo, amanece
 congestionado con probabilidad 1/4. Si está congestionado, sigue así con probabilidad 1/2. $\gamma = 0{,}8$.
@@ -319,31 +311,31 @@ assert np.allclose(vv, [16.25, 27.5])
 ```
 
 ::: {.caso}
-Un día congestionado cuesta 9 más que uno tranquilo, pero **amanecer** congestionado cuesta 11,25 más. La
-diferencia son los días congestionados que vienen detrás.
+El costo de hoy difiere en 9 entre los dos estados, y el valor difiere en 11,25. Los 2,25 adicionales se deben
+a que el estado congestionado aumenta la probabilidad de congestión en los días siguientes.
 :::
 
-## La unidad tiene 121 estados y 121 ecuaciones
+## Evaluación de cuatro políticas en la unidad
 
 ::: {.enlace}
-El procedimiento es el mismo. En forma matricial, $v_\pi = (I - \gamma P_\pi)^{-1} c_\pi$.
+Con 121 estados se resuelve un sistema de 121 ecuaciones, que en forma matricial es $v_\pi = (I - \gamma P_\pi)^{-1} c_\pi$.
 :::
 
 ```{python}
 #| echo: true
-for nombre, regla in [("Mirar solo hoy", u.miope()), ("Admitir a todos", u.reserva(0)),
+for nombre, regla in [("Miope", u.miope()), ("Admitir a todos", u.reserva(0)),
                       ("Reservar una cama", u.reserva(1)), ("Reservar dos camas", u.reserva(2))]:
     v, diario = u.evaluar(regla)
     print(f"{nombre:19s} v(7,5) = {v[7, 5]:6.2f}   costo por día = {diario['costo']:.2f}")
 ```
 
-- $v(7,5)$ es el costo descontado **desde esta mañana**. El costo por día es el promedio **a largo plazo**.
-- Las dos medidas pueden ordenar distinto. Con la lista de hoy, reservar dos camas sale un poco mejor que
-  reservar una, y a largo plazo ocurre lo contrario.
+- $v(7,5)$ es el costo descontado si se empieza en (7, 5). El costo por día es el promedio a largo plazo y no
+  depende del estado inicial.
+- Desde (7, 5), reservar dos camas tiene un valor menor que reservar una. A largo plazo ocurre lo contrario.
 
 ::: {.caso}
-Ya se sabe cuánto vale cada regla que se nos ocurra. Hay más de $10^{60}$ políticas posibles. Falta una forma
-de encontrar la mejor sin probarlas todas.
+Hay más de $10^{60}$ políticas posibles, de modo que evaluarlas una por una no es un método para encontrar la
+mejor. La parte 3 plantea una ecuación para el valor óptimo.
 :::
 
 ```{python}
@@ -353,27 +345,26 @@ for o in range(11):
 assert n_pol > 10**60
 ```
 
-# 3. La mejor regla
+# 3. Política óptima
 
-## Si se conociera el valor de mañana, decidir sería fácil
+## Ecuación de optimalidad de Bellman
 
-Suponga que alguien entrega $v_*(s')$, lo que cuesta cada estado de ahí en adelante **cuando se decide
-bien**. Para cada decisión,
+Sea $v_*(s')$ el menor costo descontado que se puede obtener desde el estado $s'$. Para cada decisión,
 
 $$
 q_*(s,a) = \underbrace{c(s,a)}_{\text{costo de hoy}} + \gamma \underbrace{\sum_{s'} p(s' \mid s,a)\, v_*(s')}_{\text{valor promedio de mañana}}
 $$
 
-y se escoge la menor. Para tener $v_*$ hay que decidir bien, y para decidir bien se necesita $v_*$.
+y se escoge la decisión con el menor $q_*$. Como $v_*$ es a su vez ese mínimo, aparece en los dos lados.
 
 ::: {.teorema}
-**Ecuación de optimalidad de Bellman.** Con estados y decisiones finitos y $0 \le \gamma < 1$, existe
+**Teorema.** Con estados y decisiones finitos y $0 \le \gamma < 1$, existe
 una única $v_*$ con
 $$v_*(s) = \min_a q_*(s,a) \quad \text{para todo } s,$$
 y la política que alcanza el mínimo es óptima en todos los estados.
 :::
 
-## El estado de esta mañana, resuelto
+## Cálculo de $q_*$ en el estado (7, 5)
 
 ```{python}
 h = [G[7+a, 5-a] for a in range(4)]; q = [Q[7,5,a] for a in range(4)]; f = [q[a]-h[a] for a in range(4)]
@@ -386,24 +377,27 @@ h = [G[7+a, 5-a] for a in range(4)]; q = [Q[7,5,a] for a in range(4)]; f = [q[a]
 | 2 | `{python} es(h[2],2)` | `{python} es(f[2],2)` | **`{python} es(q[2],2)`** |
 | 3 | `{python} es(h[3],2)` | `{python} es(f[3],2)` | `{python} es(q[3],2)` |
 
-- Admitir a dos en lugar de a ninguno cuesta hoy `{python} es(h[2]-h[0],2)` más.
-- Mañana ahorra `{python} es(f[0]-f[2],2)`, porque la lista amanece más corta y cerca del 40 % de las camas se libera.
+- Admitir a dos pacientes en lugar de ninguno aumenta el costo de hoy en `{python} es(h[2]-h[0],2)`.
+- El valor de mañana disminuye en `{python} es(f[0]-f[2],2)`, porque la lista amanece más corta y el 40 % de los
+  hospitalizados recibe el alta.
 
 ::: {.caso}
-La mejor decisión pasa de 0 a 2. Entre 1 y 2 la diferencia es de apenas `{python} es(q[1]-q[2],2)`.
+La política miope admite a 0 y la óptima admite a 2. Entre admitir a 1 y a 2 la diferencia es de
+`{python} es(q[1]-q[2],2)`.
 :::
 
-## El futuro cambia la decisión en muchos estados
+## Decisión con y sin el costo futuro
 
 <div data-panel="decision" data-futuro="si"></div>
 
 ::: {.chico}
-Quite y ponga el costo futuro. Busque un estado en el que la decisión no cambie y explique por qué.
+Con la casilla se quita o se agrega el costo futuro. Busque un estado en el que la decisión sea la misma en los
+dos casos y explique por qué.
 :::
 
-## Aplicar la ecuación acerca cualquier par de funciones
+## El operador de Bellman es una contracción
 
-Sea $\mathcal T$ la operación que toma $v$ y devuelve $\min_a \{c(s,a) + \gamma \sum_{s'} p(s'\mid s,a)\, v(s')\}$.
+Sea $\mathcal T$ el operador que toma $v$ y devuelve $\min_a \{c(s,a) + \gamma \sum_{s'} p(s'\mid s,a)\, v(s')\}$.
 
 ::: {.teorema}
 **Contracción.** $\;\lVert \mathcal T v - \mathcal T u\rVert_\infty \le \gamma\,\lVert v - u\rVert_\infty$ para todo $v$ y $u$.
@@ -419,13 +413,13 @@ $$
 Se intercambian $v$ y $u$ para la otra desigualdad. $\square$
 
 ::: {.caso}
-El error se reduce al menos 5 % en cada aplicación. Por eso hay una sola solución y, además, una manera de
-calcularla.
+Por el teorema de Banach, $\mathcal T$ tiene un único punto fijo, que es $v_*$, y al aplicarlo repetidas veces se
+llega a él. Con $\gamma = 0{,}95$ el error se reduce al menos 5 % en cada aplicación.
 :::
 
-## Ninguna política le gana a la solución
+## Demostración: $v_*$ es el valor óptimo
 
-**Demostración.** Sea $\pi$ cualquier política y $\mathcal T_\pi$ la operación de su ecuación de Bellman.
+Sea $\pi$ cualquier política y $\mathcal T_\pi$ el operador de su ecuación de Bellman.
 
 1. El mínimo no supera a ninguna decisión, así que $\mathcal T v_\pi \le \mathcal T_\pi v_\pi = v_\pi$.
 2. $\mathcal T$ conserva el orden. Al repetir, $\mathcal T^k v_\pi \le v_\pi$ para todo $k$.
@@ -434,16 +428,16 @@ calcularla.
    política su valor es $v_*$. $\square$
 
 ::: {.caso}
-La desigualdad vale en **todos** los estados a la vez. No hay que escoger entre una política buena para
-los días llenos y otra buena para los días tranquilos.
+La desigualdad vale en todos los estados, de modo que una misma política es óptima con la unidad llena y con la
+unidad vacía.
 :::
 
-# 4. Dos algoritmos
+# 4. Iteración de valor e iteración de política
 
-## Iteración de valor: repetir la ecuación
+## Iteración de valor: algoritmo
 
 ::: {.enlace}
-La contracción dice que basta empezar en cualquier parte y aplicar la ecuación una y otra vez.
+Se empieza con $v_0 = 0$ y se aplica $v_{k+1} = \mathcal T v_k$ hasta alcanzar el error deseado.
 :::
 
 ```{python}
@@ -471,7 +465,7 @@ v_, _ = iteracion_de_valor(M, .8, 1e-8)
 assert abs(v_["T"] - 16.25) < 1e-6 and abs(v_["C"] - 27.5) < 1e-6
 ```
 
-## La decisión se estabiliza antes que el valor
+## Iteración de valor en la unidad de 10 camas
 
 <div data-panel="iteracion"></div>
 
@@ -479,10 +473,10 @@ assert abs(v_["T"] - 16.25) < 1e-6 and abs(v_["C"] - 27.5) < 1e-6
 vals, pols = u.iterar_valor(20); assert (pols[19] == pi).all()
 ```
 
-## Un cambio pequeño no es un error pequeño
+## Regla de parada de la iteración de valor
 
 ::: {.teorema}
-**Regla de parada.** Si el último barrido cambió los valores en $\delta$, entonces
+**Cota del error.** Si el último barrido cambió los valores en $\delta$, entonces
 $$\lVert v_{k+1} - v_*\rVert_\infty \le \frac{\gamma}{1-\gamma}\,\delta .$$
 :::
 
@@ -497,11 +491,11 @@ Se despeja. $\square$
 | 0,99 | 99 | 9,9 |
 
 ::: {.caso}
-En (7, 5) las opciones 1 y 2 difieren en `{python} es(q[1]-q[2],2)`. Para distinguirlas, el error debe ser menor que esa
-diferencia.
+En (7, 5) las opciones 1 y 2 difieren en `{python} es(q[1]-q[2],2)`. Para saber cuál es
+mejor, el error de los valores debe ser menor que esa diferencia.
 :::
 
-## Iteración de política: evaluar y mejorar
+## Iteración de política: algoritmo
 
 1. **Evaluar.** Resolver $v_\pi = c_\pi + \gamma P_\pi v_\pi$.
 2. **Mejorar.** En cada estado, escoger la decisión con menor $c(s,a) + \gamma \sum_{s'} p(s'\mid s,a)\,v_\pi(s')$.
@@ -515,69 +509,65 @@ for k, (p, v, mejoran) in enumerate(u.iterar_politica(u.reserva(0))):
 ```
 
 ::: {.caso}
-Partió de «admitir a todos» y llegó al óptimo en dos mejoras. La primera ya recoge casi toda la ganancia.
+Desde «admitir a todos los que quepan» se llega a la política óptima en dos mejoras. La primera reduce el costo
+por día a menos de 1 % del óptimo.
 :::
 
 ```{python}
 pp = u.iterar_politica(u.reserva(0)); assert len(pp) == 3
 ```
 
-# 5. La decisión
+# 5. Recomendación y sensibilidad
 
-## El mapa muestra cuándo arriesgar
+## Política óptima y política miope
 
 ```{python}
 fig, ax = plt.subplots(1, 2, figsize=(11.5, 4.5))
 mapa(ax[0], pi, "Política óptima", vmax=8)
-mapa(ax[1], mi, "Mirar solo hoy (en rojo, donde difiere)", marca=mi != pi, vmax=8)
+mapa(ax[1], mi, "Política miope (en rojo, donde difiere)", marca=mi != pi, vmax=8)
 plt.tight_layout(); plt.show()
 assert pi[8,3] == 0 and pi[8,4] == 1 and pi[9].max() == 0
 ```
 
 ::: {.chico}
-Con ocho ocupadas y tres en espera se protegen las dos camas. Con cuatro en espera se usa una. Con nueve
-ocupadas, la última cama siempre se guarda.
+Con ocho camas ocupadas y tres pacientes en espera no se admite a nadie; con cuatro en espera se admite a uno.
+Con nueve ocupadas no se admite a nadie, cualquiera que sea la lista.
 :::
 
-## Tres reglas frente a los mismos días
+## Simulación de tres políticas con las mismas llegadas
 
 <div data-panel="simulacion"></div>
 
 ::: {.chico}
-En un solo escenario puede ganar cualquiera de las reglas buenas. La semana 5 enseña a decidir cuándo una
-diferencia es real.
+El orden de las políticas cambia de un escenario a otro. En la semana 5 se estudia cuántos escenarios hacen
+falta para compararlas.
 :::
 
-## El 15 es un juicio y hay que moverlo
+## Sensibilidad al costo de remisión y a las urgencias
 
 <div data-panel="sensibilidad"></div>
 
-## Cuánto se pierde si el juicio estaba mal
+## Consecuencia de un costo de remisión equivocado
 
 ```{python}
 u30 = replace(u, c_remision=30.0); pi30 = u30.optimo()[1]
 camb = int((pi30 != pi).sum()); perd = costo(pi, u30) / costo(pi30, u30) - 1
 ```
 
-Suponga que remitir una urgencia cuesta en realidad 30 y la unidad siguió usando la política
-calculada con 15.
+Suponga que remitir una urgencia cuesta 30 y que la unidad usa la política calculada con 15.
 
-- La decisión correcta es distinta en **`{python} str(camb)` de los 121** estados.
-- Seguir con la política anterior cuesta **`{python} es(perd, 1, pct=True)`** más de lo necesario.
+- La decisión óptima cambia en **`{python} str(camb)` de los 121** estados.
+- La política calculada con 15 cuesta **`{python} es(perd, 1, pct=True)`** más por día que la óptima para 30.
 
 ::: {.caso}
-La primera cifra habla del mapa y la segunda habla de la decisión. A la jefe de la unidad le sirve la
-segunda, porque dice cuánto arriesga al confiar en el número que dio.
+El segundo resultado es el que se le informa a la dirección de la unidad. Con un costo de remisión del doble, la
+política recomendada cuesta cerca de 5 % más que la mejor posible.
 :::
 
-## Respuesta a la pregunta de la mañana
+## Recomendación para el estado (7, 5)
 
-::: {.enlace}
-¿A cuántos pacientes admitir con siete camas ocupadas y cinco en espera?
-:::
-
-**A uno o a dos.** El modelo descarta 0 y 3, y entre 1 y 2 la diferencia es de `{python} es(q[1]-q[2],2)` días
-de espera.
+Con siete camas ocupadas y cinco pacientes en espera se recomienda **admitir a uno o a dos**. Admitir a 0 o a 3
+cuesta más de dos días de espera adicionales, y entre 1 y 2 la diferencia es de `{python} es(q[1]-q[2],2)`.
 
 ```{python}
 r1, r2 = prem[8], prem[9]
@@ -585,27 +575,27 @@ r1, r2 = prem[8], prem[9]
 
 - Si se admite a dos, la probabilidad de remitir hoy alguna urgencia es `{python} es(r2, 0, pct=True)`. Si se
   admite a uno, es `{python} es(r1, 0, pct=True)`.
-- Con costos casi iguales, quien prefiera menos riesgo hoy admite a uno.
+- Como los costos son casi iguales, la dirección puede admitir a uno si prefiere una probabilidad menor de remitir.
 - La recomendación supone una urgencia diaria en promedio, altas del 40 % y un costo de 15 por remisión.
 
 ::: {.caso}
-Compare con el conteo del comienzo. ¿Quién cambiaría su respuesta y por cuál argumento?
+¿Cambiaría la respuesta que dio al comienzo de la clase? ¿Por qué?
 :::
 
-## Qué necesita, qué entrega y dónde se rompe
+## Requisitos y límites de la programación dinámica
 
-| Necesita | Entrega | Se rompe cuando |
+| Requiere | Entrega | Limitación |
 |:--|:--|:--|
-| Las probabilidades de la transición | La política óptima | No se conocen. **Semana 2**, aprender de la experiencia |
-| Una tabla con todos los estados | El costo exacto de cada estado | Hay demasiados. Cuatro unidades que se prestan camas tienen $121^4$, más de 214 millones. **Semana 4**, redes |
-| Un estado que cumpla la propiedad de Markov | Una garantía para el modelo | El modelo no se parece a la unidad |
+| Las probabilidades de la transición | La política óptima | Con frecuencia no se conocen. En la **semana 2** se estima $q_*$ con datos |
+| Una tabla con todos los estados | El costo exacto de cada estado | Cuatro unidades que se prestan camas tienen $121^4$ estados, más de 214 millones. En la **semana 4** una red neuronal reemplaza la tabla |
+| Un estado que cumpla la propiedad de Markov | Optimalidad dentro del modelo | Si las altas dependen de los días de hospitalización, el estado $(o, w)$ no basta |
 
-## Para esta semana
+## Trabajo de la semana
 
 - [Capítulo](capitulo.qmd), con las demostraciones y los paneles de esta clase.
 - App: ejercicios de [modelamiento](../../app/index.html#modelamiento) y de [implementación](../../app/index.html#implementacion).
 - [Bono](bono.qmd), opcional, a mano y ante el monitor.
-- Lectura sin IA de la semana 2, antes de la próxima clase.
+- Lectura de la semana 2, sin IA, antes de la próxima clase.
 
 ## Referencias
 

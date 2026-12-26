@@ -1,20 +1,20 @@
 ---
-title: "S01 · Decidir hoy pensando en mañana"
-subtitle: "Decisión secuencial y programación dinámica"
+title: "S01 · Decisión secuencial y programación dinámica"
 toc: false
 ---
 
-Una unidad hospitalaria decide cada mañana a cuántos pacientes programados admite, sin saber
-cuántas urgencias llegarán. Una regla que cuida el día de hoy puede resultar peor, usada
-durante un año, que no pensar en las urgencias. Esta semana se aprende a escribir ese problema, a calcular la mejor regla
-y a decir de qué supuestos depende.
+Una unidad hospitalaria decide cada mañana a cuántos pacientes programados admite, sin saber cuántas
+urgencias llegarán. Si escoge siempre la decisión de menor costo para ese día, a largo plazo gasta más
+que si admitiera a todos los que quepan, porque los pacientes que no admite siguen en la lista. Esta
+semana formula el problema como un proceso de decisión de Markov y calcula la política óptima con
+iteración de valor y con iteración de política.
 
 ## Plan de la semana
 
 | Cuándo | Qué hacer |
 |:--|:-----------|
-| Al comenzar la semana | [Lectura para hacer sin IA](lectura.qmd), unos 25 minutos, con lápiz y papel. Después, la [comprobación](../../app/index.html#lectura) de tres preguntas en la app. |
-| En la clase | [Diapositivas](diapositivas.qmd). Traiga las respuestas que escribió en las pausas de la lectura. |
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
 | Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html#modelamiento) y de [implementación](../../app/index.html#implementacion) en la app. |
 | Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
 | Antes de la semana 2 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |

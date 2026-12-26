@@ -8,3 +8,4 @@ __pycache__/
 .DS_Store
 # Soluciones y guías de monitoría: nunca se versionan
 _guia/
+/_impreso/

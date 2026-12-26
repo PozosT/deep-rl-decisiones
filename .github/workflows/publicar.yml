@@ -51,6 +51,8 @@ jobs:
 
   publicar:
     needs: construir
+    # Solo publica cuando Pages está activado en Settings → Pages
+    if: github.event.repository.has_pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages

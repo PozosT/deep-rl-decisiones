@@ -4,20 +4,20 @@ subtitle: "Departamento de Ingeniería Industrial · Universidad de los Andes"
 toc: false
 ---
 
-Cuánto pedir, a quién admitir, qué producir o cómo repartir un recurso escaso son decisiones que se
-repiten sin saber qué va a pasar. Este curso enseña a construir reglas para tomarlas con aprendizaje
-por refuerzo profundo, a medir cuánto se puede confiar en ellas y a convertirlas en una
-recomendación.
+Este curso estudia decisiones que se repiten bajo incertidumbre en inventarios, producción, logística,
+finanzas, logística de salud y logística en desastres. Se calculan políticas con aprendizaje por refuerzo
+profundo (*deep reinforcement learning*), se mide la incertidumbre de sus resultados y se usan para
+recomendar una decisión.
 
 ## Esta semana
 
-[**Semana 1. Decidir hoy pensando en mañana**](semanas/s01/index.qmd). Empiece por la
-[lectura para hacer sin IA](semanas/s01/lectura.qmd). Necesita 25 minutos, lápiz y papel.
+[**Semana 1. Decisión secuencial y programación dinámica**](semanas/s01/index.qmd). Empiece por la
+[lectura](semanas/s01/lectura.qmd), de dos páginas, que se hace sin IA.
 
-## Qué hay en el sitio
+## Material
 
-| Pieza | Para qué sirve |
-|:--|:--|
-| [Libro](semanas/index.qmd) | La lectura corta, el capítulo interactivo, las diapositivas y el bono de cada semana |
-| [Ejercicios](ejercicios.qmd) | La app donde usted practica, ve sus errores y sabe qué repasar |
+| Pieza | Contenido |
+|:---|:----------|
+| [Libro](semanas/index.qmd) | La lectura, el capítulo interactivo, las diapositivas y el bono de cada semana |
+| [Ejercicios](ejercicios.qmd) | Ejercicios de modelamiento y de implementación, con registro de intentos y explicación de los errores |
 | [Programa](programa.qmd) | Calendario, evaluación, bonos y reglas para usar la IA |

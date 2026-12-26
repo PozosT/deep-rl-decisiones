@@ -2,9 +2,9 @@
 title: "Programa"
 ---
 
-En este curso usted aprende a construir reglas para decisiones que se repiten bajo incertidumbre, con
-aprendizaje por refuerzo profundo (*deep reinforcement learning*), a medir cuánto puede confiar en
-ellas y a usarlas para recomendar qué hacer. Las aplicaciones vienen de inventarios, producción,
+En este curso usted aprende a calcular políticas para decisiones que se repiten bajo incertidumbre, con
+aprendizaje por refuerzo profundo (*deep reinforcement learning*), a medir la incertidumbre de sus
+resultados y a usarlas para recomendar una decisión. Las aplicaciones vienen de inventarios, producción,
 logística, finanzas, logística de salud y logística en desastres.
 
 ## Calendario
@@ -12,14 +12,14 @@ logística, finanzas, logística de salud y logística en desastres.
 | Semana | Tema | Evaluación |
 |:-:|:--|:--|
 | 1 | [Decisión secuencial y programación dinámica](semanas/s01/index.qmd) | Diagnóstico sin nota |
-| 2 | Aprender sin conocer el modelo: Monte Carlo y Q-learning | |
+| 2 | Monte Carlo y Q-learning | |
 | 3 | Redes neuronales | Enunciado del taller 1 |
-| 4 | De la tabla a la red, y por qué puede fallar | |
+| 4 | Aproximación de la función de valor con redes | |
 | 5 | Evaluación de políticas e incertidumbre | |
 | 6 | Métodos basados en valor | Taller 1 listo para consulta |
 | 7 | Métodos basados en política y actor-crítico | Sustentación del taller 1 |
 | 8 | Planeación con simulador y aprendizaje con datos históricos | |
-| 9 | Del modelo entrenado a la decisión | Enunciado del taller 2 y tema de la aplicación real |
+| 9 | Uso de una política entrenada en la toma de decisiones | Enunciado del taller 2 y tema de la aplicación real |
 | 10 | Problemas pequeños de inventarios y producción | |
 | 11 | Problemas pequeños de logística y finanzas | Taller 2 listo para consulta |
 | 12 | Problemas pequeños de salud y desastres | Sustentación del taller 2 |
@@ -28,11 +28,10 @@ logística, finanzas, logística de salud y logística en desastres.
 | 15 | Problemas escalables de salud y desastres | Presentación de artículos |
 | 16 | Cierre | Presentación de la aplicación real |
 
-## Cómo se trabaja una semana
+## Trabajo semanal
 
-La semana empieza con una **lectura corta que se recomienda hacer sin IA**, con lápiz y papel. Trae
-pausas para escribir lo que usted piensa antes de ver la respuesta. En la clase se parte de esas
-respuestas. Después vienen el capítulo del libro y los ejercicios de la [app](ejercicios.qmd), de
+La semana empieza con una **lectura de dos páginas que se recomienda hacer sin IA**, con lápiz y papel.
+Termina con preguntas cuyas respuestas se llevan escritas a la clase. Después vienen el capítulo del libro y los ejercicios de la [app](ejercicios.qmd), de
 modelamiento y de implementación, que le explican cada error y le indican qué repasar.
 
 ## Evaluación
@@ -50,8 +49,8 @@ que el grupo pueda consultar si lo tiene bien hecho. La consulta no lleva nota.
 ## Bonos
 
 Cada semana trae ejercicios opcionales para resolver a mano. El bono se obtiene en el horario de
-atención, en presencia del monitor, sin apuntes y sin ayuda de tecnología. Valor de cada ejercicio y
-tope del semestre: **[por definir]**.
+atención, en presencia del monitor, sin apuntes y sin ayuda de tecnología. Cada ejercicio vale 0,1 sobre
+la nota definitiva, con un tope de 0,5 en el semestre.
 
 ## Uso de la inteligencia artificial
 

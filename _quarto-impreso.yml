@@ -1,0 +1,24 @@
+# Versión impresa de una lectura:
+#   quarto render semanas/s01/lectura.qmd --profile impreso --to pdf
+#   cp _impreso/semanas/s01/lectura.pdf semanas/s01/lectura.pdf
+project:
+  output-dir: _impreso
+format:
+  pdf:
+    pdf-engine: pdflatex
+    latex-auto-install: false
+    documentclass: article
+    papersize: letter
+    fontsize: 11pt
+    geometry: [margin=2.3cm]
+    toc: false
+    number-sections: false
+    colorlinks: true
+    include-in-header:
+      text: |
+        \usepackage{titlesec}
+        \titleformat*{\section}{\normalfont\large\bfseries}
+        \titlespacing*{\section}{0pt}{1.1ex plus .3ex}{.5ex}
+        \usepackage{titling}
+        \setlength{\droptitle}{-1.6cm}
+        \predate{}\postdate{}\date{}

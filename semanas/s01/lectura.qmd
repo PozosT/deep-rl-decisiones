@@ -1,6 +1,6 @@
 ---
-title: "Decidir hoy pensando en mañana"
-subtitle: "S01 · Lectura para hacer sin IA"
+title: "La admisión de pacientes en un hospital"
+subtitle: "S01 · Lectura"
 jupyter: python3
 toc: false
 ---
@@ -8,138 +8,101 @@ toc: false
 ```{python}
 #| echo: false
 import sys; sys.path.insert(0, "../../codigo")
-import matplotlib.pyplot as plt
 from ayudas import *
 from unidad_camas import Unidad, poisson
 u = Unidad()
 pu = poisson(u.urg, 8)
 cola = [pu[k:].sum() for k in range(9)]
-G = u.costo_hoy()
 V, pi, Q = u.optimo()
 mi = u.miope()
-c_opt, c_mio, c_sin, c_1 = (u.evaluar(p)[1]["costo"] for p in (pi, mi, u.reserva(0), u.reserva(1)))
-assert mi[7, 5] == 0 and pi[7, 5] == 2 and c_mio > c_sin > c_1 > c_opt
+c_mio, c_sin, c_1 = (u.evaluar(p)[1]["costo"] for p in (mi, u.reserva(0), u.reserva(1)))
+assert mi[7, 5] == 0 and mi[6, 5] == 1 and c_mio > c_sin > c_1
 ```
 
-::: {.sin-ia}
-Lea esta página al comenzar la semana, antes de la clase y sin ayuda de IA. Necesita unos 25 minutos,
-lápiz, papel y una calculadora sencilla. En tres momentos el texto le pide detenerse y
-escribir una respuesta. Lo que escriba no se califica y puede estar equivocado, pero tráigalo
-a clase, porque de ahí parte la discusión.
+*Esta lectura se hace al comienzo de la semana, con lápiz y papel y sin IA. Las respuestas a las
+preguntas del final se llevan escritas a la clase.*
+
+::: {.content-visible when-format="html"}
+[Versión de dos páginas para imprimir](lectura.pdf)
 :::
 
-## Una mañana en la unidad
+A un hospital llegan dos clases de pacientes. Unos entran por urgencias, sin aviso, y necesitan una
+cama el mismo día; otros tienen un tratamiento programado y esperan en una lista hasta que el
+hospital los llama. Cada mañana alguien decide a cuántos de la lista admite. Si admite a muchos, las
+urgencias de la tarde no encuentran cama y hay que remitirlas a otro hospital. Si admite a pocos,
+quedan camas vacías mientras la lista crece.
 
-Son las siete de la mañana en una unidad hospitalaria de 10 camas. Siete están ocupadas. En la
-lista de espera hay cinco pacientes programados, y la jefe de la unidad debe decidir a cuántos
-admite hoy.
+En febrero de 1970, Peter Kolesar, de la Universidad de Columbia, publicó en *Management Science* un
+artículo sobre este problema. Revisó los modelos de colas que se habían propuesto hasta entonces y
+planteó otro, un proceso de decisión de Markov que se resolvía con programación lineal. El resultado
+era una tabla de decisión que servía de guía al administrador. En 1977, Swain, Kilpatrick y Marsh
+describieron en *Health Services Research* un modelo que predecía la ocupación y recomendaba cuántos
+pacientes programados admitir cada día, con un límite para la probabilidad de quedarse sin camas. Lo
+probaron en cinco hospitales, y en dos de ellos quedó como parte del sistema de admisiones.
 
-Si admite a tres, llena la unidad. Cualquier urgencia que llegue después tendrá que remitirse a
-otro hospital. Si no admite a ninguno, quedan tres camas para las urgencias, pero cinco
-personas siguen esperando y mañana llegarán más. Las urgencias de hoy no se conocen. En
-promedio llega una al día, algunos días no llega ninguna y otros llegan tres.
+## Costo esperado de un día
 
-::: {.pausa}
-**Primera pausa.** Sin hacer cuentas, ¿a cuántos pacientes admitiría usted? Escriba el número y
-una frase con la razón.
-:::
+Considere una unidad de 10 camas que amanece con 7 ocupadas y con 5 pacientes en la lista. Cada
+paciente que sigue en la lista después de admitir cuesta 1, y cada urgencia que se remite cuesta 15.
+Con esos números, la dirección de la unidad está diciendo que remitir una urgencia equivale a quince
+días de espera de un paciente programado. Las urgencias de un día siguen una distribución de Poisson
+con media 1.
 
-## Poner los costos en la misma unidad
-
-Para comparar las opciones hace falta una medida común. Aquí se usan *días de espera de un
-paciente*. Cada paciente que sigue en la lista al final de la mañana cuesta 1. Cada urgencia
-remitida cuesta 15, es decir, la unidad considera que remitir una urgencia es tan grave como
-hacer esperar quince días a un paciente programado. Además, la lista admite diez personas, y
-cada paciente nuevo que no cabe en ella cuesta 10.
-
-Estos números son un juicio de quien dirige la unidad. El modelo no los descubre, y al final
-de la semana habrá que preguntarse qué pasa si están mal.
-
-## La cuenta de un solo día
-
-Suponga que solo importa el día de hoy. ¿Conviene admitir a un paciente más? Se comparan dos
-cosas.
-
-Lo que se gana es claro. Hay un paciente menos esperando, y eso ahorra 1.
-
-Lo que se arriesga depende de las camas libres. Si hay tres camas libres y se ocupa una, esa
-cama solo hará falta si llegan tres urgencias o más. La probabilidad de que eso ocurra, con un
-promedio de una urgencia diaria, está en la tabla.
-
-| Urgencias que llegan | 1 o más | 2 o más | 3 o más | 4 o más |
-|:--|:-:|:-:|:-:|:-:|
+| Urgencias que llegan en el día | 1 o más | 2 o más | 3 o más | 4 o más |
+|:-------|:-:|:-:|:-:|:-:|
 | Probabilidad | `{python} es(cola[1], 3)` | `{python} es(cola[2], 3)` | `{python} es(cola[3], 3)` | `{python} es(cola[4], 3)` |
 
-Ocupar la tercera cama libre aumenta el costo esperado de remisión en
-$15 \times 0{,}080 = 1{,}20$. Eso es más que el ahorro de 1. Con esta cuenta no conviene admitir
-a nadie.
+Suponga que se admite a un paciente. La espera de hoy baja en 1. A cambio, la unidad pasa de tres
+camas libres a dos, de modo que habrá una urgencia remitida más si llegan tres o más, lo que ocurre
+con probabilidad `{python} es(cola[3], 3)`. El costo esperado de remisión aumenta en
+15 × `{python} es(cola[3], 3)` = `{python} es(15 * cola[3], 2)`. Como el aumento es mayor que el
+ahorro, lo mejor para hoy es no admitir a nadie. Con cuatro camas libres el aumento sería de
+15 × `{python} es(cola[4], 3)` = `{python} es(15 * round(cola[4], 3) + 1e-9, 3)`, y sí convendría admitir a uno.
 
-::: {.pausa}
-**Segunda pausa.** Repita la cuenta cuando hay cuatro camas libres, y luego cuando hay dos.
-¿Cuántas camas mantendría libres quien decide así todos los días?
+Quien repite esta cuenta todas las mañanas mantiene unas tres camas libres. La cuenta no tiene errores,
+pero la regla que resulta es costosa. Usada durante mucho tiempo, cuesta en promedio
+`{python} es(c_mio, 2)` por día. Admitir a todos los que quepan, sin tener en cuenta las urgencias,
+cuesta `{python} es(c_sin, 2)`, y dejar siempre una cama libre cuesta `{python} es(c_1, 2)`.[^lista]
+
+[^lista]: La lista tiene diez puestos, y las tres cifras incluyen un costo de 10 por cada paciente
+    nuevo que no cabe en ella. Cada día llegan en promedio dos pacientes programados.
+
+La diferencia está en lo que pasa al día siguiente. El paciente que no se admite hoy sigue mañana en la
+lista y vuelve a costar 1, y lo mismo ocurre pasado mañana, mientras llegan otros dos por día. La cuenta
+de un día cobró esa espera una sola vez. La cama que se ocupa hoy, en cambio, se desocupa pronto, porque
+cada día recibe el alta el 40 % de los pacientes hospitalizados.
+
+## El valor de los estados
+
+Cada decisión produce un costo hoy y determina, junto con el azar, cómo amanece la unidad mañana. Para
+tener en cuenta las dos cosas haría falta una tabla con el costo que se espera de ahí en adelante para
+cada combinación de camas ocupadas y pacientes en espera, si se decide de la mejor manera. Con esa
+tabla, a cada decisión se le suma el costo de hoy y el promedio de la tabla sobre los estados posibles
+de mañana, y se escoge la menor suma. El inconveniente es que la tabla depende de las mejores
+decisiones, y las mejores decisiones dependen de la tabla. Richard Bellman escribió esa relación como
+una ecuación en los años cincuenta. En clase se demuestra que tiene una sola solución y se calcula.
+
+En la unidad de 10 camas la tabla tiene 121 entradas. Zhang, Dridi y El Moudni estudiaron en 2020 la
+admisión de pacientes de cirugía en varias especialidades, un problema con 2,14 × 10^176^ estados, una
+cantidad que ningún computador puede guardar. Reemplazaron la tabla por una función lineal cuyos
+parámetros se estiman a partir de trayectorias simuladas. En sus experimentos, el costo semanal fue cerca de la
+tercera parte del que produce la regla que solo considera la semana en curso. Este curso
+empieza con la tabla exacta, sigue con una tabla que se estima con datos y después la reemplaza por una
+red neuronal.
+
+## Preguntas para la clase
+
+1. Con siete camas ocupadas y cinco pacientes en la lista, ¿a cuántos admitiría usted? Escriba la razón.
+2. Haga la cuenta de un día cuando hay dos camas libres. ¿Conviene admitir a un paciente?
+3. ¿Qué datos de la unidad se necesitan cada mañana para decidir? ¿Cambiaría la respuesta si casi nadie
+   recibiera el alta en los dos primeros días de hospitalización?
+
+Después de responder, haga la [comprobación de la lectura](../../app/index.html#lectura) en la app.
+
+::: {.referencias-lectura}
+**Fuentes.** Kolesar, P. (1970). A Markovian model for hospital admission scheduling. *Management
+Science*, 16(6), B384–B396. Swain, R. W., Kilpatrick, K. E. y Marsh, J. J. (1977). Implementation of a
+model for census prediction and control. *Health Services Research*, 12(4), 380–395. Zhang, J., Dridi,
+M. y El Moudni, A. (2020). An approximate dynamic programming approach to the admission control of
+elective patients. arXiv:2006.05520.
 :::
-
-La respuesta es que siempre dejaría unas tres camas libres. La regla parece prudente, usa las
-probabilidades correctas y se puede explicar en una frase. ¿Es buena?
-
-## Lo que la cuenta no vio
-
-```{python}
-#| echo: false
-#| fig-cap: "Costo promedio por día, en días de espera de un paciente, cuando cada regla se usa durante mucho tiempo."
-fig, ax = plt.subplots(figsize=(7, 2.3))
-nombres = ["Mirar solo el día de hoy", "Admitir a todos los que quepan", "Dejar siempre una cama libre"]
-vals = [c_mio, c_sin, c_1]
-ax.barh(nombres[::-1], vals[::-1], color=[AZUL, AZUL, ROJO], height=.6)
-for i, v in enumerate(vals[::-1]):
-    ax.text(v + .04, i, es(v, 2), va="center")
-coma(ax); ax.set_xlim(0, 3.3); ax.set_xlabel("Costo por día"); ax.tick_params(axis="y", length=0)
-plt.show()
-```
-
-Cuando la regla se usa todos los días, cuesta `{python} es(c_mio, 2)` por día. Admitir a todos
-los que quepan, sin pensar en las urgencias, cuesta `{python} es(c_sin, 2)`. La cuenta cuidadosa
-resultó peor que no hacer ninguna cuenta.
-
-El error está en lo que la cuenta dejó por fuera. El paciente que no se admite hoy sigue ahí
-mañana, y vuelve a costar 1. También pasado mañana. Mientras tanto llegan otros, y la lista
-crece. La cuenta de un día cobró esa espera una sola vez. Del otro lado, la cama que hoy se
-ocupa no queda ocupada para siempre, porque cada día se va de alta cerca del 40 % de los
-pacientes.
-
-La decisión de hoy tiene, entonces, dos efectos. Produce un costo inmediato y deja a la unidad
-en una situación distinta para mañana. Quien solo mira el primero toma decisiones que parecen
-buenas cada día y resultan malas juntas.
-
-## La idea de la semana
-
-Imagine que alguien le entrega una tabla. Para cada situación posible de la unidad, por
-ejemplo «ocho ocupadas y cuatro en espera», la tabla dice cuánto costará de ahí en adelante si
-se decide bien. Con esa tabla, el problema de esta mañana se vuelve sencillo. Para cada opción
-se suma el costo de hoy y el valor promedio de la situación en que quedaría la unidad mañana, y
-se escoge la opción con la menor suma.
-
-Queda una dificultad evidente. Para construir la tabla hay que saber decidir bien, y para
-decidir bien se necesita la tabla. Richard Bellman mostró en los años cincuenta que ese círculo
-se puede escribir como una ecuación y que la ecuación tiene solución. En clase verá cómo.
-
-Casi todo lo que sigue en el curso nace de aquí. Cuando no se conocen las probabilidades, la
-tabla se aprende con experiencia. Cuando hay demasiadas situaciones para una tabla, una red
-neuronal la reemplaza. La suma del costo de hoy y el valor de mañana permanece.
-
-::: {.pausa}
-**Tercera pausa.** Vuelva a su respuesta de la primera pausa. ¿La cambiaría? Escriba qué
-información sobre la unidad usó y cuál le faltó.
-:::
-
-## Para llevar a clase
-
-1. ¿Qué datos de la unidad hay que conocer cada mañana para decidir? ¿Hace falta saber cuántos
-   pacientes había ayer?
-2. ¿Cuáles cantidades decide la jefe, cuáles ocurren sin que ella las controle y cuáles son
-   consecuencia de las dos anteriores?
-3. Piense en una decisión que se repita en su trabajo o en su vida, en la que lo mejor para hoy
-   sea malo para la semana. ¿Qué cambia de un día a otro por lo que se decidió?
-
-Cuando termine, haga la [comprobación de la lectura](../../app/index.html#lectura) en la app. Son
-tres preguntas cortas.

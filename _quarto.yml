@@ -6,6 +6,7 @@ project:
   resources:
     - "app/**"
     - "interactivos/**"
+    - "semanas/**/*.pdf"
 
 lang: es
 
@@ -38,17 +39,17 @@ website:
       style: docked
       contents:
         - semanas/index.qmd
-        - section: "S01 · Decidir hoy pensando en mañana"
+        - section: "S01 · Decisión secuencial y programación dinámica"
           contents:
             - text: "Plan de la semana"
               href: semanas/s01/index.qmd
-            - text: "Lectura sin IA"
+            - text: "Lectura"
               href: semanas/s01/lectura.qmd
             - text: "Capítulo"
               href: semanas/s01/capitulo.qmd
             - text: "Ejercicios"
               href: ejercicios.qmd
-            - text: "Bono a mano"
+            - text: "Bono"
               href: semanas/s01/bono.qmd
             - text: "Diapositivas"
               href: semanas/s01/diapositivas.qmd

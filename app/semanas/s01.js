@@ -5,15 +5,15 @@
   const mas = x => Math.max(x, 0);
 
   const temas = {
-    lectura: ["La lectura de la semana", LEC],
-    elementos: ["Los cinco elementos del modelo", CAP + "#los-cinco-elementos-del-modelo"],
-    markov: ["Qué debe contener el estado", CAP + "#qué-debe-contener-el-estado"],
-    transicion: ["La transición", CAP + "#la-transición"],
-    costo: ["El costo de un día", CAP + "#el-costo-de-un-día"],
-    descuento: ["Políticas y su valor", CAP + "#políticas-y-su-valor"],
-    evaluar: ["La ecuación de Bellman de una política", CAP + "#la-ecuación-de-bellman-de-una-política"],
-    optimalidad: ["La mejor política", CAP + "#la-mejor-política"],
-    iteracion: ["Iteración de valor", CAP + "#iteración-de-valor"],
+    lectura: ["Lectura de la semana", LEC],
+    elementos: ["Elementos del modelo", CAP + "#elementos"],
+    markov: ["Variable de estado y propiedad de Markov", CAP + "#estado"],
+    transicion: ["Transición", CAP + "#transicion"],
+    costo: ["Costo de un día", CAP + "#costo"],
+    descuento: ["Políticas y valor de una política", CAP + "#politicas"],
+    evaluar: ["Ecuación de Bellman de una política", CAP + "#bellman-politica"],
+    optimalidad: ["Política óptima y ecuación de optimalidad", CAP + "#optimalidad"],
+    iteracion: ["Iteración de valor", CAP + "#iteracion-valor"],
     python: ["Funciones en Python", "https://docs.python.org/es/3/tutorial/controlflow.html#defining-functions"],
   };
 
@@ -28,26 +28,26 @@
 
   // ---------- Lectura ----------
   const lectura = [
-    { id: "L1", titulo: "Lo que la cuenta de un día no vio", tipo: "opcion", tema: "lectura",
-      enunciado: "En la lectura, la regla que compara con cuidado el ahorro y el riesgo de hoy resultó peor que admitir a todos los que quepan. ¿Por qué?",
+    { id: "L1", titulo: "Costo de la espera en la cuenta de un día", tipo: "opcion", tema: "lectura",
+      enunciado: "En la lectura, la regla que cada mañana escoge la decisión de menor costo para ese día cuesta a largo plazo más que admitir a todos los que quepan. ¿Por qué?",
       opciones: [
         { texto: "Porque usó mal la probabilidad de que lleguen tres urgencias.", error: "probabilidad", mensaje: "Las probabilidades de la cuenta son correctas. El problema está en qué costos incluyó y cuáles dejó por fuera." },
         { texto: "Porque el paciente que no se admite hoy vuelve a costar mañana, y la cuenta cobró esa espera una sola vez.", ok: true },
-        { texto: "Porque remitir una urgencia no es tan grave como dice el costo de 15.", error: "costo_juicio", mensaje: "Con ese mismo costo de 15 la regla ya es mala. No hace falta cambiar el juicio sobre la remisión para explicarlo." },
+        { texto: "Porque remitir una urgencia no es tan grave como dice el costo de 15.", error: "costo_juicio", mensaje: "Las tres reglas de la lectura se comparan con el mismo costo de 15, así que ese número no explica la diferencia." },
         { texto: "Porque dejó muy pocas camas libres.", error: "sentido", mensaje: "Ocurrió lo contrario. La regla dejaba unas tres camas libres, y por eso la lista crecía." } ] },
-    { id: "L2", titulo: "Cuatro camas libres", tipo: "opcion", tema: "lectura",
-      enunciado: "Si solo importa el día de hoy y hay cuatro camas libres, ocupar una aumenta el costo de remisión en 15 × 0,019 = 0,285. Admitir a un paciente ahorra 1 de espera. ¿Qué conviene?",
+    { id: "L2", titulo: "Decisión con dos camas libres", tipo: "opcion", tema: "lectura",
+      enunciado: "Hay dos camas libres y la probabilidad de que lleguen dos urgencias o más es 0,264. Si solo se tiene en cuenta el costo de hoy, ¿conviene admitir a un paciente?",
       opciones: [
-        { texto: "Admitir a uno.", ok: true },
-        { texto: "No admitir.", error: "compara_mal", mensaje: "Compare los dos números. Se arriesgan 0,285 y se ahorra 1." },
-        { texto: "No se puede saber sin conocer las urgencias de hoy.", error: "incertidumbre", mensaje: "Las urgencias no se conocen, pero sí su probabilidad. El 0,285 ya es un promedio sobre lo que puede ocurrir." } ] },
-    { id: "L3", titulo: "La tabla de Bellman", tipo: "opcion", tema: "lectura",
-      enunciado: "La lectura propone una tabla con un número para cada situación de la unidad. ¿Qué dice ese número?",
+        { texto: "No, porque el costo esperado de remisión aumenta en 3,96 y la espera baja en 1.", ok: true },
+        { texto: "Sí, porque queda otra cama libre para las urgencias.", error: "compara_mal", mensaje: "La cama que queda libre atiende una sola urgencia. Calcule 15 × 0,264 y compárelo con el ahorro de 1." },
+        { texto: "No se puede saber sin conocer las urgencias de hoy.", error: "incertidumbre", mensaje: "Las urgencias de hoy no se conocen, pero sí su distribución. La decisión se toma con el costo esperado." } ] },
+    { id: "L3", titulo: "Contenido de la tabla de valores", tipo: "opcion", tema: "lectura",
+      enunciado: "La lectura describe una tabla con un número para cada estado de la unidad. ¿Qué representa ese número?",
       opciones: [
         { texto: "Cuántos pacientes conviene admitir.", error: "politica", mensaje: "Esa sería la política. La tabla guarda costos, y la decisión se obtiene al comparar sumas hechas con ellos." },
-        { texto: "El costo esperado de hoy.", error: "solo_hoy", mensaje: "El costo de hoy se calcula aparte. La tabla resume lo que viene de ahí en adelante." },
-        { texto: "Cuánto costará de ahí en adelante si se decide bien.", ok: true },
-        { texto: "La probabilidad de llegar a esa situación.", error: "probabilidad", mensaje: "Las probabilidades se usan para promediar los números de la tabla, pero no son lo que ella guarda." } ] },
+        { texto: "El costo esperado de hoy.", error: "solo_hoy", mensaje: "El costo de hoy se calcula aparte. La tabla contiene el costo de ese estado en adelante." },
+        { texto: "El costo que se espera desde ese estado en adelante, si se decide de la mejor manera.", ok: true },
+        { texto: "La probabilidad de llegar a ese estado.", error: "probabilidad", mensaje: "Las probabilidades se usan para promediar los números de la tabla, pero no son lo que ella guarda." } ] },
   ];
 
   // ---------- Modelamiento ----------
@@ -64,17 +64,17 @@
   const f2 = (x, d) => x.toFixed(d === undefined ? 2 : d).replace(".", ",");
 
   const modelamiento = [
-    { id: "M1", titulo: "Los elementos de la unidad hospitalaria", tipo: "clasificar", tema: "elementos", categorias, pistas,
+    { id: "M1", titulo: "Elementos del modelo en la unidad hospitalaria", tipo: "clasificar", tema: "elementos", categorias, pistas,
       enunciado: "Clasifique cada cantidad de la unidad de 10 camas según el papel que cumple en el modelo.",
       elementos: [
         { texto: "Camas ocupadas a las siete de la mañana", es: "estado" },
         { texto: "Urgencias que llegan durante el día", es: "exogena", pista: { estado: "se conoce después de decidir. A las siete de la mañana nadie sabe cuántas llegarán.", decision: "nadie en la unidad escoge cuántas urgencias llegan." } },
-        { texto: "Pacientes programados que se admiten hoy", es: "decision", pista: { exogena: "ese número lo fija la jefe de la unidad." } },
+        { texto: "Pacientes programados que se admiten hoy", es: "decision", pista: { exogena: "ese número lo fija la dirección de la unidad." } },
         { texto: "Número total de camas de la unidad", es: "parametro", pista: { estado: "es 10 todos los días. Lo que cambia es cuántas están ocupadas." } },
         { texto: "Pacientes en la lista antes de decidir", es: "estado" },
-        { texto: "Altas que se dan durante el día", es: "exogena", pista: { decision: "en este modelo las altas ocurren con cierta probabilidad. La jefe no las escoge." } },
+        { texto: "Altas que se dan durante el día", es: "exogena", pista: { decision: "en este modelo las altas ocurren con cierta probabilidad. La dirección no las escoge." } },
         { texto: "Quince días de espera por cada urgencia remitida", es: "costo", pista: { parametro: "es un número fijo, sí, pero su papel es valorar lo que ocurre. Entra en el objetivo." } } ] },
-    { id: "M2", titulo: "Los elementos en una emergencia", tipo: "clasificar", tema: "elementos", categorias, pistas,
+    { id: "M2", titulo: "Elementos del modelo en una emergencia", tipo: "clasificar", tema: "elementos", categorias, pistas,
       enunciado: "Después de una inundación, un centro de acopio reparte agua entre dos albergues con un camión que carga hasta 40 cajas. Cada mañana se cuentan las cajas del centro y de los albergues, y se decide cuántas llevar a cada uno. Durante el día cada albergue consume una cantidad que depende de cuántas personas lleguen, y al final del día puede llegar una donación. Cada persona sin agua cuenta en el objetivo. Clasifique cada cantidad.",
       elementos: [
         { texto: "Cajas disponibles en el centro de acopio esta mañana", es: "estado" },
@@ -84,21 +84,21 @@
         { texto: "Cajas que quedan esta mañana en el albergue sur", es: "estado", pista: { exogena: "se cuentan antes de decidir, así que ya se conocen." } },
         { texto: "Donación que llega al final del día", es: "exogena", pista: { decision: "el centro no decide cuánto le donan." } },
         { texto: "Personas que se quedaron hoy sin agua", es: "costo", pista: { estado: "en este enunciado solo cuenta en el objetivo. Si el efecto de la sed se acumulara de un día a otro, habría que llevarlo en el estado." } } ] },
-    { id: "M3", titulo: "Un estado que alcance", tipo: "opcion", tema: "markov",
+    { id: "M3", titulo: "Estado con altas que dependen de los días de hospitalización", tipo: "opcion", tema: "markov",
       enunciado: "Los médicos informan que casi nadie recibe el alta en los dos primeros días, y que desde el tercero cada paciente sale con probabilidad 0,6. ¿Qué debe contener el estado para que siga cumpliendo la propiedad de Markov?",
       opciones: [
-        { texto: "Camas ocupadas y pacientes en espera, como antes.", error: "insuficiente", mensaje: "Dos unidades con siete camas ocupadas pueden tener futuros distintos. Si los siete pacientes ingresaron ayer, mañana casi no habrá altas." },
+        { texto: "Camas ocupadas y pacientes en espera, como antes.", error: "insuficiente", mensaje: "Dos unidades con siete camas ocupadas pueden tener un número de altas muy distinto. Si los siete pacientes ingresaron ayer, mañana casi no habrá altas." },
         { texto: "Cuántos pacientes llevan un día, cuántos llevan dos, cuántos llevan tres o más, y cuántos esperan.", ok: true },
         { texto: "La historia completa de ocupación de los últimos 30 días.", error: "excesivo", mensaje: "Con esa historia se podría decidir, pero sobra casi toda. El estado guarda solo lo necesario, y aquí basta saber cuánto lleva cada paciente, agrupado." },
         { texto: "Camas ocupadas, pacientes en espera y altas que habrá hoy.", error: "anticipa", tema: "elementos", mensaje: "Las altas de hoy no se conocen al decidir. El estado solo puede contener información disponible en ese momento." } ] },
-    { id: "M4", titulo: "Una regla que no se puede aplicar", tipo: "opcion", tema: "elementos",
+    { id: "M4", titulo: "Información disponible al decidir", tipo: "opcion", tema: "elementos",
       enunciado: "Un analista propone: «admitir a todos los programados que quepan después de atender las urgencias del día». En su simulación la regla funciona muy bien. ¿Cuál es el problema?",
       opciones: [
         { texto: "Ninguno. Si la simulación mejora, la regla sirve.", error: "fuga", mensaje: "La simulación le permitió ver las urgencias antes de decidir. En la unidad real esa información llega después." },
         { texto: "Usa información que no existe a la hora de decidir.", ok: true },
         { texto: "Es una regla sencilla y no puede ser óptima.", error: "sencilla", mensaje: "Una regla sencilla puede ser muy buena. El defecto de esta es otro, y tiene que ver con el orden en que ocurren las cosas." },
         { texto: "No tiene en cuenta la lista de espera.", error: "lista", mensaje: "Sí la tiene en cuenta, porque admite de la lista a todos los que quepan. Revise en qué momento del día se conoce cada dato." } ] },
-    { id: "M5", titulo: "El estado de mañana", tipo: "numero", tema: "transicion", datos: dia,
+    { id: "M5", titulo: "Cálculo del estado de mañana", tipo: "numero", tema: "transicion", datos: dia,
       enunciado: d => `La unidad de 10 camas tuvo este día.${tabla([["Ocupadas en la mañana", d.o], ["En espera en la mañana", d.w], ["Programados admitidos", d.a], ["Urgencias que llegaron", d.u], ["Altas al final del día", d.d], ["Programados nuevos", d.n]])}Las altas se dan después de recibir las urgencias. La lista admite hasta 10. ¿Cuál es el estado de mañana?`,
       casillas: ["Camas ocupadas", "Pacientes en espera"],
       solucion: d => [10 - d.d, Math.min(d.w - d.a + d.n, 10)],
@@ -108,7 +108,7 @@
         { id: "sin_altas", valor: d => [10, Math.min(d.w - d.a + d.n, 10)], mensaje: "Falta restar las altas del final del día." },
         { id: "sin_admitir", valor: d => [Math.min(d.o + d.u, 10) - d.d, Math.min(d.w - d.a + d.n, 10)], mensaje: "Falta sumar a las camas ocupadas los pacientes admitidos hoy." } ],
       general: "Siga el orden del día. Primero admita, luego reciba las urgencias con tope de 10 y al final reste las altas. Aparte, actualice la lista con los admitidos y los nuevos." },
-    { id: "M6", titulo: "El costo de ese día", tipo: "numero", tema: "costo", datos: diaCosto,
+    { id: "M6", titulo: "Cálculo del costo de un día", tipo: "numero", tema: "costo", datos: diaCosto,
       enunciado: d => `Con las mismas reglas, un día empezó con ${d.o} camas ocupadas de 10 y ${d.w} pacientes en espera. Se admitió a ${d.a} y llegaron ${d.u} urgencias. Cada paciente que sigue en espera después de admitir cuesta 1 y cada urgencia remitida cuesta 15. Ningún paciente nuevo se quedó sin puesto en la lista. ¿Cuánto costó el día?`,
       casillas: ["Costo del día"],
       solucion: d => [d.w - d.a + 15 * d.rem],
@@ -138,7 +138,7 @@
         { id: "solo_hoy", valor: d => [Math.min(d.c0, d.c1)], mensaje: "Ese es el menor costo de hoy. Falta sumar el valor promedio de mañana, y al hacerlo cambia la decisión." },
         { id: "sin_costo", valor: d => [d.g * (d.p1 * d.b + (1 - d.p1) * d.m)], mensaje: "Falta sumar el costo de hoy." } ],
       general: "Para cada decisión calcule el costo de hoy más 0,9 por el valor promedio de mañana. El valor del estado es la menor de las dos sumas." },
-    { id: "M8", titulo: "Cuándo detenerse", tipo: "numero", tema: "iteracion", tolerancia: 0.0006,
+    { id: "M8", titulo: "Cota del error en la iteración de valor", tipo: "numero", tema: "iteracion", tolerancia: 0.0006,
       datos: g => ({ d: g.uno([0.01, 0.02, 0.03, 0.05]), g: g.uno([0.9, 0.95]) }),
       enunciado: d => `En una iteración de valor con descuento ${f2(d.g)}, el último barrido cambió los valores en ${f2(d.d)} como máximo. ¿Cuál es el mayor error que pueden tener todavía esos valores frente a los exactos? Use la cota del capítulo y tres decimales.`,
       casillas: ["Cota del error"],
@@ -152,7 +152,7 @@
 
   // ---------- Implementación ----------
   const implementacion = [
-    { id: "P1", titulo: "La transición de un día", tipo: "codigo", funcion: "transicion", tema: "transicion",
+    { id: "P1", titulo: "Transición de un día", tipo: "codigo", funcion: "transicion", tema: "transicion",
       enunciado: "Escriba la función que calcula el estado de mañana en la unidad de 10 camas y lista de 10. Recibe las camas ocupadas <code>o</code>, los pacientes en espera <code>w</code>, los admitidos <code>a</code>, las urgencias <code>u</code>, las altas <code>d</code> y los programados nuevos <code>n</code>. Devuelve la pareja <code>(o_manana, w_manana)</code>. Las altas ocurren después de las urgencias.",
       inicial: "def transicion(o, w, a, u, d, n):\n    # 1. Admita a los programados\n\n    # 2. Reciba las urgencias, sin pasar de 10 camas\n\n    # 3. Dé las altas y actualice la lista\n    o_manana = o\n    w_manana = w\n\n    return o_manana, w_manana\n",
       prueba: `
@@ -172,10 +172,10 @@ def describir(o, w, a, u, d, n): return f"o={o}, w={w}, a={a}, u={u}, d={d}, n={
         { id: "sin_tope", mensaje: "La ocupación puede pasar de 10. Falta el tope antes de restar las altas." },
         { id: "sin_tope_lista", mensaje: "La lista puede pasar de 10. Falta el tope de la lista." },
         { id: "sin_topes", mensaje: "Faltan los dos topes, el de las camas y el de la lista." },
-        { id: "altas_antes", mensaje: "Las altas se restan antes de recibir las urgencias. Al revés del orden del día, libera camas que todavía no estaban libres." },
+        { id: "altas_antes", mensaje: "Las altas se restan antes de recibir las urgencias. En el modelo las altas se dan después, así que esas camas todavía no estaban libres." },
         { id: "lista_sin_restar", mensaje: "Los admitidos siguen contados en la lista." },
         { id: "orden_salida", mensaje: "Los dos valores están bien, pero en el orden contrario. Primero va la ocupación." } ] },
-    { id: "P2", titulo: "El costo esperado de remitir", tipo: "codigo", funcion: "remision_esperada", tema: "costo",
+    { id: "P2", titulo: "Costo esperado de remisión", tipo: "codigo", funcion: "remision_esperada", tema: "costo",
       enunciado: "Escriba la función que calcula el costo esperado de remisión cuando quedan <code>libres</code> camas libres después de admitir. <code>prob[k]</code> es la probabilidad de que lleguen <code>k</code> urgencias, y cada urgencia que no encuentra cama cuesta <code>costo</code>.",
       inicial: "def remision_esperada(libres, prob, costo):\n    total = 0\n    for k in range(len(prob)):\n        # Cuántas de las k urgencias se remiten\n        pass\n    return total\n",
       prueba: `
@@ -199,7 +199,7 @@ def describir(l, p, c): return f"libres={l}, prob={p}, costo={c}"
         { id: "todas", mensaje: "Cobra todas las urgencias que llegan, incluso las que sí encuentran cama." },
         { id: "sin_costo", mensaje: "Ese es el número esperado de urgencias remitidas. Falta multiplicar por el costo." },
         { id: "sin_hacer", mensaje: "La función devuelve siempre cero. Complete el cuerpo del ciclo." } ] },
-    { id: "P3", titulo: "Costo de hoy más valor de mañana", tipo: "codigo", funcion: "valor_q", tema: "optimalidad",
+    { id: "P3", titulo: "Cálculo de q(s, a)", tipo: "codigo", funcion: "valor_q", tema: "optimalidad",
       enunciado: "Escriba la función que calcula <em>q</em>(<em>s</em>, <em>a</em>). Recibe el costo de hoy, un diccionario <code>prob</code> con la probabilidad de cada estado de mañana, un diccionario <code>v</code> con el valor de cada estado y el descuento <code>gamma</code>.",
       inicial: "def valor_q(costo, prob, v, gamma):\n    # costo de hoy + gamma * promedio del valor de mañana\n    return ...\n",
       prueba: `
@@ -255,7 +255,7 @@ def describir(m, v, g): return f"v={v} y gamma={g} en un modelo de {len(m)} esta
         { id: "miope", tema: "optimalidad", mensaje: "Compara solo el costo de hoy. Falta sumar el valor promedio de mañana." },
         { id: "sin_hacer", mensaje: "Los dos diccionarios salen vacíos. Falta guardar el valor y la decisión de cada estado." },
         { id: "orden_salida", mensaje: "Los dos diccionarios están bien, pero en el orden contrario. Primero van los valores." } ] },
-    { id: "P5", titulo: "Repetir hasta que alcance", tipo: "codigo", funcion: "iterar", tema: "iteracion",
+    { id: "P5", titulo: "Iteración de valor con regla de parada", tipo: "codigo", funcion: "iterar", tema: "iteracion",
       enunciado: "Complete la iteración de valor. Empiece con todos los valores en cero, repita barridos y deténgase cuando la cota <em>γ</em>/(1 − <em>γ</em>) por el mayor cambio del último barrido sea menor o igual que <code>error</code>. Devuelva <code>(v, politica, barridos)</code>. La función <code>barrido</code> ya está disponible con el formato del ejercicio anterior.",
       ayuda: `def barrido(modelo, v, gamma):
     n, p = {}, {}
@@ -305,10 +305,10 @@ def describir(m, g, e): return f"gamma={g} y error={e} en un modelo de {len(m)} 
         { id: "un_barrido", mensaje: "Se detiene después del primer barrido. Falta la condición de parada y actualizar v antes de repetir." } ] },
   ];
 
-  const api = { id: "s01", titulo: "Semana 1 · Decidir hoy pensando en mañana", temas,
+  const api = { id: "s01", titulo: "Semana 1 · Decisión secuencial y programación dinámica", temas,
     secciones: [
-      { id: "lectura", titulo: "Lectura", intro: "Tres preguntas para comprobar la lectura. Hágalas después de leer, sin IA.", ejercicios: lectura },
-      { id: "modelamiento", titulo: "Modelamiento", intro: "Del problema en palabras al modelo. Los ejercicios con números tienen datos propios para cada estudiante.", ejercicios: modelamiento },
+      { id: "lectura", titulo: "Lectura", intro: "Tres preguntas para comprobar la lectura. Se responden después de leer, sin IA.", ejercicios: lectura },
+      { id: "modelamiento", titulo: "Modelamiento", intro: "Se formula el modelo a partir de un enunciado. En los ejercicios numéricos los datos son distintos para cada estudiante.", ejercicios: modelamiento },
       { id: "implementacion", titulo: "Implementación", intro: "Python se ejecuta en su navegador, sin instalar nada. La primera vez tarda unos segundos en cargar.", ejercicios: implementacion },
     ] };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else (raiz.Semanas = raiz.Semanas || {}).s01 = api;

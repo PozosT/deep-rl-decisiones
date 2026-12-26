@@ -20,16 +20,17 @@ from ayudas import *
 from unidad_camas import Unidad, poisson
 ```
 
-La [lectura](lectura.qmd) terminó con una regla cuidadosa que resultó peor que no hacer
-cuentas. Este capítulo escribe el problema de la unidad hospitalaria con precisión, define qué
-significa que una regla sea buena a largo plazo y calcula la mejor. El orden de las ideas sigue
-los capítulos 1 a 4 de @zhao2025. Se aparta de él en dos cosas. El modelo se escribe con los
-cinco elementos de @powell2022, y se minimizan costos en lugar de maximizar recompensas.
+La [lectura](lectura.qmd) mostró que escoger cada mañana la decisión de menor costo para ese día
+resulta, a largo plazo, más costoso que admitir a todos los que quepan. Este capítulo formula la
+admisión de pacientes como un proceso de decisión de Markov, define el valor de una política y calcula
+la política óptima con iteración de valor y con iteración de política. El orden es el de los capítulos
+1 a 4 de @zhao2025, con dos diferencias: el modelo se describe con los cinco elementos de @powell2022, y
+se minimizan costos en lugar de maximizar recompensas.
 
 Al terminar, usted puede pasar de la descripción de un sistema a un modelo de decisión
-secuencial, calcular su política óptima y decir de qué supuestos depende.
+secuencial, calcular su política óptima e identificar los supuestos de los que depende.
 
-## Los cinco elementos del modelo
+## Elementos del modelo {#elementos}
 
 Una decisión es *secuencial* cuando se repite y cada decisión cambia la situación en la que
 se tomará la siguiente. Todo problema de este tipo se describe con cinco elementos.
@@ -42,11 +43,11 @@ se tomará la siguiente. Todo problema de este tipo se describe con cinco elemen
 | Transición | ¿Cómo se llega al estado de mañana? | Las ecuaciones de la sección siguiente |
 | Objetivo | ¿Qué se quiere minimizar, y durante cuánto tiempo? | Costo esperado de espera, remisión y lista llena |
 
-El orden en que ocurren las cosas hace parte del modelo. Cada mañana se observa el estado, se
+El modelo incluye el orden de los eventos. Cada mañana se observa el estado, se
 decide y luego llega la información. Una regla que use las urgencias de hoy para decidir las
 admisiones de hoy no se puede aplicar, porque a esa hora nadie las conoce.
 
-### Qué debe contener el estado
+### Variable de estado y propiedad de Markov {#estado}
 
 ::: {#def-markov}
 ## Propiedad de Markov
@@ -57,10 +58,10 @@ del costo no depende de lo que ocurrió antes de $t$.
 La propiedad depende de cómo se escoja el estado. Aquí cada paciente recibe el alta con
 la misma probabilidad cada día, sin importar cuánto lleva hospitalizado, y por eso basta contar
 las camas ocupadas. Si el alta fuera más probable después del tercer día, dos unidades con siete
-camas ocupadas podrían tener futuros muy distintos. El estado tendría que decir cuántos
-pacientes llevan uno, dos o tres días.
+camas ocupadas podrían tener un número de altas muy distinto al día siguiente, según cuándo ingresaron
+los pacientes. El estado tendría que incluir cuántos llevan un día, cuántos dos y cuántos tres o más.
 
-### La transición
+### Transición {#transicion}
 
 Con $B = 10$ camas y una lista de $L = 10$ puestos, la decisión cumple
 $0 \le a \le \min(w,\, B - o)$. Después de decidir,
@@ -83,7 +84,7 @@ u = Unidad(camas=10, lista=10, urg=1.0, prog=2.0, alta=0.4)
 Las urgencias siguen una Poisson de media 1 y los programados nuevos una Poisson de media 2.
 Cada paciente recibe el alta con probabilidad 0,4. Los parámetros son ilustrativos.
 
-### El costo de un día
+### Costo de un día {#costo}
 
 $$
 c(s, a) = \operatorname{E}\big[\, c_e\, z + c_r\,(y + U - B)^+ + c_l\,(z + N - L)^+ \,\big],
@@ -100,12 +101,12 @@ R, T, prem, L, C = u.modelo()
 assert mi[7, 5] == 0 and pi[7, 5] == 2
 ```
 
-El panel muestra el costo esperado de hoy para cada decisión. Empieza en el estado de la
-lectura, siete camas ocupadas y cinco pacientes en espera.
+El panel muestra el costo esperado de hoy para cada decisión, a partir del estado de la lectura, con
+siete camas ocupadas y cinco pacientes en espera.
 
 <div data-panel="decision" data-futuro="no"></div>
 
-::: {.callout-note collapse="true" title="Por qué la mejor decisión de un día es admitir a cero"}
+::: {.callout-note collapse="true" title="Cálculo del costo marginal en el estado (7, 5)"}
 Pasar de $y$ a $y+1$ camas ocupadas aumenta la remisión esperada en $P(U \ge B - y)$ urgencias.
 Con siete ocupadas quedan tres libres, así que el aumento es
 $15 \times P(U \ge 3) =$ `{python} es(15 * cola3, 2)`. El ahorro es 1 por la espera más
@@ -113,12 +114,13 @@ $15 \times P(U \ge 3) =$ `{python} es(15 * cola3, 2)`. El ahorro es 1 por la esp
 `{python} es(C[5] - C[4], 2)`. El aumento es un poco mayor que el ahorro.
 :::
 
-## Políticas y su valor
+## Políticas y valor de una política {#politicas}
 
 Una **política** $\pi$ es una regla que asigna una decisión a cada estado. «Dejar siempre una
-cama libre» es una política. «Hoy admita a dos» no lo es, porque no dice qué hacer mañana.
+cama libre» es una política; «admitir hoy a dos» es una sola decisión. La **política miope** es la que
+escoge en cada estado la decisión de menor costo esperado para hoy, como en la lectura.
 
-Para comparar políticas se necesita un número que resuma todo lo que ocurre de hoy en adelante.
+Las políticas se comparan por el costo esperado de todos los días en que se usan.
 
 ::: {#def-valor}
 ## Valor de una política
@@ -128,11 +130,10 @@ v_\pi(s) = \operatorname{E}\Big[\sum_{t=0}^{\infty} \gamma^t\, c\big(S_t, \pi(S_
 $$
 :::
 
-El factor $\gamma = 0{,}95$ dice que un costo de mañana pesa 5 % menos que uno de hoy. También
-fija hasta dónde se mira, porque la suma de los pesos es $1/(1-\gamma) = 20$ días. Con
-$\gamma = 0$ se recupera la cuenta de un solo día.
+Con $\gamma = 0{,}95$, un costo de mañana pesa 5 % menos que uno de hoy, y la suma de los pesos de todos
+los días es $1/(1-\gamma) = 20$. Con $\gamma = 0$ solo cuenta el costo de hoy, y la mejor política es la miope.
 
-### La ecuación de Bellman de una política
+### Ecuación de Bellman de una política {#bellman-politica}
 
 Si se separa el primer día de los demás, la suma se escribe en términos de sí misma.
 
@@ -156,18 +157,18 @@ En la unidad hay 121 estados. Evaluar una política es resolver un sistema linea
 ecuaciones.
 
 ```{python}
-for nombre, regla in [("Mirar solo hoy", u.miope()), ("Sin reserva", u.reserva(0)),
+for nombre, regla in [("Miope", u.miope()), ("Sin reserva", u.reserva(0)),
                       ("Reservar una cama", u.reserva(1)), ("Reservar dos camas", u.reserva(2))]:
     v, diario = u.evaluar(regla)
     print(f"{nombre:20s} v(7,5) = {v[7, 5]:6.2f}   costo por día = {diario['costo']:.2f}")
 ```
 
 La primera columna es el valor desde el estado $(7, 5)$. La segunda es el costo promedio por día
-cuando la política se usa durante mucho tiempo. A largo plazo, mirar solo el día de hoy es la peor de
-las cuatro. Las dos columnas no siempre ordenan igual las reglas. Con la lista de esta mañana, reservar dos
-camas sale un poco mejor que reservar una, porque el valor descontado da más peso a los primeros días.
+cuando la política se usa durante mucho tiempo. A largo plazo, la política miope es la más costosa de las
+cuatro. El orden de las dos columnas puede ser distinto. En $(7, 5)$ reservar dos camas tiene un valor
+un poco menor que reservar una, porque el descuento da más peso a los primeros días.
 
-## La mejor política
+## Política óptima y ecuación de optimalidad {#optimalidad}
 
 ::: {#thm-optimalidad}
 ## Ecuación de optimalidad de Bellman
@@ -179,11 +180,11 @@ Además $v_*(s) \le v_\pi(s)$ para toda política $\pi$ y todo estado, y la pol�
 cada estado una decisión que alcanza el mínimo es óptima.
 :::
 
-La cantidad $q_*(s,a)$ es la suma que anunciaba la lectura, el costo de hoy más el valor
-promedio de mañana. Volverá en la semana 2, porque Q-learning la estima con datos.
+La cantidad $q_*(s,a)$ es la suma que describe la lectura, el costo de hoy más el valor esperado de
+mañana. El método de la semana 2, *Q-learning*, la estima con datos.
 
-La demostración se apoya en una propiedad que explica también por qué funciona el algoritmo.
-Sea $\mathcal T$ la operación que toma una función $v$ y devuelve el lado derecho de la ecuación.
+La demostración usa una propiedad de la que también depende la convergencia del algoritmo.
+Sea $\mathcal T$ el operador que toma una función $v$ y devuelve el lado derecho de la ecuación.
 
 ::: {#lem-contraccion}
 ## Contracción
@@ -201,7 +202,7 @@ Al intercambiar $v$ y $u$ se obtiene la misma cota para la diferencia contraria.
 
 ::: {.proof}
 **Del @thm-optimalidad.** Una contracción tiene un único punto fijo (teorema de Banach), y ese
-es $v_*$. Sea $\pi$ cualquier política y $\mathcal T_\pi$ la operación de su ecuación de Bellman.
+es $v_*$. Sea $\pi$ cualquier política y $\mathcal T_\pi$ el operador de su ecuación de Bellman.
 Como el mínimo no supera el valor de ninguna decisión,
 $\mathcal T v_\pi \le \mathcal T_\pi v_\pi = v_\pi$. Al aplicar $\mathcal T$ una y otra vez, que
 conserva el orden, el lado izquierdo converge a $v_*$ y queda $v_* \le v_\pi$. La política
@@ -210,7 +211,7 @@ $\pi_*$ que alcanza el mínimo cumple $\mathcal T_{\pi_*} v_* = \mathcal T v_* =
 estado. @puterman2005 demuestra que tampoco mejoran las que recuerdan la historia o sortean.
 :::
 
-### El estado de la lectura, resuelto
+### Cálculo de $q_*$ en el estado (7, 5)
 
 ```{python}
 #| echo: false
@@ -229,16 +230,16 @@ assert min(range(4), key=lambda a: a_hoy[a]) == 0 and int(np.argmin(q)) == 2
 
 Admitir a dos cuesta hoy `{python} es(a_hoy[2] - a_hoy[0], 2)` más que no admitir, y ahorra
 `{python} es(fut[0] - fut[2], 2)` en el futuro. La diferencia entre admitir a uno y a dos es de
-solo `{python} es(q[1] - q[2], 2)`. El modelo descarta con claridad las opciones 0 y 3, pero entre
-1 y 2 casi no distingue.
+`{python} es(q[1] - q[2], 2)`, mientras que admitir a ninguno o a tres cuesta más de dos días de espera
+adicionales.
 
 <div data-panel="decision" data-futuro="si"></div>
 
-## Dos algoritmos para calcularla
+## Algoritmos de solución
 
-### Iteración de valor
+### Iteración de valor {#iteracion-valor}
 
-La contracción sugiere el método. Se empieza con cualquier función, por ejemplo $v_0 = 0$, y se
+Por la contracción, al aplicar $\mathcal T$ repetidas veces se llega a $v_*$. Se empieza con cualquier función, por ejemplo $v_0 = 0$, y se
 aplica $v_{k+1} = \mathcal T v_k$. El error se multiplica por $\gamma$ o menos en cada barrido.
 
 ```{python}
@@ -256,19 +257,19 @@ d20 = (politicas[19] != pi).sum(); assert d20 == 0
 ```
 
 La última columna cuenta los estados con una decisión distinta de la óptima. A los 20 barridos la política ya es la óptima, aunque el valor estimado del estado $(7,5)$ sea
-`{python} es(valores[20][7, 5], 1)` y el exacto `{python} es(V[7, 5], 1)`. Para decidir importa el orden
-entre las opciones, y ese orden se estabiliza antes que los valores.
+`{python} es(valores[20][7, 5], 1)` y el exacto `{python} es(V[7, 5], 1)`. La decisión depende solo del
+orden entre las opciones, y ese orden deja de cambiar antes que los valores.
 
 <div data-panel="iteracion"></div>
 
-¿Cuándo parar? La contracción da una garantía que se puede calcular. Si el último barrido
+La contracción da también una cota del error, con la que se decide cuándo detener el algoritmo. Si el último barrido
 cambió los valores en $\delta = \lVert v_{k+1} - v_k \rVert_\infty$, entonces
 $$
 \lVert v_{k+1} - v_* \rVert_\infty \le \frac{\gamma}{1-\gamma}\,\delta .
 $$ {#eq-parada}
 
-Con $\gamma = 0{,}95$ la cota es $19\,\delta$. Un cambio pequeño entre barridos no significa un
-error igual de pequeño.
+Con $\gamma = 0{,}95$ la cota es $19\,\delta$. Un cambio de 0,1 en el
+último barrido garantiza solo que el error es menor que 1,9.
 
 ::: {.callout-note collapse="true" title="Demostración de la cota"}
 Como $v_* = \mathcal T v_*$ y $v_{k+1} = \mathcal T v_k$, se tiene
@@ -276,7 +277,7 @@ $\lVert v_{k+1} - v_* \rVert \le \gamma \lVert v_k - v_* \rVert \le \gamma \lVer
 Se despeja $\lVert v_{k+1} - v_* \rVert$.
 :::
 
-### Iteración de política
+### Iteración de política {#iteracion-politica}
 
 El segundo método alterna dos pasos. Evalúa la política actual resolviendo el sistema lineal y
 luego la mejora, escogiendo en cada estado la decisión con menor
@@ -306,14 +307,14 @@ La última columna cuenta los estados cuya decisión se puede mejorar. Desde «a
 Cada una exige resolver un sistema de 121 ecuaciones, mientras que un barrido de iteración de valor
 es más barato y se necesitan más.
 
-## Leer la política
+## Política óptima de la unidad
 
 ```{python}
 #| echo: false
-#| fig-cap: "Cuántos pacientes admitir en cada estado. A la izquierda, la política óptima. A la derecha, la que mira solo el costo de hoy. En rojo, los estados en que las dos difieren."
+#| fig-cap: "Cuántos pacientes admitir en cada estado. A la izquierda, la política óptima. A la derecha, la política miope. En rojo, los estados en que las dos difieren."
 fig, ax = plt.subplots(1, 2, figsize=(10.5, 4.9))
 mapa(ax[0], pi, "Política óptima", vmax=8)
-mapa(ax[1], mi, "Mirar solo hoy", marca=mi != pi, vmax=8)
+mapa(ax[1], mi, "Política miope", marca=mi != pi, vmax=8)
 plt.tight_layout(); plt.show()
 c = {r: u.evaluar(u.reserva(r))[1]["costo"] for r in range(3)}
 c_opt, c_mio = u.evaluar(pi)[1]["costo"], u.evaluar(mi)[1]["costo"]
@@ -321,34 +322,34 @@ n_dif, n_mas = int((mi != pi).sum()), int((pi > mi).sum())
 assert np.argwhere(pi < mi).tolist() == [[9, 10]]
 ```
 
-Las dos reglas difieren en `{python} str(n_dif)` de los 121 estados, y en `{python} str(n_mas)` de ellos la óptima
-admite más. La excepción es el estado con nueve ocupadas y la lista llena, en el que la cuenta de un
-solo día gasta la última cama para no perder a un paciente nuevo. Hay tres cosas que leer en el mapa de la izquierda.
+Las dos políticas difieren en `{python} str(n_dif)` de los 121 estados, y en `{python} str(n_mas)` de ellos la óptima
+admite más. La excepción es el estado con nueve ocupadas y la lista llena, en el que la política
+miope usa la última cama para evitar el costo de un paciente nuevo sin puesto en la lista. En la política
+óptima se observa lo siguiente.
 
 ```{python}
 #| echo: false
 assert pi[8, 3] == 0 and pi[8, 4] == 1 and pi[9].max() == 0
 ```
 
-1. Con una lista corta la unidad protege camas. Con ocho ocupadas y tres en espera no admite a
-   nadie.
-2. Con una lista larga acepta más riesgo. Con ocho ocupadas y cuatro en espera admite a uno.
-3. La última cama libre se guarda siempre para una urgencia. Con nueve ocupadas no se admite a
-   nadie, por larga que sea la lista.
+1. El número de admitidos crece con la lista. Con ocho camas ocupadas y tres pacientes en espera no se
+   admite a nadie, y con cuatro en espera se admite a uno.
+2. Con nueve camas ocupadas no se admite a nadie, cualquiera que sea la lista, y la última cama queda
+   para una urgencia.
 
 La mejor regla de reserva fija, dejar una cama libre, cuesta `{python} es(c[1] / c_opt - 1, 1, pct=True)`
-más que la óptima, y mirar solo el día de hoy cuesta `{python} es(c_mio / c_opt - 1, 0, pct=True)` más. El panel
-compara tres reglas frente a los mismos días.
+más que la óptima, y la política miope cuesta `{python} es(c_mio / c_opt - 1, 0, pct=True)` más. El panel
+compara tres políticas con las mismas llegadas.
 
 <div data-panel="simulacion"></div>
 
-En un escenario de 120 días el azar puede favorecer a cualquiera de las reglas buenas. Medir
-una diferencia entre políticas con incertidumbre es el tema de la semana 5.
+El orden de las políticas cambia de un escenario de 120 días a otro. La semana 5 estudia cómo
+estimar la diferencia entre dos políticas y su incertidumbre.
 
-## ¿Y si los números están mal?
+## Sensibilidad al costo de remisión
 
-El costo de 15 por remitir una urgencia es un juicio. Antes de recomendar la política hay que
-saber cuánto depende de él.
+El costo de 15 por remitir una urgencia lo fijó la dirección de la unidad. Antes de recomendar la
+política hay que saber cuánto cambia si ese costo es otro.
 
 <div data-panel="sensibilidad"></div>
 
@@ -360,20 +361,19 @@ costo_vieja, costo_nueva = u30.evaluar(pi)[1]["costo"], u30.evaluar(pi30)[1]["co
 print(f"Usar la política de 15 cuando el costo es 30 cuesta {100 * (costo_vieja / costo_nueva - 1):.1f} % de más")
 ```
 
-La segunda cifra es la que le sirve a quien decide. Dice cuánto se pierde si el juicio estaba
-equivocado, que es distinto de cuántas casillas del mapa cambian.
+El segundo resultado es el que necesita quien decide, porque mide el costo adicional de usar la
+política si el costo de remisión estaba mal estimado. La decisión puede cambiar en muchos estados y
+el costo adicional ser pequeño.
 
-## Lo que este método necesita y dónde se rompe
+## Requisitos y límites del método
 
-La programación dinámica entrega la política óptima y su costo. A cambio pide tres cosas.
-
-1. **Las probabilidades.** Aquí se supusieron. La semana 2 aprende $q_*$ a partir de
-   experiencia, sin conocerlas.
-2. **Una tabla con todos los estados.** Con 10 camas y 10 puestos son 121. Con cuatro unidades
-   como esta, que se prestan camas, serían $121^4$, más de 214 millones. La semana 4 reemplaza la tabla
-   por una red neuronal.
-3. **Un modelo que se parezca a la realidad.** La política es óptima para el modelo. Si las
-   altas dependen de los días hospitalizado, la garantía desaparece.
+La programación dinámica calcula la política óptima y su costo, con tres requisitos. El primero es
+conocer las probabilidades de transición, que en este capítulo se supusieron; en la semana 2 se estima
+$q_*$ con datos, sin conocerlas. El segundo es guardar una tabla con todos los estados. La unidad
+tiene 121, pero cuatro unidades iguales que se prestan camas tendrían $121^4$, más de 214 millones, y en
+la semana 4 una red neuronal reemplaza la tabla. El tercero es que el modelo describa bien el sistema.
+La política es óptima para el modelo, y si las altas dependen de los días de hospitalización, el estado
+$(o, w)$ no basta y la política calculada puede no ser la mejor para la unidad.
 
 ## Referencias {.unnumbered}
 

@@ -8,11 +8,11 @@ de un problema en palabras a un modelo, y de **implementación**, en los que se 
 dentro del navegador, sin instalar nada.
 
 Cada vez que usted revisa una respuesta, la app guarda el intento, le explica el error y le indica
-qué sección del libro repasar. Puede intentarlo las veces que quiera. Equivocarse no baja la nota.
+qué sección del libro repasar. El número de intentos no tiene límite y no afecta la nota.
 
 | Semana | Lectura | Modelamiento | Implementación |
 |:--|:-:|:-:|:-:|
-| S01 · Decidir hoy pensando en mañana | [3 preguntas](app/index.html#lectura) | [8 ejercicios](app/index.html#modelamiento) | [5 ejercicios](app/index.html#implementacion) |
+| S01 · Decisión secuencial y programación dinámica | [3 preguntas](app/index.html#lectura) | [8 ejercicios](app/index.html#modelamiento) | [5 ejercicios](app/index.html#implementacion) |
 
 ## Su registro
 
