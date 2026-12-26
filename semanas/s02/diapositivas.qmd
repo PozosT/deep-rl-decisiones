@@ -1,0 +1,676 @@
+---
+title: "Monte Carlo y Q-learning"
+subtitle: "Deep RL para la toma de decisiones · Semana 2"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 2 · Monte Carlo y Q-learning"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/aprendizaje.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from ayudas import *
+from unidad_camas import Unidad
+from aprendizaje import Simulador, registro, monte_carlo, td0
+plt.rcParams.update({"font.size": 12})
+d = json.load(open("../../codigo/cifras_s02.json")); M = d["marcas"]
+u = Unidad(); V, pi, Q = u.optimo()
+serie = lambda caso, campo="costo": np.array([r[campo] for r in d["q"][caso]])
+med = lambda dias, caso="base", campo="costo": float(np.median(serie(caso, campo)[:, M.index(dias)]))
+ev, e2 = d["evaluacion"]["3650"], d["evaluacion"]["36500"]
+col = lambda k, e: np.array([r[k] for r in e])
+rmse = lambda k, e: float(np.sqrt(np.mean((col(k, e) - d["v75_r1"]) ** 2)))
+pm = lambda k, e: f"{es(col(k, e).mean(), 1)} ± {es(col(k, e).std(), 1)}"
+v1 = u.evaluar(u.reserva(1))[0]
+```
+
+## Plan de la sesión
+
+Al terminar, usted estima el valor de una política con un registro de operación, programa *Q-learning* y juzga, con varias
+semillas y una regla de comparación, si la política aprendida sirve para decidir.
+
+La clase resuelve el problema de la semana 1, **a cuántos pacientes admitir con siete camas ocupadas y cinco en
+la lista**, cuando no se conocen las probabilidades de las urgencias ni de las altas.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Registro de operación y evaluación con Monte Carlo | 40 |
+| 2 | Tamaño del paso y diferencias temporales | 40 |
+| 3 | Función $q$, exploración y *Q-learning* | 45 |
+| 4 | Comparación con el óptimo en la unidad de 10 camas | 35 |
+| 5 | Selección del método y recomendación | 20 |
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2, recortada de las partes 1 y 3.
+:::
+
+## El problema: decidir con un registro en lugar de probabilidades
+
+La unidad deja siempre una cama libre. Quiere saber cuánto le cuesta esa regla y si hay una mejor. Tiene un registro diario.
+
+```{python}
+#| echo: true
+filas = registro(Simulador(u, semilla=11), u.reserva(1), s=(7, 5), dias=3650)
+for s, a, c, s2 in filas[:5]:
+    print(f"amanece {s}   admite {a}   costo {c:4.1f}   mañana {s2}")
+```
+
+- La programación dinámica necesita $c(s,a)$ y $p(s' \mid s,a)$. En el registro no están.
+- Cada fila es una **transición** $(s_t, a_t, c_{t+1}, s_{t+1})$. El costo lleva $t+1$ porque se conoce al final del día.
+
+::: {.caso}
+Pregunta 3 de la lectura: ¿cómo usaría usted un año de registros para encontrar una política mejor?
+:::
+
+::: {.notes}
+Anotar las propuestas. Suele aparecer «estimar las tasas y resolver el modelo». Se retoma en la parte 5 y es una buena respuesta.
+:::
+
+# 1. Evaluación con Monte Carlo
+
+## Retorno observado
+
+El valor de una política es la esperanza de una suma. El **retorno** es la suma que se observó desde el día $t$.
+
+$$
+G_t = c_{t+1} + \gamma\, c_{t+2} + \gamma^2 c_{t+3} + \cdots = c_{t+1} + \gamma\, G_{t+1}, \qquad v_\pi(s) = \operatorname{E}[\,G_t \mid S_t = s\,].
+$$
+
+::: {.definicion}
+**Monte Carlo.** La estimación de $v_\pi(s)$ es el promedio de los retornos observados después de visitar $s$.
+:::
+
+- La igualdad $G_t = c_{t+1} + \gamma\, G_{t+1}$ permite calcular todos los retornos en una pasada, del último día al primero.
+- **Primera visita** usa un retorno por episodio. **Cada visita** los usa todos, aunque dos visitas cercanas comparten
+  casi todos los costos.
+
+## Ejemplo a mano: retornos de cinco días
+
+El servicio de la semana 1 cuesta 1 si amanece **tranquilo** ($T$) y 10 si amanece **congestionado** ($C$), con $\gamma = 0{,}8$. Se observó
+$T, T, C, C, T$.
+
+| Día | Estado | Retorno, desde el último día |
+|:-:|:-:|:------|
+| 5 | $T$ | $1$ |
+| 4 | $C$ | $10 + 0{,}8 \times 1 = 10{,}8$ |
+| 3 | $C$ | $10 + 0{,}8 \times 10{,}8 = 18{,}64$ |
+| 2 | $T$ | $1 + 0{,}8 \times 18{,}64 = 15{,}91$ |
+| 1 | $T$ | $1 + 0{,}8 \times 15{,}91 = 13{,}73$ |
+
+$$
+\hat v_T = \frac{13{,}73 + 15{,}91 + 1}{3} = 10{,}21 \qquad\qquad \hat v_C = \frac{18{,}64 + 10{,}8}{2} = 14{,}72
+$$
+
+::: {.caso}
+Los valores exactos son $v_T = 16{,}25$ y $v_C = 27{,}5$. ¿Por qué las dos estimaciones quedaron por debajo?
+:::
+
+```{python}
+G = [0.0]
+for c in [1, 10, 10, 1, 1]: G.append(c + .8 * G[-1])
+assert np.allclose(G[1:], [1, 10.8, 18.64, 15.912, 13.7296])
+```
+
+::: {.notes}
+Respuesta: el registro termina en el día 5 y a cada retorno le faltan los costos posteriores. El día 5 anota 1 cuando el valor es 16,25.
+:::
+
+## Error de truncamiento
+
+Un retorno que se corta $h$ días después omite $\gamma^h$ veces el valor del estado al que se llegó.
+
+| Días por delante | Peso de lo que falta, $\gamma = 0{,}8$ | Peso de lo que falta, $\gamma = 0{,}95$ |
+|:-:|:-:|:-:|
+| 1 | 80 % | 95 % |
+| 10 | `{python} es(.8**10, 0, pct=True)` | `{python} es(.95**10, 0, pct=True)` |
+| 30 | `{python} es(.8**30, 1, pct=True)` | `{python} es(.95**30, 0, pct=True)` |
+| 100 | 0,0 % | `{python} es(.95**100, 1, pct=True)` |
+
+Este error no disminuye con más datos. Se controla descartando las visitas que tienen pocos días por delante.
+
+::: {.caso}
+En la unidad, con $\gamma = 0{,}95$, se descartan los últimos 100 días del registro.
+:::
+
+## Monte Carlo en la unidad de 10 camas
+
+```{python}
+#| echo: true
+G = monte_carlo(filas, (7, 5), u.gamma, descartar=100)
+error = G.std(ddof=1) / len(G) ** 0.5
+print(f"visitas = {len(G)}   promedio = {G.mean():.1f}")
+print(f"desviación = {G.std(ddof=1):.1f}   error típico = {error:.1f}")
+```
+
+- El valor exacto es `{python} es(d["v75_r1"], 1)`. En diez años la unidad amanece en $(7,5)$ unas
+  `{python} str(round(col("visitas", ev).mean()))` veces.
+- Los retornos tienen una desviación cercana a `{python} es(col("desviacion", ev).mean(), 0)`, porque cada uno suma el azar de cien días.
+- Con 20 registros distintos de diez años, la estimación es `{python} pm("mc", ev)`.
+
+::: {.caso}
+Reducir a la mitad el error de la estimación exige cuatro veces más años. Una diferencia de 2 entre dos reglas no se
+detecta con diez años de operación.
+:::
+
+# 2. Tamaño del paso y diferencias temporales
+
+## Promedio incremental
+
+Con $n$ retornos, el promedio nuevo se escribe en función del anterior.
+
+$$
+\hat v_n = \frac{(n-1)\,\hat v_{n-1} + G_n}{n} = \hat v_{n-1} + \frac{1}{n}\,\big[\,G_n - \hat v_{n-1}\,\big]
+$$
+
+La estimación nueva es la anterior más una parte de la diferencia entre lo observado y lo esperado.
+
+$$
+\text{estimación} \leftarrow \text{estimación} + \alpha\,\big[\,\text{objetivo} - \text{estimación}\,\big]
+$$
+
+::: {.caso}
+Tres retornos desde $(7,5)$ fueron 50, 80 y 65. Con $\alpha = 1/n$, las estimaciones son 50, luego
+$50 + \tfrac12 (80 - 50) = 65$, y luego $65 + \tfrac13 (65 - 65) = 65$.
+:::
+
+Todos los métodos de hoy tienen esta forma. Se distinguen por el objetivo y por el paso $\alpha$.
+
+## Condiciones sobre el paso
+
+::: {.teorema}
+**Aproximación estocástica.** Si $Y_1, Y_2, \ldots$ son independientes, con media $\mu$ y varianza finita, y
+$\alpha_n \in [0,1]$ cumple $\sum \alpha_n = \infty$ y $\sum \alpha_n^2 < \infty$, entonces
+$x_n = x_{n-1} + \alpha_n (Y_n - x_{n-1})$ converge a $\mu$ con probabilidad 1.
+:::
+
+| Paso | $\sum \alpha_n = \infty$ | $\sum \alpha_n^2 < \infty$ | Consecuencia |
+|:--|:-:|:-:|:------|
+| $1/n$ | sí | sí | Converge. Es el promedio |
+| $1/n^{0{,}6}$ | sí | sí | Converge, y olvida más rápido los primeros datos |
+| Constante, $0{,}1$ | sí | no | Oscila alrededor de $\mu$ con varianza $\alpha\sigma^2/(2-\alpha)$ |
+| $1/n^2$ | no | sí | Se detiene antes de llegar |
+
+::: {.chico}
+La primera condición permite llegar desde cualquier valor inicial. La segunda reduce el efecto del azar.
+:::
+
+## Demostración de la convergencia en media cuadrática
+
+Sea $e_n = \operatorname{E}(x_n - \mu)^2$. Como $Y_n$ es independiente de $x_{n-1}$,
+
+$$
+e_n = (1-\alpha_n)^2\, e_{n-1} + \alpha_n^2\, \sigma^2 \;\le\; (1-\alpha_n)\, e_{n-1} + \alpha_n^2\,\sigma^2 .
+$$
+
+Se repite la desigualdad desde un $m$ fijo.
+
+$$
+e_n \;\le\; e_m \prod_{k=m+1}^{n} (1-\alpha_k) \;+\; \sigma^2 \sum_{k=m+1}^{n} \alpha_k^2 .
+$$
+
+1. El producto tiende a cero cuando $n$ crece, porque $\sum \alpha_k = \infty$.
+2. La suma es tan pequeña como se quiera si $m$ es grande, porque $\sum \alpha_k^2 < \infty$. $\square$
+
+Con paso constante, $e = (1-\alpha)^2 e + \alpha^2\sigma^2$ da $e = \alpha\,\sigma^2/(2-\alpha)$, que no disminuye con más datos.
+
+## TD(0): objetivo con la estimación del día siguiente
+
+La ecuación de Bellman de la política es una esperanza que se puede muestrear en un solo día.
+
+$$
+v_\pi(s) = \operatorname{E}\big[\,c_{t+1} + \gamma\, v_\pi(S_{t+1}) \mid S_t = s\,\big]
+$$
+
+::: {.definicion}
+**TD(0).** Después de cada transición,
+$$\hat v(s_t) \leftarrow \hat v(s_t) + \alpha\,\big[\,\underbrace{c_{t+1} + \gamma\,\hat v(s_{t+1})}_{\text{objetivo}} - \hat v(s_t)\,\big].$$
+:::
+
+- Monte Carlo espera a que ocurran los costos futuros. TD(0) usa un día y la estimación del estado siguiente.
+- Corregir una estimación con otra se llama *bootstrapping*. En la semana 4 es una de las causas de que un entrenamiento con redes
+  sea inestable.
+
+## Ejemplo de la lectura: corrección de un estado
+
+La tabla dice 60 para $(7,5)$ y 54 para $(6,5)$. Se admitió a dos, no se remitió a nadie y el paso es 0,1.
+
+$$
+\text{objetivo} = 3 + 0{,}95 \times 54 = 54{,}3 \qquad \hat v(7,5) \leftarrow 60 + 0{,}1\,(54{,}3 - 60) = 59{,}43
+$$
+
+**Pregunta 1 de la lectura.** Se admitió a dos, se remitió una urgencia y la unidad amaneció en $(7,6)$, donde la tabla
+dice 66.
+
+$$
+\text{objetivo} = (3 + 15) + 0{,}95 \times 66 = 80{,}7 \qquad \hat v(7,5) \leftarrow 60 + 0{,}1\,(80{,}7 - 60) = 62{,}07
+$$
+
+::: {.caso}
+Un mismo estado recibe correcciones en los dos sentidos. Con el paso adecuado se compensan, y la estimación se acerca al
+promedio.
+:::
+
+## Ejemplo a mano: TD(0) con el registro de cinco días
+
+::: {.enlace}
+Registro $T, T, C, C, T, C$ con $\alpha = 0{,}5$, $\gamma = 0{,}8$ y la tabla en cero.
+:::
+
+| Día | Transición | Objetivo | Estimación nueva |
+|:-:|:--|:----|:-----|
+| 1 | $T \to T$, costo 1 | $1 + 0{,}8 \times 0 = 1$ | $\hat v_T = 0{,}5$ |
+| 2 | $T \to C$, costo 1 | $1 + 0{,}8 \times 0 = 1$ | $\hat v_T = 0{,}5 + 0{,}5 \times 0{,}5 = 0{,}75$ |
+| 3 | $C \to C$, costo 10 | $10 + 0{,}8 \times 0 = 10$ | $\hat v_C = 5$ |
+| 4 | $C \to T$, costo 10 | $10 + 0{,}8 \times 0{,}75 = 10{,}6$ | $\hat v_C = 5 + 0{,}5 \times 5{,}6 = 7{,}8$ |
+| 5 | $T \to C$, costo 1 | $1 + 0{,}8 \times 7{,}8 = 7{,}24$ | $\hat v_T = 0{,}75 + 0{,}5 \times 6{,}49 = 4{,}00$ |
+
+::: {.caso}
+Los días 2 y 5 tuvieron la misma transición. ¿Por qué el segundo cambió tanto más la estimación de $T$?
+:::
+
+::: {.notes}
+El día 2 la tabla todavía decía 0 para C. El costo de la congestión llega a T solo cuando se vuelve a pasar de T a C.
+:::
+
+## Monte Carlo y TD(0) con los mismos registros
+
+::: {.enlace}
+Estimación de $v(7,5)$ para la regla de dejar una cama libre, media y desviación en 20 registros. El valor exacto es 59,6.
+:::
+
+| Método | 10 años | 100 años | Error (raíz del cuadrático medio), 10 años |
+|:-----|:-:|:-:|:-:|
+| Monte Carlo | `{python} pm("mc", ev)` | `{python} pm("mc", e2)` | `{python} es(rmse("mc", ev), 1)` |
+| TD(0), desde el costo medio entre $1-\gamma$ | `{python} pm("td", ev)` | `{python} pm("td", e2)` | `{python} es(rmse("td", ev), 1)` |
+| TD(0), desde cero | `{python} pm("td_cero", ev)` | `{python} pm("td_cero", e2)` | `{python} es(rmse("td_cero", ev), 1)` |
+
+- Monte Carlo acierta en promedio y varía mucho, porque cada retorno suma el azar de cien días.
+- TD(0) varía menos, porque el objetivo tiene el azar de un día, y conserva un sesgo hacia el valor inicial.
+
+::: {.caso}
+El valor inicial de la tabla es una decisión de quien programa. Conviene informarlo con los resultados.
+:::
+
+## Estimaciones a medida que crece el registro
+
+<div data-panel="estimacion"></div>
+
+::: {.chico}
+Busque un registro en el que Monte Carlo termine más lejos que TD(0), y explique por qué.
+:::
+
+# 3. Función q, exploración y Q‑learning
+
+## De $v$ a $q$
+
+Con $\hat v$ y sin el modelo no se puede comparar admitir a uno con admitir a dos, porque hace falta
+
+$$
+c(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \hat v(s') .
+$$
+
+Se estima entonces un número por cada estado y cada decisión.
+
+$$
+q_*(s,a) = \operatorname{E}\big[\,c_{t+1} + \gamma \min_{a'} q_*(S_{t+1}, a') \mid S_t = s,\, A_t = a\,\big]
+$$
+
+La decisión se obtiene comparando los números de una fila. En $(7,5)$ los valores exactos son los siguientes.
+
+| Admitir | 0 | 1 | 2 | 3 |
+|:-:|:-:|:-:|:-:|:-:|
+| $q_*(7,5,\cdot)$ | `{python} es(Q[7,5,0], 2)` | `{python} es(Q[7,5,1], 2)` | **`{python} es(Q[7,5,2], 2)`** | `{python} es(Q[7,5,3], 2)` |
+
+En la unidad la tabla tiene 506 números, uno por cada decisión factible en los 121 estados.
+
+## Exploración ε-voraz
+
+::: {.caso}
+Pregunta 2 de la lectura. Con 7 ocupadas y 5 en espera la regla siempre admite a dos. ¿Qué haría usted para saber cuánto cuesta admitir
+a uno, y quién asume el costo de averiguarlo?
+:::
+
+::: {.definicion}
+**Política $\varepsilon$-voraz.** Con probabilidad $1 - \varepsilon$ se toma la decisión de menor $\hat q$. Con probabilidad
+$\varepsilon$ se toma una al azar entre las factibles.
+:::
+
+En $(7,5)$ hay cuatro decisiones. Con $\varepsilon = 0{,}1$, la de menor $\hat q$ se toma con probabilidad $0{,}9 + 0{,}1/4 = 0{,}925$ y
+cada una de las otras con probabilidad $0{,}025$.
+
+En una unidad real, ese 7,5 % de los días se decide a propósito algo que parece peor, y lo asumen los pacientes. Por eso se entrena con un
+simulador.
+
+## Q-learning
+
+::: {.definicion}
+**Q-learning.** Después de cada transición $(s, a, c, s')$,
+$$\hat q(s,a) \leftarrow \hat q(s,a) + \alpha\,\Big[\,c + \gamma \min_{a'} \hat q(s',a') - \hat q(s,a)\,\Big].$$
+:::
+
+- Se corrige un solo número de la tabla, el del estado y la decisión que se observaron.
+- El mínimo se toma sobre las decisiones de mañana, con la tabla actual.
+- La decisión que se tome mañana puede ser otra, porque se puede explorar. El objetivo no cambia por eso.
+
+| | Programación dinámica | TD(0) | Q-learning |
+|:--|:--|:--|:--|
+| Objetivo | Esperanza exacta | Una transición | Una transición, con mínimo |
+| Qué estima | $v_*$ | $v_\pi$ | $q_*$ |
+| Qué usa | $c$ y $p$ | El registro de $\pi$ | Transiciones de cualquier política |
+
+## Ejemplo a mano: el servicio con una decisión
+
+::: {.enlace}
+Si está congestionado se puede *seguir*, que cuesta 10, o pedir *refuerzo*, que cuesta 13. $\alpha = 0{,}5$, $\gamma = 0{,}8$ y la tabla en cero.
+:::
+
+| Día | Transición | Objetivo | Estimación nueva |
+|:-:|:---|:-----|:-----|
+| 1 | $C$, seguir, 10, $C$ | $10 + 0{,}8 \min\{0, 0\} = 10$ | $\hat q(C, \text{seguir}) = 5$ |
+| 2 | $C$, refuerzo, 13, $T$ | $13 + 0{,}8 \times 0 = 13$ | $\hat q(C, \text{refuerzo}) = 6{,}5$ |
+| 3 | $T$, seguir, 1, $C$ | $1 + 0{,}8 \min\{5;\ 6{,}5\} = 5$ | $\hat q(T, \text{seguir}) = 2{,}5$ |
+| 4 | $C$, seguir, 10, $T$ | $10 + 0{,}8 \times 2{,}5 = 12$ | $\hat q(C, \text{seguir}) = 8{,}5$ |
+| 5 | $T$, seguir, 1, $T$ | $1 + 0{,}8 \times 2{,}5 = 3$ | $\hat q(T, \text{seguir}) = 2{,}75$ |
+| 6 | $T$, seguir, 1, $C$ | $1 + 0{,}8 \min\{8{,}5;\ 6{,}5\} = 6{,}2$ | $\hat q(T, \text{seguir}) = 4{,}475$ |
+
+::: {.caso}
+Nadie exploró. ¿Por qué el día 2 se pidió refuerzo, si no se había probado?
+:::
+
+```{python}
+q = dict(T=[0.0], C=[0.0, 0.0]); res = []
+for s, a, c, s2 in [("C", 0, 10, "C"), ("C", 1, 13, "T"), ("T", 0, 1, "C"), ("C", 0, 10, "T"), ("T", 0, 1, "T"), ("T", 0, 1, "C")]:
+    q[s][a] += .5 * (c + .8 * min(q[s2]) - q[s][a]); res.append(q[s][a])
+assert np.allclose(res, [5, 6.5, 2.5, 8.5, 2.75, 4.475])
+```
+
+::: {.notes}
+Su valor era 0 y el de seguir era 5. Cuando se minimizan costos positivos, una tabla en cero hace que parezca barato lo que no se ha probado.
+:::
+
+## Efecto del paso y de la exploración en el servicio
+
+<div data-panel="actualizacion"></div>
+
+::: {.chico}
+Los valores exactos son 15, 26 y 25, y conviene pedir refuerzo. Pase de $\alpha = 0{,}5$ a $\alpha = 0{,}05$ y avance varios cientos de días. ¿Con cuál
+paso se puede decidir entre seguir y pedir refuerzo?
+:::
+
+## Convergencia de Q-learning
+
+::: {.teorema}
+**Teorema (Watkins y Dayan, 1992).** Con estados y decisiones finitos, costos de varianza acotada y $0 \le \gamma < 1$, si cada par $(s,a)$ se
+visita infinitas veces y los pasos de cada par cumplen $\sum \alpha_n = \infty$ y $\sum \alpha_n^2 < \infty$, entonces
+$\hat q \to q_*$ con probabilidad 1.
+:::
+
+**Idea de la demostración.** Con $(\mathcal H q)(s,a) = \operatorname{E}[\,c + \gamma \min_{a'} q(S',a')\,]$, la actualización es
+
+$$
+\hat q(s,a) \leftarrow \hat q(s,a) + \alpha\,\big[\,(\mathcal H \hat q)(s,a) - \hat q(s,a) + \text{ruido}\,\big] .
+$$
+
+1. $\mathcal H$ es una contracción de factor $\gamma$, por el argumento de la semana 1, y su punto fijo es $q_*$.
+2. El ruido tiene media cero, porque $S'$ se sortea con $p(\cdot \mid s,a)$, y el paso decreciente lo promedia.
+
+::: {.caso}
+El teorema no dice cuántas visitas hacen falta, ni qué tan buena es la política si se detiene antes.
+:::
+
+## Aprendizaje fuera de política: Q-learning y SARSA
+
+$$
+\begin{aligned}
+\text{Q-learning:} \quad & \text{objetivo} = c + \gamma \min_{a'} \hat q(s', a')\\
+\text{SARSA:} \quad & \text{objetivo} = c + \gamma\, \hat q(s', a'), \quad a' \text{ es la decisión que se toma mañana}
+\end{aligned}
+$$
+
+En el día 3 del ejemplo, si al día siguiente se pide refuerzo para explorar, SARSA usa $1 + 0{,}8 \times 6{,}5 = 6{,}2$ y Q-learning usa 5.
+
+| | Qué valor estima | Cuándo conviene |
+|:-----|:------|:--------|
+| **Fuera de política**, Q-learning | El de la política óptima, aunque se explore | Se entrena en un simulador y después se decide sin explorar |
+| **En política**, SARSA | El de la política que se ejecuta, con su exploración | Se aprende mientras se opera, y una decisión al azar puede ser muy costosa |
+
+::: {.caso}
+¿Podría Q-learning aprender de los registros históricos de la unidad, sin simulador? ¿Qué les faltaría?
+:::
+
+## Q-learning: algoritmo
+
+```{python}
+#| echo: true
+#| code-line-numbers: "|3|5-8|9|10-12|13|"
+def q_learning(paso_del_sistema, factibles, s, dias, gamma, epsilon, rng):
+    q, n = {}, {}
+    for t in range(dias):
+        fila = q.setdefault(s, {a: 0.0 for a in factibles(s)})
+        if rng.random() < epsilon:
+            a = rng.choice(list(fila))
+        else:
+            a = min(fila, key=fila.get)
+        costo, s2 = paso_del_sistema(s, a)
+        n[s, a] = n.get((s, a), 0) + 1
+        alfa = 1 / n[s, a] ** 0.6
+        futuro = min(q.get(s2, {None: 0.0}).values())
+        fila[a] += alfa * (costo + gamma * futuro - fila[a])
+        s = s2
+    return q
+```
+
+```{python}
+rng = np.random.default_rng(0)
+def servicio(s, a):
+    c, p = {("T", "seguir"): (1, .75), ("C", "seguir"): (10, .5), ("C", "refuerzo"): (13, 1.)}[s, str(a)]
+    return c, "T" if rng.random() < p else "C"
+qq = q_learning(servicio, lambda s: ["seguir"] if s == "T" else ["seguir", "refuerzo"], "C", 60_000, .8, .3, rng)
+assert abs(qq["T"]["seguir"] - 15) < .6 and abs(qq["C"]["seguir"] - 26) < .9 and abs(qq["C"]["refuerzo"] - 25) < .6
+```
+
+`paso_del_sistema` puede ser un simulador o el sistema real. El algoritmo solo recibe el costo y el estado
+siguiente. Los ejercicios P1 a P5 de la app construyen esta función por partes.
+
+# 4. Comparación con el óptimo en la unidad
+
+## Diseño del experimento
+
+El simulador de la unidad produce un día a la vez. El algoritmo no conoce las probabilidades que hay dentro.
+
+- **Entrenamiento.** Un millón de días seguidos, con $\varepsilon = 0{,}1$, paso $1/n^{0{,}6}$ y la tabla en cero.
+- **Repeticiones.** Diez semillas, porque dos entrenamientos iguales con distinta semilla dan políticas distintas.
+- **Medida.** El costo promedio por día de la política aprendida, sin exploración. Como en este problema se conoce el modelo, se calcula exacto.
+- **Referencias.** La política óptima, `{python} es(d["optimo"], 2)`, y la mejor regla sencilla, dejar una cama libre, `{python} es(d["reserva1"], 2)`.
+
+::: {.caso}
+Antes de ver el resultado, ¿cuántos años de operación cree usted que necesita Q-learning para ser mejor que la regla de una cama?
+:::
+
+## Costo de la política aprendida según los días simulados
+
+```{python}
+fig, ax = plt.subplots(figsize=(10.4, 3.3))
+y = serie("base")
+ax.fill_between(M, y.min(0), y.max(0), color=AZUL, alpha=.15, lw=0); ax.plot(M, np.median(y, 0), "o-", color=AZUL, ms=5)
+ax.axhline(d["reserva1"], color=OCRE, ls="--"); ax.axhline(d["optimo"], color=VERDE, ls="--")
+ax.text(380, d["reserva1"] + .06, "Dejar una cama libre", color=OCRE, weight="bold"); ax.text(380, d["optimo"] - .22, "Óptima", color=VERDE, weight="bold")
+ax.set_xscale("log"); ax.set_ylim(1.5, 4.8); ax.set_xlabel("Días simulados"); ax.set_ylabel("Costo por día")
+ax.set_xticks([1e3, 1e4, 1e5, 1e6], ["1.000", "10.000", "100.000", "1.000.000"]); ax.yaxis.set_major_formatter(lambda v, _: es(v, 1))
+plt.tight_layout(); plt.show()
+fin = y[:, -1]; assert fin.max() < d["reserva1"] < med(300_000)
+```
+
+La línea es la mediana de diez semillas, y la banda va de la mejor a la peor.
+
+- Con 100.000 días, 274 años, la mediana es `{python} es(med(100_000), 2)`, un `{python} es(med(100_000)/d["optimo"]-1, 0, pct=True)` más que el óptimo.
+- Con un millón es `{python} es(med(1_000_000), 2)`, un `{python} es(med(1_000_000)/d["optimo"]-1, 0, pct=True)` más. Las diez semillas superan entonces la regla de una cama.
+
+## Entrenamiento en vivo
+
+<div data-panel="qlearning"></div>
+
+## Estados en los que falla la política aprendida
+
+```{python}
+r0 = d["q"]["base"][0]; pa, vis = np.array(r0["politica"]), np.array(r0["visitas"]); dif = pa != pi
+fig, ax = plt.subplots(1, 2, figsize=(11.5, 4.3))
+mapa(ax[0], pa, "Admisiones aprendidas (en rojo, distintas de la óptima)", marca=dif, vmax=8)
+mapa(ax[1], 100 * vis / vis.sum(), "Porcentaje de los días en cada estado", fmt="{:.1f}", size=8)
+for t in ax[1].texts: t.set_text(t.get_text().replace(".", ","))
+plt.tight_layout(); plt.show()
+```
+
+::: {.chico}
+Semilla 0, un millón de días. Las políticas difieren en `{python} str(int(dif.sum()))` estados, que suman el
+`{python} es(vis[dif].sum() / vis.sum(), 1, pct=True)` de los días. El costo es
+`{python} es(r0["costo"][-1] / d["optimo"] - 1, 1, pct=True)` mayor que el óptimo.
+:::
+
+## Lo aprendido en el estado (7, 5)
+
+```{python}
+q75 = serie("base", "q75"); assert (q75.argmin(1) == 1).all() and pi[7, 5] == 2
+cel = lambda a: f"{es(q75[:, a].min(), 1)} a {es(q75[:, a].max(), 1)}"
+```
+
+| Admitir | Valor exacto $q_*$ | Estimaciones de diez semillas |
+|:-:|:-:|:-:|
+| 0 | `{python} es(Q[7,5,0], 2)` | `{python} cel(0)` |
+| 1 | `{python} es(Q[7,5,1], 2)` | `{python} cel(1)` |
+| 2 | `{python} es(Q[7,5,2], 2)` | `{python} cel(2)` |
+| 3 | `{python} es(Q[7,5,3], 2)` | `{python} cel(3)` |
+
+- Las diez semillas recomiendan admitir a uno. La decisión óptima es admitir a dos, con una diferencia de
+  `{python} es(Q[7,5,1] - Q[7,5,2], 2)`.
+- El valor de admitir a dos queda sobrestimado en las diez semillas. Una decisión con una estimación muy alta deja de tomarse, y
+  solo se corrige cuando se explora.
+- Si se decide siempre al azar ese efecto desaparece, y `{python} str(int((serie("azar", "q75").argmin(1) == 2).sum()))` de las diez semillas recomiendan admitir a dos.
+
+::: {.caso}
+Coincidir en diez semillas no garantiza que la decisión sea la óptima. Aquí la equivocación cuesta 0,06.
+:::
+
+```{python}
+assert (q75[:, [0, 3]].min(1) > q75[:, 1]).all() and (q75[:, 2] > Q[7, 5, 2]).all()
+```
+
+## Efecto de la exploración y del paso en la unidad
+
+```{python}
+F = {k: (es(med(100_000, k), 2), es(med(1_000_000, k), 2), es(med(1_000_000, k, "pagado"), 2)) for k in d["q"]}
+assert med(1_000_000, "fijo") > d["reserva1"] and med(1_000_000, "paso1") > d["reserva1"]
+```
+
+| Cambio frente al caso base | Con 100.000 días | Con un millón | Pagado al día al entrenar |
+|:-----|:-:|:-:|:-:|
+| Ninguno, $\varepsilon = 0{,}1$ y paso $1/n^{0{,}6}$ | `{python} F["base"][0]` | `{python} F["base"][1]` | `{python} F["base"][2]` |
+| $\varepsilon = 0{,}02$ | `{python} F["eps02"][0]` | `{python} F["eps02"][1]` | `{python} F["eps02"][2]` |
+| $\varepsilon = 0{,}3$ | `{python} F["eps30"][0]` | `{python} F["eps30"][1]` | `{python} F["eps30"][2]` |
+| $\varepsilon = 1$, siempre al azar | `{python} F["azar"][0]` | `{python} F["azar"][1]` | `{python} F["azar"][2]` |
+| Paso $1/n$ | `{python} F["paso1"][0]` | `{python} F["paso1"][1]` | `{python} F["paso1"][2]` |
+| Paso constante de 0,1 | `{python} F["fijo"][0]` | `{python} F["fijo"][1]` | `{python} F["fijo"][2]` |
+
+- Decidir siempre al azar aprende una política igual de buena, como corresponde a un método fuera de política, y al entrenar cuesta más del
+  doble.
+- El paso influye más. Con $1/n$ o con un paso constante no se supera la regla de una cama ni con un millón de días.
+
+# 5. Selección del método y recomendación
+
+## Estimación del modelo con los mismos datos
+
+Con los conteos diarios de urgencias, pacientes nuevos y altas se estiman tres números, se reemplazan en el modelo de la semana 1 y se
+resuelve con iteración de valor.
+
+```{python}
+mo = {k: np.array(v) for k, v in d["modelo"].items()}
+assert mo["90"].max() < d["reserva1"]
+```
+
+| Procedimiento | Datos | Costo por día, mediana | Peor caso |
+|:----|:-:|:-:|:-:|
+| Estimar tres probabilidades y resolver | 30 días | `{python} es(np.median(mo["30"]), 2)` | `{python} es(mo["30"].max(), 2)` |
+| Estimar tres probabilidades y resolver | 90 días | `{python} es(np.median(mo["90"]), 2)` | `{python} es(mo["90"].max(), 2)` |
+| *Q-learning* | 1.000.000 de días | `{python} es(med(1_000_000), 2)` | `{python} es(fin.max(), 2)` |
+
+El primer procedimiento usa la estructura de la unidad, es decir, cómo se ocupan las camas y que las llegadas son de Poisson. *Q-learning* no usa nada de
+eso y estima 506 números uno por uno.
+
+::: {.caso}
+Si las altas dependieran de los días de hospitalización, ¿cuál de los dos procedimientos se afectaría más? ¿Y si el estado siguiera siendo
+$(o, w)$?
+:::
+
+::: {.notes}
+Los dos se afectan. El modelo estimado sería otro sistema, y Q-learning trabajaría con un estado que no cumple la propiedad de Markov.
+:::
+
+## Selección entre estimar el modelo y aprender sin él
+
+| Situación | Método |
+|:-----|:-----|
+| Pocas probabilidades por estimar y una tabla que cabe en el computador | Estimar y resolver con programación dinámica |
+| Es fácil simular el sistema y difícil escribir $p(s' \mid s,a)$ | *Q-learning* con simulador |
+| Demasiados estados para hacer un barrido o guardar una tabla | *Q-learning* con una red neuronal, desde la **semana 4** |
+| Solo registros históricos de una política, sin simulador | Faltan decisiones por observar. Se estudia en la **semana 8** |
+
+::: {.caso}
+DiDi asigna decenas de millones de viajes al día, y no podía escribir la probabilidad de un viaje entre cada par de zonas a cada hora. ¿En cuál
+situación estaba?
+:::
+
+## Recomendación para la unidad
+
+Con siete camas ocupadas y cinco pacientes en espera se recomienda **admitir a uno o a dos**, igual que en la semana 1.
+
+- Los dos procedimientos, estimar el modelo y *Q-learning*, coinciden en descartar admitir a ninguno y a tres.
+- Con los datos que tiene la unidad conviene **estimar las tres probabilidades** y resolver el modelo. Tres meses de registro bastan para superar la
+  regla de una cama.
+- *Q-learning* se justificaría si el simulador incluyera lo que el modelo no describe bien, como altas que dependen del diagnóstico.
+- Se informan la política, el costo por día, las semillas, la regla de comparación y los supuestos.
+
+::: {.caso}
+Compare esta recomendación con lo que propuso al comienzo de la clase para usar un año de registros.
+:::
+
+## Requisitos y límites de Q-learning
+
+| Requiere | Entrega | Limitación |
+|:--|:--|:--|
+| Transiciones de todas las decisiones en todos los estados | Una política sin conocer probabilidades | En la práctica exige un simulador, y la política hereda sus errores |
+| Una tabla con un número por cada par | Una estimación de $q_*$ | Lo que se aprende en $(7,5)$ no informa sobre $(7,6)$. En la **semana 3** se estudian las redes, que sí generalizan |
+| Una referencia para comparar | Un costo que se puede juzgar | Un solo entrenamiento no distingue un buen método de una buena semilla. La **semana 5** trata la incertidumbre |
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con las demostraciones y los paneles de esta clase.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s02#modelamiento) y de [implementación](../../app/index.html?semana=s02#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- Lectura de la semana 3, sin IA, antes de la próxima clase.
+
+## Referencias
+
+La clase sigue el orden de los capítulos 5 a 7 de @zhao2025 y de los capítulos 5 y 6 de @sutton2018. La convergencia de *Q-learning* está en
+@watkins1992 y @tsitsiklis1994, y la aproximación estocástica en @robbins1951.
+
+::: {#refs}
+:::

@@ -1,0 +1,28 @@
+---
+title: "S02 · Monte Carlo y Q-learning"
+toc: false
+---
+
+En la semana 1 se conocían las probabilidades de las urgencias y de las altas. En esta se tiene un
+registro de operación, y con él se estima cuánto cuesta una política y se aprende una mejor. Se
+presentan Monte Carlo, las diferencias temporales y *Q-learning*, y lo que se aprende se compara con el óptimo exacto de
+la unidad de 10 camas y con la regla de dejar una cama libre.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s02#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s02#modelamiento) y de [implementación](../../app/index.html?semana=s02#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 3 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Al terminar la semana
+
+- Estimar el valor de una política con un registro, por Monte Carlo y con TD(0), y explicar en qué se
+  diferencian los errores de los dos métodos.
+- Calcular a mano una actualización de *Q-learning* y decir en qué se distingue de la de SARSA.
+- Programar *Q-learning* con exploración $\varepsilon$-voraz y paso decreciente.
+- Juzgar una política aprendida con varias semillas, el óptimo exacto y una regla sencilla.
+- Decidir, para un problema dado, si conviene estimar el modelo o aprender sin él.

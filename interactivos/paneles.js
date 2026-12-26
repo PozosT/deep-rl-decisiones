@@ -172,6 +172,89 @@
     pintar();
   };
 
+  // Ejes con cuadrícula. X e Y convierten datos en posiciones; marcas son pares [valor, texto].
+  function ejes(g, op) {
+    const { x0, x1, y0, y1, X, Y } = op;
+    op.my.forEach(([v, t]) => g.append(s("line", { x1: x0, x2: x1, y1: Y(v), y2: Y(v), stroke: "#e3e8ee" }), s("text", { x: x0 - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 12, fill: GRIS }, t)));
+    op.mx.forEach(([v, t]) => g.append(s("text", { x: X(v), y: y1 + 17, "text-anchor": "middle", "font-size": 12, fill: GRIS }, t)));
+    g.append(s("text", { x: (x0 + x1) / 2, y: y1 + 35, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933" }, op.rx),
+             s("text", { x: 12, y: (y0 + y1) / 2, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933", transform: `rotate(-90 12 ${(y0 + y1) / 2})` }, op.ry));
+  }
+  const miles = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const boton = (texto, al) => { const b = el("button", { type: "button", texto }); b.addEventListener("click", al); return b; };
+
+  // 5. Q-learning paso a paso en el servicio de dos estados (semana 2).
+  paneles.actualizacion = function (caja) {
+    const A = window.Aprendizaje, X = A.SERVICIO.exacto; let semilla = 1, alfa = .5, eps = .2, e, filas;
+    const tab = el("div"), cuenta = el("p", { class: "lectura-panel", "aria-live": "polite" }), sist = { T: "Tranquilo", C: "Congestionado" };
+    const nom = f => f.s === "T" ? "seguir" : ["seguir", "refuerzo"][f.a];
+    const empezar = () => { e = A.servicio(semilla, alfa, eps); filas = []; pintar(); };
+    const correr = k => { for (let i = 0; i < k; i++) filas.push(Object.assign(e.paso(), { q: [e.q.T[0], e.q.C[0], e.q.C[1]] })); pintar(); };
+    caja.append(el("div", { class: "controles" }, [boton("Un día", () => correr(1)), boton("100 días", () => correr(100)), boton("Empezar de nuevo", () => { semilla++; empezar(); }),
+      deslizador("Paso α", .05, 1, .05, alfa, v => { alfa = v; empezar(); }, num), deslizador("Exploración ε", 0, 1, .1, eps, v => { eps = v; empezar(); }, v => num(v, 1))]), cuenta, tab);
+    function pintar() {
+      const u = filas[filas.length - 1], n = filas.length;
+      cuenta.textContent = u ? `Día ${miles(n)}. ${sist[u.s]}, ${nom(u)}${u.explora ? " (explorando)" : ""}. Objetivo: ${u.c} + 0,8 × ${num(u.sig)} = ${num(u.objetivo)}. Nuevo valor: ${num(u.antes)} + ${num(alfa)} × (${num(u.objetivo)} − ${num(u.antes)}) = ${num(u.nuevo)}.`
+        : "La tabla empieza en cero y el servicio amanece congestionado. Pulse «Un día».";
+      const t = el("table"); t.append(el("tr", {}, ["Día", "Estado", "Decisión", "Costo", "Mañana", "q(T, seguir)", "q(C, seguir)", "q(C, refuerzo)"].map(x => el("th", { texto: x }))));
+      filas.slice(-5).forEach((f, i, v) => { const k = f.s === "T" ? 0 : 1 + f.a;
+        t.append(el("tr", {}, [miles(n - v.length + i + 1), sist[f.s], nom(f), f.c, sist[f.s2]].map(x => el("td", { texto: x })).concat(f.q.map((x, j) => { const d = el("td", { texto: num(x) }); if (j === k) { d.style.fontWeight = 700; d.style.color = ROJO; } return d; })))); });
+      t.append(el("tr", {}, ["", "Valor exacto", "", "", "", num(X.T[0]), num(X.C[0]), num(X.C[1])].map(x => { const d = el("td", { texto: x }); d.style.color = GRIS; return d; })));
+      tab.replaceChildren(t);
+    }
+    empezar();
+  };
+
+  // 6. Monte Carlo y TD(0) con el mismo registro (semana 2).
+  paneles.estimacion = function (caja) {
+    const A = window.Aprendizaje, m = U.modelo(), pi = U.reserva(m, 1), exacto = 59.56; let semilla = 1, anos = 10, w = .6;
+    const g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
+    caja.append(el("div", { class: "controles" }, [deslizador("Años de registro", 2, 40, 2, anos, v => { anos = v; pintar(); }),
+      deslizador("Exponente del paso de TD(0)", .5, 1, .1, w, v => { w = v; pintar(); }, v => num(v, 1)), boton("Otro registro", () => { semilla++; pintar(); })]), g, lee);
+    function pintar() {
+      const D = anos * 365, r = A.evaluar({}, pi, D, semilla, [7, 5], w), an = 700, x0 = 48, x1 = an - 110, y0 = 12, y1 = 218;
+      const X = d => x0 + d / D * (x1 - x0), Y = v => y1 - Math.max(0, Math.min(v, 120)) / 120 * (y1 - y0), svg = lienzo(an, 258, "Estimaciones de v(7, 5)");
+      const salto = Math.ceil(anos / 6 / 2) * 2;
+      ejes(svg, { x0, x1, y0, y1, X, Y, my: [0, 30, 60, 90, 120].map(v => [v, v]), mx: Array.from({ length: Math.floor(anos / salto) + 1 }, (_, k) => [k * salto * 365, k * salto]), rx: "Años de operación", ry: "Estimación de v(7, 5)" });
+      svg.append(s("line", { x1: x0, x2: x1, y1: Y(exacto), y2: Y(exacto), stroke: GRIS, "stroke-dasharray": "6 5", "stroke-width": 1.6 }));
+      const cada = Math.ceil(D / 600), linea = (d, col) => { let p = "", ini = true; d.forEach((v, t) => { if (v !== null && t % cada === 0) { p += (ini ? "M" : "L") + X(t).toFixed(1) + "," + Y(v).toFixed(1); ini = false; } }); svg.append(s("path", { d: p, fill: "none", stroke: col, "stroke-width": 2 })); };
+      linea(r.mc, OCRE); linea(r.td, AZUL);
+      const mc = r.mc[r.mc.length - 1], td = r.td[r.td.length - 1];
+      const rot = [["Exacto", exacto, GRIS], ["Monte Carlo", mc === null ? 5 : mc, OCRE], ["TD(0)", td, AZUL]].map(([t, v, c]) => ({ t, c, y: Y(v) })).sort((a, b) => a.y - b.y);
+      for (let k = 1; k < 3; k++) rot[k].y = Math.max(rot[k].y, rot[k - 1].y + 15);
+      rot.forEach(q => svg.append(s("text", { x: x1 + 6, y: q.y + 4, "font-size": 12.5, "font-weight": 700, fill: q.c }, q.t)));
+      g.replaceChildren(svg);
+      lee.textContent = `Registro ${semilla}. En ${anos} años la unidad amaneció ${r.visitas} veces en (7, 5). Monte Carlo estima ${mc === null ? "nada todavía" : num(mc, 1)} y TD(0) estima ${num(td, 1)}. El valor exacto es 59,6.`;
+    }
+    pintar();
+  };
+
+  // 7. Q-learning en la unidad de 10 camas frente al óptimo (semana 2).
+  paneles.qlearning = function (caja) {
+    const A = window.Aprendizaje, op = U.optimo(), m = op.m, regla = U.costoDiario(m, U.reserva(m, 1)), opt = U.costoDiario(m, op.pi);
+    let semilla = 1, eps = .1, w = .6, q, traza; const TOPE = 1e6;
+    const izq = el("div"), der = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
+    const empezar = () => { q = A.qLearning({}, { semilla }); traza = []; hasta(1000); };
+    const siguiente = () => { const d = traza[traza.length - 1].dias; return [2000, 5000, 1e4, 2e4, 5e4, 1e5, 2e5, 3e5, 5e5, 7e5, 1e6].find(x => x > d) || TOPE; };
+    function hasta(d) { const ya = traza.length ? traza[traza.length - 1].dias : 0; if (d <= ya) return; const r = q.avanzar(d - ya, eps, w), pi = q.politica(); traza.push({ dias: d, pagado: r.pagado, costo: U.costoDiario(m, pi), pi }); pintar(); }
+    let cola = null; const todo = () => { clearTimeout(cola); const u = traza[traza.length - 1].dias; if (u < TOPE) { hasta(siguiente()); cola = setTimeout(todo, 60); } };
+    const reiniciar = () => { clearTimeout(cola); empezar(); };
+    caja.append(el("div", { class: "controles" }, [boton("Más días", () => hasta(siguiente())), boton("Hasta un millón", todo), boton("Otra semilla", () => { semilla++; reiniciar(); }),
+      deslizador("Exploración ε", 0, 1, .05, eps, v => { eps = v; reiniciar(); }, num), deslizador("Exponente del paso", .5, 1, .1, w, v => { w = v; reiniciar(); }, v => num(v, 1))]), el("div", { class: "dos" }, [izq, der]), lee);
+    function pintar() {
+      const u = traza[traza.length - 1], an = 470, x0 = 50, x1 = an - 20, y0 = 12, y1 = 300, X = d => x0 + (Math.log10(d) - 3) / 3 * (x1 - x0), Y = c => y1 - (Math.min(c, 4.5) - 1.5) / 3 * (y1 - y0), svg = lienzo(an, 342, "Costo por día de la política aprendida");
+      ejes(svg, { x0, x1, y0, y1, X, Y, my: [1.5, 2, 2.5, 3, 3.5, 4, 4.5].map(v => [v, num(v, 1)]), mx: [1000, 1e4, 1e5, 1e6].map(v => [v, miles(v)]), rx: "Días simulados (escala logarítmica)", ry: "Costo por día" });
+      [[regla, OCRE, "Dejar una cama libre", -6], [opt, VERDE, "Óptima", 15]].forEach(([v, c, t, dy]) => svg.append(s("line", { x1: x0, x2: x1, y1: Y(v), y2: Y(v), stroke: c, "stroke-width": 1.8, "stroke-dasharray": "6 4" }), s("text", { x: x0 + 6, y: Y(v) + dy, "font-size": 12, "font-weight": 700, fill: c }, t)));
+      svg.append(s("path", { d: "M" + traza.map(t => X(t.dias) + "," + Y(t.costo)).join("L"), fill: "none", stroke: AZUL, "stroke-width": 2.2 }));
+      traza.forEach(t => svg.append(s("circle", { cx: X(t.dias), cy: Y(t.costo), r: 3.6, fill: AZUL })));
+      izq.replaceChildren(el("p", { class: "rotulo", texto: "Costo por día de la política aprendida" }), svg);
+      let dif = 0; const marca = (o, z) => u.pi[o][z] !== op.pi[o][z]; u.pi.forEach((f, o) => f.forEach((_, z) => (dif += marca(o, z))));
+      der.replaceChildren(el("p", { class: "rotulo", texto: "Admisiones aprendidas; en rojo, distintas de la óptima" }), mapa(u.pi, { titulo: "Política aprendida", max: 8, marca }));
+      lee.textContent = `Semilla ${semilla}, ${miles(u.dias)} días (${u.dias < 3650 ? num(u.dias / 365, 1) : miles(Math.round(u.dias / 365))} años). La política aprendida cuesta ${num(u.costo)} por día, y mientras se aprendía se pagó en promedio ${num(u.pagado)}. Difiere de la óptima en ${dif} de 121 estados.`;
+    }
+    empezar();
+  };
+
   function montar() {
     document.querySelectorAll("[data-panel]").forEach(c => {
       if (c.dataset.listo || !paneles[c.dataset.panel]) return;

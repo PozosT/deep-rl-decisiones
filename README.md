@@ -3,7 +3,7 @@
 Material del curso de aprendizaje por refuerzo profundo aplicado. Departamento de Ingeniería
 Industrial, Universidad de los Andes.
 
-La semana 1 está completa y sirve de modelo para las demás.
+Las semanas 1 y 2 están completas. La semana 1 sirve de modelo para las demás.
 
 | Pieza | Dónde está |
 |---|---|
@@ -44,18 +44,23 @@ cp _impreso/semanas/s01/lectura.pdf semanas/s01/lectura.pdf
 
 ## Agregar una semana
 
-1. Copie `semanas/s01/` como `semanas/s02/` y reemplace el contenido.
+1. Copie `semanas/s01/` como `semanas/s03/` y reemplace el contenido.
 2. Agregue las páginas al menú en `_quarto.yml` y en `semanas/index.qmd`.
-3. Escriba los ejercicios en `app/semanas/s02.js` con el formato de `s01.js` y cárguelo en `app/index.html` y
-   `app/tablero.html`. La app abre la semana que indica la dirección, por ejemplo `app/index.html?semana=s02`.
+3. Escriba los ejercicios en `app/semanas/s03.js` con el formato de `s01.js` y cárguelo en `app/index.html` y
+   `app/tablero.html`. La app abre la semana que indica la dirección, por ejemplo `app/index.html?semana=s03`.
    Cada ejercicio declara la solución y los errores que se esperan, cada uno con la explicación y el tema
    que se debe repasar.
 4. Ejecute las pruebas y `quarto render`, y guarde también los cambios de `_freeze/`.
 
 ```bash
-node --test pruebas/prueba_unidad.cjs pruebas/prueba_app.cjs
+node --test pruebas/*.cjs
 python pruebas/prueba_codigo.py
 ```
+
+## Cifras que tardan en calcularse
+
+Las páginas de la semana 2 leen los resultados de los entrenamientos en `codigo/cifras_s02.json`. Si cambia el modelo o el
+algoritmo, vuelva a generarlos con `python codigo/cifras_s02.py`, que tarda unos tres minutos.
 
 ## Registros de los estudiantes
 

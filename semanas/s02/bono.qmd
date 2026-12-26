@@ -1,0 +1,53 @@
+---
+title: "Bono"
+subtitle: "S02 · Monte Carlo y Q-learning"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Un camión lleva ayuda a un municipio por una carretera que a veces se cierra. Cada hora del viaje el camión va
+**a tiempo** ($A$) o **retrasado** ($R$), hasta que llega y el viaje termina. Cada hora tiene un costo, que incluye el
+combustible y la demora. No se conoce ninguna probabilidad. Se tienen los registros de tres viajes, en los que cada
+número es el costo de la hora.
+
+| Viaje | Registro |
+|:-:|:--|
+| 1 | $A$, 2, $R$, 6, llega |
+| 2 | $A$, 2, $A$, 2, llega |
+| 3 | $R$, 4, llega |
+
+No hay descuento, $\gamma = 1$, y el valor de haber llegado es cero.
+
+a. Estime $v(A)$ y $v(R)$ con Monte Carlo de primera visita.
+b. Aplique TD(0) a los tres viajes, en orden, con paso $1/2$ y las dos estimaciones en cero.
+c. En el primer viaje el camión pasó de $A$ a $R$. Explique por qué TD(0) no tuvo en cuenta ese día el costo de
+   retrasarse, y Monte Carlo sí.
+d. Con los tres registros, estime las probabilidades de transición desde $A$ y resuelva la ecuación de Bellman con
+   ellas, con $v(R)$ igual al de la parte (a). ¿Por qué el resultado es distinto del de Monte Carlo, si los datos son los mismos?
+
+## Ejercicio 2
+
+Una máquina empieza cada turno **buena** ($B$) o **desgastada** ($D$). En los dos estados se puede *producir* o
+*mantener*. Mantener cuesta 5 y la máquina queda buena para el turno siguiente. Producir no cuesta nada si la máquina está buena y cuesta 10 si está
+desgastada, por las piezas defectuosas. El descuento es $\gamma = 1/2$. La tabla actual es la siguiente.
+
+| $\hat q$ | Producir | Mantener |
+|:-:|:-:|:-:|
+| $B$ | 6 | 8 |
+| $D$ | 12 | 8 |
+
+a. Aplique *Q-learning* con paso $1/2$ a estos cuatro turnos, en orden. Cada uno indica estado, decisión, costo y estado siguiente.
+   Primero $B$, producir, 0, $D$. Después $D$, producir, 10, $D$. Después $D$, mantener, 5, $B$. Por último
+   $B$, producir, 0, $B$.
+b. ¿Cuál es la política voraz de la tabla que obtuvo? ¿Qué par no se ha probado, y por qué importa?
+c. ¿En cuál de los cuatro turnos habría sido distinta la actualización con SARSA? Calcúlela.
+d. Suponga que después se averigua que una máquina buena amanece desgastada con probabilidad $1/2$ si produce, y que una desgastada
+   que produce sigue desgastada. Compruebe que la política de la parte (b) es óptima.

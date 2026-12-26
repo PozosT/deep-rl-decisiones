@@ -53,6 +53,20 @@ website:
               href: semanas/s01/bono.qmd
             - text: "Diapositivas"
               href: semanas/s01/diapositivas.qmd
+        - section: "S02 · Monte Carlo y Q-learning"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s02/index.qmd
+            - text: "Lectura"
+              href: semanas/s02/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s02/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s02/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s02/diapositivas.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

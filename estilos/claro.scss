@@ -58,6 +58,11 @@ table { font-size: .95rem; }
 
 // En el celular, una ecuación más ancha que la pantalla se desplaza con el dedo en lugar de quedar cortada.
 @media (max-width: 767px) {
-  mjx-container[display="true"] { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+  mjx-container[display="true"] { display: block !important; position: relative; min-width: 0 !important; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+  // Direcciones largas en las referencias
+  .references a, .navbar-title { overflow-wrap: anywhere; white-space: normal; }
 }
 
+
+// En el celular, una tabla más ancha que la pantalla se desplaza con el dedo.
+@media (max-width: 767px) { main table { display: block; position: relative; overflow-x: auto; } }

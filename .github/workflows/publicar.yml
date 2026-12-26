@@ -39,7 +39,7 @@ jobs:
 
       - name: Probar la app y los modelos
         run: |
-          node --test pruebas/prueba_unidad.cjs pruebas/prueba_app.cjs
+          node --test pruebas/*.cjs
           python pruebas/prueba_codigo.py
 
       - name: Renderizar
