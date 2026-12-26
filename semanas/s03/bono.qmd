@@ -1,0 +1,56 @@
+---
+title: "Bono"
+subtitle: "S03 · Redes neuronales"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Una red pequeña estima el tiempo de entrega de un pedido a partir de la distancia $x_1$ y del número de paradas $x_2$. Tiene dos neuronas ocultas con ReLU y
+una salida lineal.
+
+$$
+\begin{aligned}
+h_1 &= \operatorname{ReLU}(x_1 + 2x_2 - 3)\\
+h_2 &= \operatorname{ReLU}(2x_1 - x_2 - 5)\\
+\hat y &= 2h_1 + h_2 + 1
+\end{aligned}
+$$
+
+Un pedido con $x = (2, 1)$ tardó $y = 5$. La pérdida es $\ell = \tfrac12(\hat y - y)^2$.
+
+a. Calcule $h_1$, $h_2$, $\hat y$ y la pérdida.
+b. Calcule la derivada de la pérdida respecto de los nueve parámetros de la red.
+c. Dé un paso de descenso de gradiente con $\eta = 1/10$ y calcule de nuevo la salida. ¿Bajó la pérdida? Explique el resultado y diga qué
+   cambiaría.
+d. La segunda neurona no cambió con este pedido. Encuentre un pedido $x$, con distancias y paradas enteras y positivas, que sí la corrija. ¿Qué
+   pasaría con esa neurona si ningún pedido de los datos la activara?
+
+## Ejercicio 2
+
+El contrato de una máquina termina dentro de unas semanas. El costo desde la próxima semana hasta el final del contrato depende del nivel de desgaste $s$ con que la máquina
+empiece esa semana, y su valor exacto es el siguiente.
+
+| $s$ | 0 | 1 | 2 | 3 |
+|:-:|:-:|:-:|:-:|:-:|
+| $v(s)$ | 4 | 4 | 6 | 12 |
+
+a. Se propone la función lineal $\hat v(s) = 3 + 2s$. Calcule el error cuadrático medio en los cuatro niveles.
+b. Escriba una función con dos neuronas ReLU que dé el valor exacto en los cuatro niveles, de la forma
+
+   $$
+   \hat v(s) = c + a_1 \max(s - k_1, 0) + a_2 \max(s - k_2, 0).
+   $$
+
+   ¿Qué valor predice en $s = 4$, que nunca se ha observado? ¿Qué está suponiendo la función?
+c. Esta semana la máquina está en el nivel 2. Se puede *reparar*, que cuesta 8 y la deja en el nivel 0 para la próxima semana, o *seguir*, que cuesta 1 y la deja en el nivel 3. No hay descuento. ¿Qué
+   decisión se toma con los valores exactos y cuál con la función lineal de la parte (a)?
+d. Otra función predice $v(s) + 10$ en todos los niveles. Compare su error cuadrático medio con el de la función lineal, y diga qué decisión se toma con ella. ¿Qué se
+   concluye sobre el uso del error para escoger una función?

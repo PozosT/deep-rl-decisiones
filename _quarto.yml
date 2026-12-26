@@ -67,6 +67,20 @@ website:
               href: semanas/s02/bono.qmd
             - text: "Diapositivas"
               href: semanas/s02/diapositivas.qmd
+        - section: "S03 · Redes neuronales"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s03/index.qmd
+            - text: "Lectura"
+              href: semanas/s03/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s03/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s03/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s03/diapositivas.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

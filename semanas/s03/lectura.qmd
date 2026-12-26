@@ -1,0 +1,105 @@
+---
+title: "Aproximación de una tabla con una función"
+subtitle: "S03 · Lectura"
+jupyter: python3
+toc: false
+---
+
+```{python}
+#| echo: false
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+from ayudas import *
+from unidad_camas import Unidad
+u = Unidad(); V, pi, Q = u.optimo()
+d = json.load(open("../../codigo/cifras_s03.json"))
+med = lambda k, n=40, a=32: float(np.median([r[k] for r in d["exactos"] if r["n"] == n and r["ancho"] == a]))
+ret = lambda m, k: float(np.median([r[m][k] for r in d["retornos"]]))
+neu = lambda n: 29 + 4 * max(n - 6, 0) + 4.5 * max(n - 12, 0)
+assert [round(V[7, w]) for w in (4, 6)] == [50, 63] and round(V[7, 5]) == 56 and (neu(5), neu(9), neu(14)) == (29, 41, 70)
+assert [round(V[2, 3]), round(V[4, 5]), round(V[7, 7])] == [30, 39, 70] and neu(12) == 53 and neu(13) == 61.5
+```
+
+*Esta lectura se hace al comienzo de la semana, con lápiz y papel y sin IA. Las respuestas a las
+preguntas del final se llevan escritas a la clase.*
+
+::: {.content-visible when-format="html"}
+[Versión de dos páginas para imprimir](lectura.pdf)
+:::
+
+Una empresa eléctrica decide cada tarde qué plantas enciende al día siguiente, y para eso necesita saber cuánta
+energía van a consumir los clientes a cada hora. El consumo depende de la hora, del día de la semana, de la
+temperatura y de lo que se consumió el día anterior. Una forma de pronosticarlo es buscar en los registros los
+días parecidos y promediarlos. El problema es que casi nunca hay un día igual. Con 24 horas, 7 días de la semana,
+40 temperaturas y 50 niveles de consumo del día anterior, la tabla tiene 336.000 casillas, y diez años de
+registros traen 87.600 horas. La mayoría de las casillas queda vacía.
+
+En los años noventa, un grupo de la Southern Methodist University, en Texas, construyó un programa que hacía
+el pronóstico con redes neuronales, sin tabla. Recibía el consumo de los días anteriores y el pronóstico del clima, y
+entregaba el consumo de cada hora. En 1998, según Khotanzad y sus coautores, lo usaban 35 empresas
+eléctricas de Estados Unidos y Canadá. Tres años después, Hippert, Pedreira y Souza revisaron los artículos
+que se habían publicado sobre el tema entre 1991 y 1999. Algunos investigadores todavía dudaban de las redes, y la
+revisión examinó cómo se había diseñado y probado cada una, porque una red con muchos parámetros puede reproducir muy bien los
+datos con los que se ajustó y equivocarse con los demás.
+
+## Una tabla que se resume con dos neuronas
+
+En la semana 2, la unidad de 10 camas aprendió su tabla casilla por casilla. Lo que ocurría con 7 camas ocupadas y 5
+pacientes en espera no corregía la casilla de 7 ocupadas y 6 en espera, aunque las dos situaciones se parezcan. Sin
+embargo, si alguien le dice a usted que el costo futuro es 50 con 4 pacientes en espera y 63 con 6, usted supone que con
+5 debe estar cerca de 56. El valor exacto es 55,9. Para hacer esa cuenta hay que suponer que el costo cambia
+poco a poco de un estado al siguiente, y con esa suposición lo que se sabe de un estado sirve para los vecinos.
+
+Una función hace lo mismo con todos los estados a la vez. En la unidad, el costo futuro depende casi solo del número
+total de pacientes, hospitalizados y en espera, que se llamará $n$. Con pocos pacientes el costo es casi constante, y después
+crece cada vez más rápido. Una **neurona** es una cuenta que vale cero hasta cierto punto y de ahí en adelante crece en
+línea recta. Se escribe $\max(n - 6,\, 0)$ si empieza a crecer en 6. Con dos neuronas se obtiene
+
+$$
+\hat v(n) = 29 + 4\,\max(n - 6,\, 0) + 4{,}5\,\max(n - 12,\, 0).
+$$
+
+Hasta 6 pacientes la función vale 29. Entre 6 y 12, cada paciente adicional agrega 4, y después de 12 agrega
+$4 + 4{,}5 = 8{,}5$. Con 9 pacientes el resultado es $29 + 4 \times 3 = 41$, y con 14 es
+$29 + 4 \times 8 + 4{,}5 \times 2 = 70$. Los valores exactos son 39 y 70. La tabla de 121 números quedó
+resumida en cinco, con un error que no afecta mucho las decisiones, porque la política que se obtiene con esta función
+cuesta 1,86 por día y la óptima cuesta 1,84.
+
+Aquí los cinco números se escogieron mirando la tabla. Una **red neuronal** tiene muchas neuronas como estas, y sus números, que se
+llaman **parámetros**, se ajustan con datos. Se empieza con parámetros al azar, se compara lo que predice la red con
+lo que dicen los datos, y cada parámetro se mueve un poco en la dirección que reduce el error. Esa corrección se repite cientos o
+miles de veces.
+
+## Error en los datos que la red no ha visto
+
+A una red de 1.185 parámetros se le mostró el valor exacto de 40 de los 121 estados de la unidad. En los otros 81 se
+equivocó en `{python} es(med("prueba"), 1)`, cuando los valores van de 27 a 128. Una ecuación lineal
+ajustada con los mismos 40 estados se equivocó en `{python} es(med("lineal"), 1)`, porque una recta no puede ser casi plana al comienzo y
+empinada al final.
+
+Con datos reales el resultado cambia. La unidad no conoce el valor exacto de ningún estado, sino lo que terminó
+costando cada vez que pasó por él, y esa cantidad varía mucho por azar. Entrenada con diez años de registros, la red mejora durante
+los primeros pasos y después empeora. Si se detiene a tiempo, su error es `{python} es(ret("elegida", "error"), 1)`. Si se sigue
+entrenando, llega a `{python} es(ret("final", "error"), 1)`, aunque el error en los datos de entrenamiento siga bajando. La red empezó a
+reproducir el azar de esos diez años, que no se va a repetir. A esto se le llama **sobreajuste**.
+
+En la unidad el sobreajuste se puede medir porque se conoce la tabla exacta. Una empresa eléctrica no tiene
+esa tabla, así que aparta una parte de los registros, entrena la red con el resto y mide el error en la parte que apartó.
+
+## Preguntas para la clase
+
+1. Calcule con la función de las dos neuronas el costo futuro para 5, 12 y 13 pacientes. Los valores exactos son 30,
+   56 y 63. ¿En cuál se equivoca más?
+2. Un pronóstico de demanda se entrenó con los registros de 2015 a 2024. Para medir su error se apartó al azar una de cada diez
+   horas. ¿Por qué ese error puede resultar menor que el que se va a cometer en 2025? ¿Qué parte de los registros apartaría usted?
+3. Dos funciones aproximan el costo futuro de la unidad. Una se equivoca en 1 en promedio y la otra en 3. ¿Se puede asegurar que
+   con la primera se toman mejores decisiones?
+
+Después de responder, haga la [comprobación de la lectura](../../app/index.html?semana=s03#lectura) en la app.
+
+::: {.referencias-lectura}
+**Fuentes.** Hippert, H. S., Pedreira, C. E. y Souza, R. C. (2001). Neural networks for short-term load forecasting: A review
+and evaluation. *IEEE Transactions on Power Systems*, 16(1), 44–55. Khotanzad, A., Afkhami-Rohani, R. y
+Maratukulam, D. (1998). ANNSTLF—Artificial neural network short-term load forecaster—generation three. *IEEE Transactions on
+Power Systems*, 13(4), 1413–1422.
+:::

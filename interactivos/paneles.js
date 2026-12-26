@@ -255,6 +255,63 @@
     empezar();
   };
 
+  // 8. Suma de dos neuronas ReLU ajustada a mano (semana 3).
+  paneles.neuronas = function (caja) {
+    const op = U.optimo(), pts = Array.from({ length: 20 }, (_, n) => [n, Math.min(...op.V.flatMap((f, o) => f.filter((_, w) => o + w === n)))]);
+    const e = { c: 27, a1: 2, k1: 4, a2: 3, k2: 10 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
+    const d = (t, k, a, b, p, dec) => deslizador(t, a, b, p, e[k], v => { e[k] = v; pintar(); }, v => num(v, dec));
+    caja.append(el("div", { class: "controles" }, [d("Nivel c", "c", 20, 40, 1, 0), d("Peso v₁", "a1", 0, 10, .5, 1), d("Quiebre 1", "k1", 0, 19, 1, 0), d("Peso v₂", "a2", 0, 10, .5, 1), d("Quiebre 2", "k2", 0, 19, 1, 0)]), g, lee);
+    function pintar() {
+      const f = n => e.c + e.a1 * Math.max(n - e.k1, 0) + e.a2 * Math.max(n - e.k2, 0), an = 640, x0 = 48, x1 = an - 20, y0 = 12, y1 = 250, X = n => x0 + n / 19 * (x1 - x0), Y = v => y1 - Math.max(0, Math.min(v, 140)) / 140 * (y1 - y0), svg = lienzo(an, 290, "Ajuste con dos neuronas");
+      ejes(svg, { x0, x1, y0, y1, X, Y, my: [0, 20, 40, 60, 80, 100, 120, 140].map(v => [v, v]), mx: [0, 3, 6, 9, 12, 15, 18].map(v => [v, v]), rx: "Pacientes en total, hospitalizados y en espera", ry: "Valor" });
+      svg.append(s("path", { d: "M" + Array.from({ length: 20 }, (_, n) => X(n) + "," + Y(f(n))).join("L"), fill: "none", stroke: AZUL, "stroke-width": 2.4 }));
+      pts.forEach(([n, v]) => svg.append(s("circle", { cx: X(n), cy: Y(v), r: 4, fill: OCRE })));
+      g.replaceChildren(svg);
+      lee.textContent = `Predicción: ${num(e.c, 0)} + ${num(e.a1, 1)} · max(n − ${e.k1}, 0) + ${num(e.a2, 1)} · max(n − ${e.k2}, 0). Error (raíz del cuadrático medio): ${num(Math.sqrt(pts.reduce((a, [n, v]) => a + (f(n) - v) ** 2, 0) / pts.length))}. Los puntos son los valores exactos.`;
+    }
+    pintar();
+  };
+
+  // 9. Descenso de gradiente con un solo peso (semana 3).
+  paneles.tasa = function (caja) {
+    let eta = .2; const g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), L = t => ((t - 2) ** 2 + (2 * t - 6) ** 2) / 4;
+    caja.append(el("div", { class: "controles" }, [deslizador("Tasa de aprendizaje η", .05, .95, .05, eta, v => { eta = v; pintar(); }, num)]), g, lee);
+    function pintar() {
+      const th = [1]; for (let k = 0; k < 12; k++) th.push(th[k] - eta * (2.5 * th[k] - 7));
+      const an = 640, x0 = 48, x1 = an - 20, y0 = 12, y1 = 240, X = t => x0 + (Math.max(-2, Math.min(t, 8)) + 2) / 10 * (x1 - x0), Y = v => y1 - Math.min(v, 14) / 14 * (y1 - y0), svg = lienzo(an, 280, "Pérdida y pasos del descenso");
+      ejes(svg, { x0, x1, y0, y1, X, Y, my: [0, 2, 4, 6, 8, 10, 12, 14].map(v => [v, v]), mx: [-2, 0, 2, 4, 6, 8].map(v => [v, String(v).replace("-", "−")]), rx: "Peso θ", ry: "Pérdida" });
+      const curva = Array.from({ length: 101 }, (_, i) => i / 10 - 2).filter(t => L(t) <= 14); svg.append(s("path", { d: "M" + curva.map(t => X(t) + "," + Y(L(t))).join("L"), fill: "none", stroke: GRIS, "stroke-width": 1.8 }));
+      const vis = th.findIndex(t => t < -2 || t > 8 || L(t) > 14), q = vis < 0 ? th : th.slice(0, vis); svg.append(s("path", { d: "M" + q.map(t => X(t) + "," + Y(L(t))).join("L"), fill: "none", stroke: ROJO, "stroke-width": 1.5 }));
+      q.forEach(t => svg.append(s("circle", { cx: X(t), cy: Y(L(t)), r: 4.2, fill: ROJO }))); g.replaceChildren(svg);
+      lee.textContent = `Pasos: ${th.slice(0, 5).map(t => num(t)).join("; ")}… Después de 12 pasos, θ = ${num(th[12])}. El mínimo está en 2,8. ` + (Math.abs(1 - 2.5 * eta) < 1 - 1e-9 ? `La distancia al mínimo se multiplica por ${num(Math.abs(1 - 2.5 * eta), 3)} en cada paso.` : "El descenso no converge, porque η no es menor que 0,8.");
+    }
+    pintar();
+  };
+
+  // 10. Entrenamiento de una red en el navegador (semana 3).
+  paneles.entrenamiento = function (caja) {
+    const R = window.Red, op = { exactos: caja.dataset.datos !== "retornos", n: 40, anos: 10, ancho: 16, semilla: 1 }; let p, h, cola = null;
+    const izq = el("div"), der = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
+    const medir = () => { const r = p.medir(); r.pasos = h.length ? h.at(-1).pasos + 25 : 0; h.push(r); };
+    const empezar = () => { clearTimeout(cola); p = R.problema(op); h = []; medir(); pintar(); };
+    const correr = fin => { clearTimeout(cola); const f = () => { for (let i = 0; i < (fin - h.at(-1).pasos > 200 ? 4 : 1) && h.at(-1).pasos < fin; i++) { p.avanzar(25, op.exactos ? .01 : .005); medir(); } pintar(); if (h.at(-1).pasos < fin) cola = setTimeout(f, 30); }; f(); };
+    caja.append(el("div", { class: "controles" }, [boton("25 pasos", () => correr(h.at(-1).pasos + 25)), boton("Hasta 1.000 pasos", () => correr(1000)), boton("Otra semilla", () => { op.semilla++; empezar(); }),
+      op.exactos ? deslizador("Estados para entrenar", 10, 100, 10, op.n, v => { op.n = v; empezar(); }) : deslizador("Años de registro", 5, 40, 5, op.anos, v => { op.anos = v; empezar(); }),
+      deslizador("Neuronas por capa", 2, 32, 2, op.ancho, v => { op.ancho = v; empezar(); })]), el("div", { class: "dos" }, [izq, der]), lee);
+    function pintar() {
+      const u = h.at(-1), an = 470, x0 = 50, x1 = an - 20, y0 = 12, y1 = 300, tope = op.exactos ? 25 : 35, fin = Math.max(1000, u.pasos), X = k => x0 + k / fin * (x1 - x0), Y = v => y1 - Math.min(v, tope) / tope * (y1 - y0), svg = lienzo(an, 342, "Error durante el entrenamiento");
+      ejes(svg, { x0, x1, y0, y1, X, Y, my: Array.from({ length: tope / 5 + 1 }, (_, i) => [5 * i, 5 * i]), mx: [0, .25, .5, .75, 1].map(v => [v * fin, miles(Math.round(v * fin))]), rx: "Pasos de entrenamiento", ry: "Error (raíz del cuadrático medio)" });
+      const lin = [["ent", GRIS, "Entrenamiento"], ["val", ROJO, op.exactos ? "Estados no usados" : "Validación"]].concat(op.exactos ? [] : [["real", AZUL, "Frente al valor exacto"]]);
+      lin.forEach(([c, col, t], i) => { svg.append(s("path", { d: "M" + h.map(r => X(r.pasos) + "," + Y(r[c])).join("L"), fill: "none", stroke: col, "stroke-width": 2 })); svg.append(s("text", { x: x1 - 8, y: (op.exactos ? 30 : 100) + 17 * i, "text-anchor": "end", "font-size": 12.5, "font-weight": 700, fill: col }, `${t}: ${num(u[c], 1)}`)); });
+      izq.replaceChildren(el("p", { class: "rotulo", texto: "Error durante el entrenamiento" }), svg);
+      const E = U.matriz(11, 11, 0), us = new Set(p.usados); u.v.forEach((x, k) => (E[Math.floor(k / 11)][k % 11] = Math.abs(x - p.meta[k])));
+      der.replaceChildren(el("p", { class: "rotulo", texto: op.exactos ? "Error absoluto; en rojo, estados de entrenamiento" : "Error absoluto; en rojo, estados con datos" }), mapa(E, { titulo: "Error absoluto por estado", max: op.exactos ? 10 : 40, formato: v => num(v, v < 9.95 ? 1 : 0), chico: true, marca: (o, w) => us.has(o * 11 + w) }));
+      const mejor = h.reduce((a, r) => r.val < a.val ? r : a), costo = v => num(U.costoDiario(p.m, R.decidir(p.m, v)));
+      lee.textContent = `Semilla ${op.semilla}, ${miles(u.pasos)} pasos. La política que se obtiene con estos valores cuesta ${costo(u.v)} por día.` + (op.exactos ? ` La óptima cuesta 1,84.` : ` El menor error de validación ocurrió en el paso ${miles(mejor.pasos)}, y con esa red la política cuesta ${costo(mejor.v)}. La regla de una cama cuesta 1,92.`);
+    }
+    empezar();
+  };
+
   function montar() {
     document.querySelectorAll("[data-panel]").forEach(c => {
       if (c.dataset.listo || !paneles[c.dataset.panel]) return;

@@ -1,0 +1,26 @@
+---
+title: "S03 · Redes neuronales"
+toc: false
+---
+
+En la semana 2 lo que se aprendía en un estado no informaba sobre los demás. En esta se reemplaza la tabla de valores por
+una red neuronal. Se calcula a mano un paso de entrenamiento, se entrena una red en PyTorch y se mide su error contra el valor exacto de la unidad de 10 camas, que se conoce desde la semana 1. Al final se
+estudia si los valores aproximados sirven para decidir.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s03#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s03#modelamiento) y de [implementación](../../app/index.html?semana=s03#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 4 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Al terminar la semana
+
+- Calcular a mano la salida de una red pequeña, los gradientes y un paso de entrenamiento.
+- Programar en PyTorch el entrenamiento de una red que aproxima una función de valor.
+- Reconocer una tasa de aprendizaje inadecuada y el sobreajuste a partir de las curvas de entrenamiento y validación.
+- Dividir los datos de entrenamiento, validación y prueba según el uso que tendrá la red.
+- Juzgar una función aproximada por el costo de la política que resulta y por los valores que da en estados sin datos.

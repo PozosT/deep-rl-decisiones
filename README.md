@@ -62,6 +62,10 @@ python pruebas/prueba_codigo.py
 Las páginas de la semana 2 leen los resultados de los entrenamientos en `codigo/cifras_s02.json`. Si cambia el modelo o el
 algoritmo, vuelva a generarlos con `python codigo/cifras_s02.py`, que tarda unos tres minutos.
 
+Las de la semana 3 leen `codigo/cifras_s03.json`, que se genera con `python codigo/cifras_s03.py` en menos de un minuto. Ese programa y las
+páginas de la semana 3 necesitan PyTorch (`pip install torch`). No está en `requirements.txt` porque el sitio se publica con las salidas guardadas en
+`_freeze/`. Instálelo solo si va a recalcular las cifras o a cambiar el código de esas páginas.
+
 ## Registros de los estudiantes
 
 La app no tiene servidor. Los intentos quedan en el navegador de cada estudiante, que los descarga y los

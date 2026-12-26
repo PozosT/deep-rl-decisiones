@@ -1,0 +1,588 @@
+---
+title: "Redes neuronales"
+subtitle: "Deep RL para la toma de decisiones · Semana 3"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 3 · Redes neuronales"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/aprendizaje.js"></script>
+    <script src="../../interactivos/red.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+from unidad_camas import Unidad
+from red import ESTADOS, crear_red, entrenar
+plt.rcParams.update({"font.size": 12})
+d = json.load(open("../../codigo/cifras_s03.json"))
+u = Unidad(); V, pi, Q = u.optimo(); MOD = u.modelo()
+decidir = lambda v: u._q(np.asarray(v).reshape(11, 11), MOD).argmin(axis=2)
+costo = lambda p: float(u.evaluar(p)[1]["costo"])
+ex = lambda k, n=40, a=32: np.array([r[k] for r in d["exactos"] if r["n"] == n and r["ancho"] == a])
+mex = lambda k, n=40, a=32, dec=2: es(float(np.median(ex(k, n, a))), dec)
+ret = lambda m, k: np.array([r[m][k] for r in d["retornos"]])
+o, w = np.indices((11, 11)); n = o + w; N = np.arange(21)
+neu = lambda n: 29 + 4 * np.maximum(n - 6, 0) + 4.5 * np.maximum(n - 12, 0)
+```
+
+## Plan de la sesión
+
+Al terminar, usted calcula a mano un paso de entrenamiento, entrena una red en PyTorch y juzga, con datos que la red no ha visto y con el
+costo de la política que resulta, si la aproximación sirve para decidir.
+
+La clase usa la unidad de 10 camas, porque su función de valor exacta se conoce desde la semana 1 y **cada error de la red se puede medir**.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Función de pérdida, modelo lineal y descenso de gradiente | 40 |
+| 2 | Perceptrón multicapa y retropropagación | 45 |
+| 3 | Entrenamiento en PyTorch con los valores exactos | 35 |
+| 4 | Entrenamiento con retornos, sobreajuste y validación | 35 |
+| 5 | De los valores a las decisiones | 25 |
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2, recortada de las partes 1 y 2.
+:::
+
+## Tamaño de la tabla de valores
+
+En la semana 2, lo aprendido en $(7,5)$ no informaba sobre $(7,6)$, y la unidad necesitó cientos de miles de días.
+
+| Hospital | Números en el estado | Casillas de la tabla |
+|:--|:-:|:-:|
+| Una unidad de 10 camas | 2 | 121 |
+| Dos unidades | 4 | 14.641 |
+| Cuatro unidades | 8 | 214.358.881 |
+
+La tabla se reemplaza por una función $\hat v(s; \theta)$ con un número fijo de **parámetros**. Al corregir un parámetro cambia el valor de muchos estados, y la
+función **generaliza** a los que no se han visto.
+
+::: {.caso}
+En $(7,4)$ el valor es 49,7 y en $(7,6)$ es 62,5. ¿Qué valor le daría usted a $(7,5)$, y qué está suponiendo?
+:::
+
+```{python}
+assert 121 ** 2 == 14641 and 121 ** 4 == 214358881 and [round(V[7, k], 1) for k in (4, 5, 6)] == [49.7, 55.9, 62.5]
+```
+
+::: {.notes}
+El promedio es 56,1 y el valor exacto 55,9. Se supone que el valor cambia poco a poco entre estados vecinos.
+:::
+
+# 1. Función de pérdida y descenso de gradiente
+
+## Función de pérdida
+
+Los datos son pares $(s_i, y_i)$. La **etiqueta** $y_i$ es el valor que la función debería dar en $s_i$.
+
+::: {.definicion}
+**Error cuadrático medio.** $\displaystyle L(\theta) = \frac1n \sum_{i=1}^n \big(\hat v(s_i;\theta) - y_i\big)^2$. Su raíz se mide en las unidades del valor.
+:::
+
+Quien modela toma tres decisiones.
+
+1. La forma de la función, lineal o una red.
+2. La función de pérdida.
+3. El procedimiento que ajusta $\theta$.
+
+Con cualquier $\hat v$ se obtiene una política, que en cada estado minimiza $c(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\,\hat v(s')$. Por eso la función se
+juzga de dos maneras, por el error de los valores y por el **costo de la política**.
+
+## Modelo lineal en la unidad
+
+```{python}
+A = np.c_[np.ones(121), o.ravel(), w.ravel()]
+th = np.linalg.lstsq(A, V.ravel(), rcond=None)[0]; lin = (A @ th).reshape(11, 11)
+fig, ax = plt.subplots(figsize=(10.4, 2.75))
+c = np.polyfit(n.ravel(), V.ravel(), 1)
+ax.plot(N, np.polyval(c, N), color=ROJO, lw=2); ax.scatter(n, V, s=20, color=OCRE, zorder=3)
+ax.set_xlabel("Pacientes en total, hospitalizados y en espera"); ax.set_ylabel("Valor exacto"); ax.set_xticks(range(0, 21, 2)); ax.set_ylim(-5, 135)
+plt.tight_layout(); plt.show()
+```
+
+$$
+\hat v(o,w) = 2{,}8 + 5{,}0\,o + 4{,}8\,w
+$$
+
+- El error es `{python} es(float(np.sqrt(np.mean((lin - V) ** 2))), 1)`. La política cuesta `{python} es(costo(decidir(lin)), 2)` por día. La óptima cuesta 1,84 y la regla de una cama 1,92.
+- Con 8 camas ocupadas o menos, el valor depende solo del total de pacientes, y crece cada vez más rápido.
+
+```{python}
+assert [round(t, 1) for t in th] == [2.8, 5.0, 4.8] and round(d["reserva1"], 2) == 1.92 and round(d["optimo"], 2) == 1.84
+```
+
+::: {.notes}
+Preguntar por qué depende del total. Un paciente en espera se puede admitir hoy mismo, así que estar en la lista o en una cama da lo mismo mientras haya camas.
+:::
+
+## Descenso de gradiente
+
+$$
+\theta \leftarrow \theta - \eta\,\nabla L(\theta)
+$$
+
+El gradiente apunta hacia donde la pérdida crece más rápido. La **tasa de aprendizaje** $\eta$ fija el tamaño del paso.
+
+**Ejemplo a mano.** $\hat y = \theta x$ con dos datos, $(1,2)$ y $(2,6)$. Con la mitad del error cuadrático medio, la derivada es el promedio de error por entrada.
+
+$$
+L'(\theta) = \tfrac12\big[(\theta - 2)\cdot 1 + (2\theta - 6)\cdot 2\big] = 2{,}5\,\theta - 7
+$$
+
+| Paso | $\theta$ | Errores | Derivada | $\theta$ nuevo, $\eta = 0{,}2$ |
+|:-:|:-:|:-:|:----|:----|
+| 1 | 1 | $-1$ y $-4$ | $-4{,}5$ | $1 + 0{,}2 \times 4{,}5 = 1{,}9$ |
+| 2 | 1,9 | $-0{,}1$ y $-2{,}2$ | $-2{,}25$ | $1{,}9 + 0{,}45 = 2{,}35$ |
+| 3 | 2,35 | $0{,}35$ y $-1{,}3$ | $-1{,}125$ | $2{,}35 + 0{,}225 = 2{,}575$ |
+
+El mínimo está en 2,8, y la distancia se reduce a la mitad en cada paso.
+
+## Efecto de la tasa de aprendizaje
+
+<div data-panel="tasa"></div>
+
+::: {.chico}
+Pruebe $\eta = 0{,}4$, $\eta = 0{,}75$ y $\eta = 0{,}85$. ¿Por qué con 0,4 se llega en un paso?
+:::
+
+## Condición de convergencia
+
+::: {.teorema}
+**Teorema.** Sea $L(\theta) = \tfrac12(\theta - \theta^*)^\top H (\theta - \theta^*) + L^*$ con $H$ simétrica y definida positiva. El descenso de gradiente con tasa
+constante converge a $\theta^*$ desde cualquier punto si y solo si $0 < \eta < 2/\lambda_{\max}(H)$.
+:::
+
+**Demostración.** Como $\nabla L(\theta) = H(\theta - \theta^*)$, la distancia $e_k = \theta_k - \theta^*$ cumple $e_{k+1} = (I - \eta H)\,e_k$. En la base de vectores propios, la componente $j$ se
+multiplica por $1 - \eta\lambda_j$, y tiende a cero si y solo si $0 < \eta < 2/\lambda_j$. La condición más exigente es la de $\lambda_{\max}$. $\square$
+
+- En el ejemplo $H = 2{,}5$, y se necesita $\eta < 0{,}8$.
+- Si $\kappa = \lambda_{\max}/\lambda_{\min}$ es grande, el descenso es lento con cualquier tasa. En el modelo lineal de la unidad $\kappa = 370$, y con las entradas llevadas al intervalo de $-1$
+  a 1 baja a 2,5.
+
+::: {.caso}
+Las entradas de una red se escalan antes de entrenar.
+:::
+
+```{python}
+kap = lambda X: float(np.linalg.cond(X.T @ X / len(X)))
+assert round(kap(A)) == 370 and round(kap(np.c_[np.ones(121), (o.ravel() - 5) / 5, (w.ravel() - 5) / 5]), 1) == 2.5
+```
+
+# 2. Perceptrón multicapa y retropropagación
+
+## Neuronas con activación ReLU
+
+La función de la lectura usa dos neuronas sobre el total de pacientes $n$.
+
+$$
+\hat v(n) = 29 + 4\,\max(n-6, 0) + 4{,}5\,\max(n-12, 0)
+$$
+
+**Pregunta 1 de la lectura.**
+
+| $n$ | Cálculo | $\hat v(n)$ | Valor exacto | Error |
+|:-:|:----|:-:|:-:|:-:|
+| 5 | $29 + 0 + 0$ | 29 | 30,1 | $-1{,}1$ |
+| 12 | $29 + 4 \times 6 + 0$ | 53 | 55,9 | $-2{,}9$ |
+| 13 | $29 + 4 \times 7 + 4{,}5 \times 1$ | 61,5 | 62,5 | $-1{,}0$ |
+
+La política que se obtiene con estos cinco números cuesta `{python} es(costo(decidir(neu(n))), 2)` por día, menos que la regresión lineal.
+
+::: {.caso}
+Sin la activación ReLU, ¿qué función resultaría de sumar muchas neuronas?
+:::
+
+```{python}
+assert [float(neu(k)) for k in (5, 12, 13)] == [29, 53, 61.5] and [round(float(V[0 if k < 9 else 5, k if k < 9 else k - 5]), 1) for k in (5, 12, 13)] == [30.1, 55.9, 62.5]
+```
+
+## Ajuste manual con dos neuronas
+
+<div data-panel="neuronas"></div>
+
+::: {.chico}
+Busque un error menor que 2. Anote qué parámetro movió en cada intento y por qué.
+:::
+
+## Red con una capa oculta
+
+::: {.definicion}
+**Perceptrón multicapa.** $h = \operatorname{ReLU}(Wx + b)$ y $\hat y = v^\top h + c$. Los parámetros son $W, b, v, c$. Con más capas, las salidas de una son las entradas
+de la siguiente.
+:::
+
+**Ejemplo a mano.** Con $x = (1, 2)$, $W = \begin{pmatrix} 1 & 1\\ 1 & -1\end{pmatrix}$, $b = (-1, 0)$, $v = (2, 3)$ y $c = 1$,
+
+$$
+\begin{aligned}
+z_1 &= 1 + 2 - 1 = 2, & h_1 &= 2\\
+z_2 &= 1 - 2 + 0 = -1, & h_2 &= 0 \quad\text{(neurona inactiva)}\\
+\hat y &= 2 \times 2 + 3 \times 0 + 1 = 5
+\end{aligned}
+$$
+
+**Número de parámetros.** Una capa con $e$ entradas y $m$ neuronas tiene $m(e+1)$. Con 2 entradas, dos capas de 32 y una salida,
+$96 + 1.056 + 33 = 1.185$. Con 8 entradas, que son cuatro unidades, tiene 1.377.
+
+## Capacidad de aproximación
+
+::: {.teorema}
+**Teorema (una entrada).** Si $f$ es continua en $[a,b]$, para todo $\varepsilon > 0$ hay una red con una capa oculta de neuronas ReLU que difiere de $f$ en menos
+de $\varepsilon$ en todo el intervalo.
+:::
+
+**Demostración.** Se une $f(t_0), \ldots, f(t_m)$ con segmentos de recta. Con puntos cercanos la línea quebrada difiere de $f$ en menos de $\varepsilon$, porque $f$ es uniformemente continua. Con pendientes $s_i$,
+
+$$
+g(x) = f(a) + s_0 \max(x - t_0, 0) + \sum_{i=1}^{m-1} (s_i - s_{i-1})\max(x - t_i, 0),
+$$
+
+que es una red con $m$ neuronas. $\square$
+
+::: {.chico}
+Con varias entradas también es cierto (Cybenko, 1989; Hornik y otros, 1989; Leshno y otros, 1993).
+:::
+
+::: {.caso}
+El teorema no dice cuántas neuronas se necesitan, ni que el entrenamiento encuentre los parámetros.
+:::
+
+## Retropropagación
+
+Para un dato con pérdida $\ell = \tfrac12(\hat y - y)^2$, la regla de la cadena da las derivadas desde la salida hacia la entrada.
+
+$$
+\begin{aligned}
+\text{Salida:}\quad & \delta = \hat y - y, & \frac{\partial \ell}{\partial v_j} &= \delta\,h_j, & \frac{\partial \ell}{\partial c} &= \delta\\[4pt]
+\text{Capa oculta:}\quad & \delta_j = \delta\,v_j\,\mathbb 1[z_j > 0], & \frac{\partial \ell}{\partial W_{jk}} &= \delta_j\,x_k, & \frac{\partial \ell}{\partial b_j} &= \delta_j
+\end{aligned}
+$$
+
+- El error de la salida se reparte entre las neuronas según su peso $v_j$.
+- Una neurona inactiva tiene $\delta_j = 0$ y no se corrige con ese dato.
+- El cálculo cuesta aproximadamente lo mismo que calcular la salida, sin importar cuántos parámetros haya.
+
+## Ejemplo a mano: un paso completo
+
+```{python}
+def red_mano(W, b, v, c, x): z = W @ x + b; h = np.maximum(z, 0); return z, h, float(v @ h + c)
+W, b, v, c, x = np.array([[1., 1], [1, -1]]), np.array([-1., 0]), np.array([2., 3]), 1., np.array([1., 2])
+z, h, y = red_mano(W, b, v, c, x); dl = y - 8; dj = dl * v * (z > 0)
+sal = {e: red_mano(W - e * np.outer(dj, x), b - e * dj, v - e * dl * h, c - e * dl, x)[2] for e in (.01, .1)}
+per = {e: .5 * (s - 8) ** 2 for e, s in sal.items()}
+assert y == 5 and round(sal[.01], 2) == 5.89
+```
+
+::: {.enlace}
+La red anterior dio $\hat y = 5$ y la etiqueta es $y = 8$. La pérdida es $\tfrac12 \times 9 = 4{,}5$ y $\delta = -3$.
+:::
+
+| Parámetro | Derivada | Valor nuevo, $\eta = 0{,}01$ |
+|:--|:------|:----|
+| $v_1$, $v_2$ | $-3 \times 2 = -6$ y $-3 \times 0 = 0$ | 2,06 y 3 |
+| $c$ | $-3$ | 1,03 |
+| $W_{11}$, $W_{12}$ | $\delta_1 = -3 \times 2 = -6$, por $x = (1,2)$, da $-6$ y $-12$ | 1,06 y 1,12 |
+| $b_1$ | $-6$ | $-0{,}94$ |
+| $W_{21}$, $W_{22}$, $b_2$ | 0, neurona inactiva | sin cambio |
+
+Con los valores nuevos $z_1 = 2{,}36$ y $\hat y = 2{,}06 \times 2{,}36 + 1{,}03 = 5{,}89$. La pérdida baja de 4,5 a `{python} es(per[.01], 2)`.
+
+::: {.caso}
+Con $\eta = 0{,}1$ la salida pasa a `{python} es(sal[.1], 1)` y la pérdida sube a `{python} es(per[.1], 1)`. ¿Qué indica el gradiente y qué no indica?
+:::
+
+
+# 3. Entrenamiento en PyTorch con los valores exactos
+
+## Ciclo de entrenamiento
+
+```python
+usados = np.random.default_rng(0).permutation(121)[:40]
+media, desv = valores[usados].mean(), valores[usados].std()
+x = torch.tensor((estados - 5) / 5, dtype=torch.float32)          # entradas de -1 a 1
+y = torch.tensor((valores - media) / desv, dtype=torch.float32)   # etiquetas sin unidades
+
+red = nn.Sequential(nn.Linear(2, 32), nn.ReLU(), nn.Linear(32, 32), nn.ReLU(), nn.Linear(32, 1))
+optimizador = torch.optim.Adam(red.parameters(), lr=0.01)
+
+for paso in range(2501):
+    optimizador.zero_grad()               # borra los gradientes anteriores
+    perdida = ((red(x[usados]).squeeze(1) - y[usados]) ** 2).mean()
+    perdida.backward()                    # retropropagación
+    optimizador.step()                    # corrige los parámetros
+```
+
+| Error frecuente | Consecuencia |
+|:---|:-----|
+| Falta `zero_grad` | Se suman los gradientes de todos los pasos |
+| Salida (40, 1) y etiquetas (40) | La resta da una matriz de 40 × 40 y la red aprende el promedio |
+| Media calculada con los 121 estados | Los datos de prueba influyen en el entrenamiento |
+
+## Minilotes, Adam y tasa de aprendizaje
+
+- **Minilote** (*minibatch*). El gradiente se estima con un grupo de datos al azar. Es insesgado, así que el método es una aproximación estocástica, como en la semana 2.
+- **Adam** (Kingma y Ba, 2015). Divide el promedio móvil de cada derivada entre la raíz del promedio móvil de su cuadrado. Cada parámetro avanza cerca de $\eta$, sin importar la escala de su derivada.
+
+```{python}
+T = {t: float(np.median([r["error"][-1] for r in d["tasas"] if r["tasa"] == t])) for t in (1e-4, 1e-3, 1e-2, 1e-1, 1.)}
+assert min(T, key=T.get) == .01 and T[1.] > 10
+```
+
+| Tasa de aprendizaje | 0,0001 | 0,001 | 0,01 | 0,1 | 1 |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| Error en 40 estados después de 1.000 pasos | `{python} es(T[1e-4], 2)` | `{python} es(T[1e-3], 2)` | `{python} es(T[1e-2], 2)` | `{python} es(T[1e-1], 2)` | `{python} es(T[1.], 1)` |
+
+::: {.caso}
+Dos de estos cinco entrenamientos dan un error alto por razones distintas. ¿Cuáles son, y qué haría en cada caso?
+:::
+
+::: {.notes}
+Con 0,0001 falta entrenar más. Con 1 la red no aprende y hay que bajar la tasa. La curva de la pérdida los distingue.
+:::
+
+## Error en los 81 estados que la red no vio
+
+```{python}
+us = np.random.default_rng(0).permutation(121)[:40]; yv = V.ravel()
+X = np.c_[np.ones(121), ESTADOS]; l40 = X @ np.linalg.lstsq(X[us], yv[us], rcond=None)[0]
+f, _ = entrenar(crear_red(32, semilla=0), ESTADOS[us], yv[us], pasos=2500); vr = f(ESTADOS)
+m = np.isin(np.arange(121), us).reshape(11, 11); fig, ax = plt.subplots(1, 2, figsize=(11.5, 4.5))
+for a, g, t in ((ax[0], l40, "Regresión lineal"), (ax[1], vr, "Red de 32 neuronas por capa")):
+    mapa(a, abs(g - yv).reshape(11, 11), t, marca=m, fmt="{:.1f}", vmax=20, size=7.5)
+    for tx in a.texts: tx.set_text(tx.get_text().replace(".", ","))
+plt.tight_layout(); plt.show()
+```
+
+::: {.chico}
+Error absoluto por estado. En rojo, los 40 estados de entrenamiento. La red se equivoca más con 10 camas ocupadas y en las esquinas, donde hay pocos vecinos con datos.
+:::
+
+## Tamaño de la red y número de datos
+
+```{python}
+md = "| Función | Parámetros | Error de prueba | Costo por día |\n|:----|:-:|:-:|:-:|\n"
+md += f"| Lineal | 3 | {mex('lineal')} | {mex('costo_lineal')} |\n"
+for a in (2, 8, 32, 64): md += f"| Red, {a} neuronas por capa | {format(d['parametros'][str(a)], ',').replace(',', '.')} | {mex('prueba', 40, a)} | {mex('costo', 40, a)} |\n"
+Markdown(md)
+```
+
+| Estados usados, con 32 neuronas | 10 | 20 | 40 | 80 |
+|:--|:-:|:-:|:-:|:-:|
+| Error de prueba | `{python} mex("prueba", 10)` | `{python} mex("prueba", 20)` | `{python} mex("prueba", 40)` | `{python} mex("prueba", 80)` |
+
+::: {.chico}
+Medianas de diez semillas. El **error de prueba** se mide en los estados que no se usaron.
+:::
+
+- Con 1.185 parámetros y 40 datos no hay sobreajuste. Las etiquetas son exactas y la función cambia poco a poco.
+- Hasta la red más pequeña da casi siempre una buena política, aunque en alguna semilla se equivoca en más de 70 en un estado.
+
+```{python}
+assert ex("maximo", 40, 2).max() > 70
+```
+
+## Entrenamiento en vivo con valores exactos
+
+<div data-panel="entrenamiento" data-datos="exactos"></div>
+
+# 4. Retornos observados, sobreajuste y validación
+
+## Entrenamiento con un registro de operación
+
+Un hospital tiene retornos de la política que usa. La red aproxima $v_\pi$ con los pares $(s_t, G_t)$.
+
+::: {.teorema}
+**Descomposición del error.** Si $\operatorname{E}[G \mid S] = v_\pi(S)$ y $f$ no depende de esa observación,
+$$\operatorname{E}\big[(G - f(S))^2\big] = \underbrace{\operatorname{E}[\operatorname{Var}(G \mid S)]}_{\text{ruido}} + \underbrace{\operatorname{E}\big[(v_\pi(S) - f(S))^2\big]}_{\text{error de la aproximación}}.$$
+:::
+
+**Demostración.** Se escribe $G - f(S) = (G - v_\pi(S)) + (v_\pi(S) - f(S))$ y se eleva al cuadrado. El término cruzado tiene esperanza cero, porque dado $S$ el segundo factor es
+constante y el primero tiene media cero. $\square$
+
+- La función que minimiza la pérdida esperada es $v_\pi$, así que se puede aprender con retornos.
+- El error medido con retornos nunca baja del ruido. En la unidad la desviación de un retorno es cercana a `{python} es(float(np.median([r["desviacion"] for r in d["retornos"]])), 0)`.
+
+## Curvas de entrenamiento y validación
+
+```{python}
+H = np.array([r["historia"] for r in d["retornos"]]); m = np.median(H, 0); P = m[:, 0]
+fig, ax = plt.subplots(1, 2, figsize=(11.5, 2.95))
+ax[0].plot(P, m[:, 1], color="#5b6b7a", lw=2); ax[0].plot(P, m[:, 2], color=ROJO, lw=2); ax[0].set_ylim(26, 30); ax[0].set_yticks(range(26, 31))
+ax[0].text(1480, 27.05, "Entrenamiento", color="#5b6b7a", weight="bold", ha="right"); ax[0].text(1480, 28.1, "Validación", color=ROJO, weight="bold", ha="right")
+ax[1].plot(P, m[:, 3], color=AZUL, lw=2); ax[1].set_ylim(0, 12); ax[1].set_yticks(range(0, 13, 3))
+for a, t in zip(ax, ("Error frente a los retornos", "Error frente al valor exacto")): a.set_title(t, fontsize=12); a.set_xlabel("Pasos de entrenamiento"); a.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}".replace(",", "."))
+plt.tight_layout(); plt.show()
+j = int(m[:, 2].argmin()); fin = m[-1]
+assert (round(fin[2], 2), round(m[j, 2], 2)) == (27.86, 27.34) and P[j] == 100
+```
+
+::: {.chico}
+Diez años de retornos, medianas de 20 registros. La figura de la derecha no la puede hacer un hospital, porque requiere el valor exacto.
+:::
+
+- La validación sube de 27,34 a 27,86. Parece poco, porque casi todo es ruido. Al restar los cuadrados, $\sqrt{27{,}86^2 - 27{,}34^2} = 5{,}4$.
+- Después de unos 100 pasos la red reproduce el azar del registro. Eso es el **sobreajuste**.
+
+## División de los datos y parada temprana
+
+| Parte | Uso |
+|:--|:----|
+| **Entrenamiento** | Ajustar los parámetros |
+| **Validación** | Escoger los hiperparámetros, que son el tamaño de la red, la tasa y el momento de parar |
+| **Prueba** | Medir el resultado una sola vez, al final |
+
+**Parada temprana** (*early stopping*). Se revisa el error de validación cada cierto número de pasos y se conserva la red que tuvo el menor.
+
+::: {.caso}
+Pregunta 2 de la lectura. Para medir el error de un pronóstico de demanda se apartó al azar una de cada diez horas entre 2015 y 2024. ¿Por qué ese error puede resultar menor
+que el de 2025?
+:::
+
+::: {.notes}
+La hora apartada tiene en el entrenamiento la hora anterior y la siguiente, que son casi iguales. En 2025 no las habrá. Además, 2025 puede tener clientes y clima distintos. Se aparta un período completo, el
+último. En la unidad, los retornos de días seguidos comparten casi todos los costos.
+:::
+
+## Entrenamiento en vivo con retornos
+
+<div data-panel="entrenamiento" data-datos="retornos"></div>
+
+# 5. De los valores a las decisiones
+
+## Costo de decidir con valores aproximados
+
+::: {.teorema}
+**Teorema (Singh y Yee, 1994).** Si $|\hat v(s) - v_*(s)| \le \varepsilon$ en todos los estados y $\pi$ minimiza $c(s,a) + \gamma\sum_{s'}p(s' \mid s,a)\,\hat v(s')$, entonces
+$v_\pi(s) - v_*(s) \le \dfrac{2\gamma}{1-\gamma}\,\varepsilon$.
+:::
+
+**Demostración.** $\mathcal T$ y $\mathcal T_\pi$ son contracciones de factor $\gamma$, y $\mathcal T_\pi \hat v = \mathcal T \hat v$. Con la norma del máximo,
+
+$$
+\|v_\pi - v_*\| \le \|\mathcal T_\pi v_\pi - \mathcal T_\pi \hat v\| + \|\mathcal T\hat v - \mathcal T v_*\| \le \gamma\big(\|v_\pi - v_*\| + \varepsilon\big) + \gamma\,\varepsilon . \qquad \square
+$$
+
+Con $\gamma = 0{,}95$ la cota es $38\,\varepsilon$. En la parte 3 los errores llegaban a 10 en algún estado y la política era casi óptima.
+
+::: {.caso}
+Pregunta 3 de la lectura. Una función se equivoca en 1 en promedio y la otra en 3. ¿Con la primera se toman mejores decisiones?
+:::
+
+::: {.notes}
+No se puede asegurar. Si el error es el mismo en todos los estados, las decisiones no cambian. Un error pequeño en promedio puede concentrarse en los estados donde se decide.
+:::
+
+## Comparación con diez años de retornos
+
+```{python}
+nom = {"tabla": "Tabla de Monte Carlo", "lineal": "Regresión lineal", "elegida": "Red con parada temprana", "final": "Red sin parada, 1.500 pasos"}
+cu = lambda m: int((ret(m, "costo") < d["reserva1"] - 1e-6).sum())
+md = "| Función | Error frente a $v_\\pi$ | Costo por día, mediana | Peor registro | Mejoran la regla |\n|:---|:-:|:-:|:-:|:-:|\n"
+for k, t in nom.items(): md += f"| {t} | {es(np.median(ret(k, 'error')), 1)} | {es(np.median(ret(k, 'costo')), 2)} | {es(ret(k, 'costo').max(), 2)} | {cu(k)} de 20 |\n"
+Markdown(md)
+```
+
+::: {.chico}
+La regla de una cama, que produjo los registros, cuesta 1,92. La política óptima cuesta 1,84.
+:::
+
+- La red con parada temprana tiene el menor error y la mejor mediana. En uno de los registros cuesta `{python} es(ret("elegida", "costo").max(), 2)`.
+- La regresión casi nunca mejora la regla, y nunca se aleja de ella. Con tres parámetros no puede reproducir el azar.
+- Sin parada temprana, algunas políticas cuestan 30 por día.
+
+::: {.caso}
+¿Qué tendría que hacer la unidad todos los días para que el costo fuera de 30?
+:::
+
+## Valores en estados sin datos
+
+```{python}
+caso = d["retornos"][8]["caso"]; vc, nc, dest, pc = (np.array(caso[k]) for k in ("v", "visitas", "destino", "politica")); vg = vc.reshape(11, 11)
+fig, ax = plt.subplots(1, 2, figsize=(11.5, 4.2))
+mapa(ax[0], np.maximum(vg, 0), "Valor según la red (en rojo, estados que no están en el registro)", marca=(nc == 0).reshape(11, 11), size=7.5)
+for t, x in zip(list(ax[0].texts), vg.ravel()): t.set_text(es(x, 0))
+mapa(ax[1], 100 * dest.reshape(11, 11), "Porcentaje de los días con la política que resulta", size=7.5)
+plt.tight_layout(); plt.show()
+v1 = np.array(d["v_regla"]).reshape(11, 11)
+assert round(vg[0, 10]) == -53 and round(v1[0, 10]) == 48 and dest.reshape(11, 11)[:, 10].sum() > .99
+```
+
+::: {.chico}
+En $(0,10)$ la red dice $-53$, un costo imposible. El valor de la regla es 48. La política deja de admitir para llegar a esos estados, y la lista queda siempre llena. Los 30 por día son 10 por espera y 20 por los pacientes que se rechazan.
+:::
+
+## Revisión antes de usar la política
+
+Minimizar sobre una función aproximada favorece los estados donde la función se equivoca hacia abajo.
+
+| Revisión | En la unidad |
+|:----|:-----|
+| ¿Los valores son posibles? | Ningún costo futuro puede ser negativo ni disminuir cuando hay más pacientes |
+| ¿Cuánto cuesta la política simulada? | Se compara con la regla de una cama y con la regresión |
+| ¿Los datos cubren los estados a los que lleva la política? | Se cuenta cuántas veces aparece cada uno en el registro |
+| ¿El resultado se repite? | Se entrena con varias semillas y, si se puede, con varios registros |
+
+::: {.caso}
+Un error pequeño ponderado por los estados del registro no garantiza nada en los estados a los que lleva la política nueva. La **semana 8** estudia ese problema.
+:::
+
+## Recomendación para la unidad
+
+Con siete camas ocupadas y cinco pacientes en espera, la red entrenada con valores exactos recomienda **admitir a dos**, igual que la óptima.
+
+- En la unidad de 10 camas la red **no hace falta**. La tabla exacta se calcula en segundos, y estimar tres probabilidades con 90 días de registro da una política de 1,84.
+- La red se justifica cuando el estado tiene más números, por ejemplo con cuatro unidades y 214 millones de casillas.
+- Se informan el error en los datos de prueba, el costo de la política, las semillas, la referencia lineal y la regla sencilla.
+
+```{python}
+assert decidir(vr)[7, 5] == 2 == pi[7, 5]
+```
+
+::: {.caso}
+Un hospital le presenta una red con error de 0,5 en sus propios datos y le propone usarla mañana. ¿Qué le pediría antes de aceptar?
+:::
+
+## Requisitos y límites de una red neuronal
+
+| Requiere | Entrega | Limitación |
+|:--|:--|:--|
+| Entradas que describan el estado, en una escala parecida | Un valor para cualquier estado, visto o no | En los estados sin datos el valor puede ser absurdo |
+| Datos separados para validar y probar | Un error que se puede informar | Con etiquetas ruidosas el error de validación cambia poco |
+| Tasa, tamaño y momento de parar | Una función de costo fijo, sin importar cuántos estados haya | Cada semilla da una red distinta |
+
+Las decisiones de hoy todavía usaron las probabilidades de la semana 1. En la **semana 4** la red aproxima $q(s,a)$ y se entrena con *Q-learning*, sin conocerlas.
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con las demostraciones y los paneles de esta clase.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s03#modelamiento) y de [implementación](../../app/index.html?semana=s03#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- Lectura de la semana 4, sin IA, antes de la próxima clase.
+
+## Referencias
+
+La clase sigue el orden de los capítulos 5 a 8 de @goodfellow2016. La aproximación de valores está en el capítulo 8 de @zhao2025 y en el 9 de @sutton2018. Los
+resultados citados son de @rumelhart1986, @cybenko1989, @hornik1989, @leshno1993, @kingma2015 y @singh1994.
+
+::: {#refs}
+:::
