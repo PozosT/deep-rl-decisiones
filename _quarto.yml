@@ -179,6 +179,20 @@ website:
               href: semanas/s10/bono.qmd
             - text: "Diapositivas"
               href: semanas/s10/diapositivas.qmd
+        - section: "S11 · Ambulancias y portafolio"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s11/index.qmd
+            - text: "Lectura"
+              href: semanas/s11/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s11/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s11/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s11/diapositivas.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

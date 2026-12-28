@@ -1,0 +1,592 @@
+---
+title: "Despacho de ambulancias y rebalanceo de un portafolio"
+subtitle: "Deep RL para la toma de decisiones · Semana 11"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 11 · Despacho de ambulancias y rebalanceo de un portafolio"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/aplicaciones11.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+import ambulancias as am
+import cartera as ca
+plt.rcParams.update({"font.size": 12})
+d = json.load(open("../../codigo/cifras_s11.json")); A, F, MARCAS = d["ciudad"], d["fondo"], d["marcas"]; pc = lambda x, k=1: es(100 * x, k); Z = am.ZONAS
+co, me, fp = A["costo"], A["medidas"], F["politicas"]; ba, pr = F["barata"], F["prudente"]; OA = np.array(A["optima"]); q = np.array(A["q"])[:, :5]; ad = q - q.min(1, keepdims=True); oc = A["ocupar"]; P = A["ppo"]; C = np.array(P["costo"])
+assert ba[:4] == [5, 1, 4, 1] and pr[:4] == [5, 1, 3, 1]
+```
+
+## Plan de la sesión
+
+Al terminar, usted formula un problema de despacho y uno de rebalanceo, los resuelve con PPO y con DQN distribucional, y escoge una decisión según lo que se quiere mejorar.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Qué ambulancia enviar. Formulación, óptimo y regla con recargo | 40 |
+| 2 | PPO con ambulancias ocupadas. Medida del servicio y recomendación | 35 |
+| 3 | Cuándo rebalancear un fondo. Formulación, bandas y años costosos | 30 |
+| 4 | Aprendizaje de la distribución. Decisión por riesgo y recomendación | 35 |
+| 5 | Presentación de dos artículos | 30 |
+
+La pregunta de los dos problemas es la misma. **¿Qué política conviene, y según qué medida?**
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2. Si el tiempo no alcanza, se recortan la sexta ambulancia y la sensibilidad del fondo.
+:::
+
+# 1. Qué ambulancia enviar
+
+## Una ciudad con cinco ambulancias
+
+Entran dos llamadas por hora y cada servicio dura una hora. El 40 % son urgencias, y se deben atender en **8 minutos o menos**. Si no hay ambulancias libres, atiende un municipio vecino en 20 minutos.
+
+```{python}
+Markdown("| Desde la base | " + " | ".join(Z) + " |\n|:---|" + ":-:|" * 6 + "\n" + "".join(f"| {Z[i]} | " + " | ".join(f"**{m}**" if m <= 8 else str(m) for m in am.MINUTOS[i]) + " |\n" for i in range(5)) + "| Llamadas, en % | " + " | ".join(es(100 * x, 0) for x in am.PESO) + " |\n")
+```
+
+Hoy se envía la ambulancia libre más cercana.
+
+::: {.caso}
+¿Qué ambulancia sirve de respaldo a las demás? ¿A qué zonas no llega nadie a tiempo si esa está ocupada y también lo está la de la zona?
+:::
+
+::: {.notes}
+La del Centro. Es la única que llega a tiempo al Sur, a Oriente y a Occidente cuando la de la zona está ocupada.
+:::
+
+## Costo de quedarse sin una ambulancia
+
+Dos ambulancias, y un traslado que se pide en el centro. La probabilidad de una urgencia en el centro durante la próxima hora es 0,3. Llegar tarde equivale a 200 minutos.
+
+| Se envía | Minutos de hoy | Lo que puede pasar después | Costo |
+|:---|:-:|:-:|:-:|
+| La del centro, a 3 minutos | 3 | $0{,}3 \times 200 = 60$ | 63 |
+| La del norte, a 12 minutos | 12 | 0 | 12 |
+
+::: {.caso}
+Pregunta 2 de la lectura. ¿Desde qué probabilidad conviene enviar la del norte? ¿Qué le diría al paciente que espera 9 minutos más?
+:::
+
+::: {.notes}
+Desde 9/200 = 0,045. En la pregunta 1, la del norte cuesta 4 y la del centro 7 + 0,3 × 200 = 67.
+:::
+
+## Formulación del despacho
+
+| Elemento | Definición |
+|:---|:--------|
+| Estado | Qué ambulancias están ocupadas y qué llamada espera, con su zona y si es urgente |
+| Decisión | Cuál de las ambulancias libres se envía |
+| Incertidumbre | El próximo suceso, una llamada nueva o el fin de un servicio |
+| Transición | La que se envía queda ocupada, y la que termina queda libre en su base |
+| Costo | Los minutos hasta el paciente, más 200 si es una urgencia y llega tarde |
+
+Son $2^5 \times 13 = 416$ estados. El costo de 200 es una **decisión de la secretaría de salud**, y se revisa más adelante.
+
+::: {.caso}
+¿Por qué el estado no puede ser solo el número de ambulancias ocupadas?
+:::
+
+## Tiempo de suceso en suceso
+
+En una hora entran 2 llamadas y cada una de las 5 ambulancias termina en promedio un servicio. Son 7 sucesos por hora.
+
+| Próximo suceso | Probabilidad |
+|:---|:-:|
+| Una llamada | 2/7 |
+| Una urgencia del Centro | $2/7 \times 0{,}28 \times 0{,}4 = 0{,}032$ |
+| Fin del servicio de la ambulancia del Norte | 1/7 |
+
+Si la del Norte ya estaba libre, no cambia nada. Así las probabilidades son las mismas en todos los estados. El recurso se llama **uniformización**.
+
+```{python}
+assert round(2 / 7 * .28 * .4, 3) == .032
+```
+
+::: {.caso}
+Con diez ambulancias y las mismas llamadas, ¿cuál es la probabilidad de que el próximo suceso sea una llamada?
+:::
+
+## Decisión óptima con todas libres
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(11.6, 3.05), sharey=True)
+for x, u, t in zip(ax, (0, 1), ("Llamada urgente", "Llamada no urgente")):
+    m = ad[u::2].T; x.imshow(np.minimum(m, 30), cmap=RAMPA, vmin=0, vmax=45, aspect="auto"); x.set_title(t, fontsize=12); x.set_xticks(range(6), Z, fontsize=10); x.set_yticks(range(5), Z[:5], fontsize=10); x.tick_params(length=0)
+    for (i, j), v in np.ndenumerate(m):
+        mejor = v < 1e-6; x.text(j, i, es(v, 0), ha="center", va="center", fontsize=11, color="white" if mejor or v > 20 else "#1f2933", zorder=3)
+        if mejor: x.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, color=VERDE))
+        if i == am.MINUTOS[:5, j].argmin(): x.add_patch(plt.Rectangle((j - .47, i - .46), .94, .92, fill=False, ec=ROJO, lw=1.8))
+ax[0].set_ylabel("Ambulancia que se envía"); plt.tight_layout(); plt.show()
+```
+
+Costo adicional de cada envío, en minutos equivalentes. En verde la mejor, con borde rojo la más cercana.
+
+- **A las llamadas del Centro no va la del Centro.** Va la de Oriente, que tarda 6 minutos y también llega a tiempo.
+- A las urgencias de las otras zonas va la más cercana.
+
+## Costo de ocupar cada ambulancia
+
+Es la diferencia de valor entre comenzar con esa ambulancia ocupada y comenzar con todas libres.
+
+```{python}
+assert [es(x, 1) for x in oc] == ["21,1", "16,6", "10,4", "9,3", "9,1"] and OA[1] == 3
+Markdown("| Ambulancia | " + " | ".join(Z[:5]) + " |\n|:---|" + ":-:|" * 5 + "\n| Costo de ocuparla | " + " | ".join(es(x, 1) for x in oc) + " |")
+```
+
+**Traslado desde el Centro, con todas libres.**
+
+- Enviar la del Centro cuesta $3 + 21{,}1 = 24{,}1$.
+- Enviar la de Oriente cuesta $6 + 9{,}3 = 15{,}3$.
+
+El paciente espera 3 minutos más, y la ciudad conserva su respaldo.
+
+::: {.caso}
+Calcule los costos de enviar la del Norte y la de Occidente a ese traslado.
+:::
+
+::: {.notes}
+Norte 7 + 16,6 = 23,6. Occidente 7 + 9,1 = 16,1.
+:::
+
+## Regla con recargo
+
+::: {.definicion}
+**Recargo.** Envíe la ambulancia con menor suma de minutos y recargo. El recargo es 11 en el Centro, 4 en el Norte, 2 en el Sur y 0 en las otras. En una urgencia, escoja solo entre las que llegan en 8 minutos o menos.
+:::
+
+```{python}
+fila = lambda t, k: f"| {t} | {es(co[k], 2)} | {pc(me[k][0])} | {es(me[k][3], 2)} |\n"
+Markdown("| Regla | Costo por llamada | Urgencias tarde, en % | Minutos, promedio de todas |\n|:---|:-:|:-:|:-:|\n" + fila("La más cercana", "cercana") + fila("Recargo de 10 solo en el Centro", "centro") + fila("Recargo de 11, 4 y 2", "recargo") + fila("Óptima", "optima"))
+```
+
+- La primera fila es $6{,}13 + 0{,}4 \times 0{,}173 \times 200 \approx 20$.
+- La regla con recargo se dice en una frase y queda a `{python} es(co["recargo"] - co["optima"], 2)` de la óptima.
+
+## Decisión según las ambulancias libres
+
+<div data-panel="ambulancias"></div>
+
+# 2. PPO en la central
+
+## Decisiones que no están disponibles
+
+Una ambulancia ocupada no se puede enviar. Se quita su puntaje **antes** de repartir las probabilidades.
+
+$$
+\pi(i \mid s) = \frac{e^{z_i}}{\sum_{j\ \text{libre}} e^{z_j}}
+$$
+
+| Ambulancia | Puntaje | $e^{z}$ | Todas libres | La segunda ocupada |
+|:-:|:-:|:-:|:-:|:-:|
+| 1 | 2,0 | 7,39 | 0,63 | 0,82 |
+| 2 | 1,0 | 2,72 | 0,23 | 0 |
+| 3 | 0,5 | 1,65 | 0,14 | 0,18 |
+
+```{python}
+e_ = np.exp([2, 1, .5]); assert [round(x, 2) for x in e_ / e_.sum()] == [.63, .23, .14] and round(e_[0] / (e_[0] + e_[2]), 2) == .82
+```
+
+::: {.caso}
+Un programador le pone puntaje 0 a la ambulancia ocupada. ¿Con qué probabilidad la envía?
+:::
+
+::: {.notes}
+Como e elevado a 0 es 1, la envía con probabilidad 1/(7,39 + 1 + 1,65) = 0,10.
+:::
+
+## Entrenamiento de PPO
+
+```{python}
+fig, ax = plt.subplots(figsize=(11, 3.2)); x = MARCAS["ppo"]; ax.plot(x, C, color=AZUL, lw=.7, alpha=.35); ax.plot(x, np.median(C, 1), color=AZUL, lw=2.4)
+for k, t, c, dy in (("cercana", "La más cercana", "#5b6b7a", .12), ("optima", "Óptima", ROJO, -.55)): ax.axhline(co[k], color=c, ls="--", lw=1.2); ax.text(200, co[k] + dy, t, ha="right", fontsize=11, color=c)
+ax.set_ylim(15, 22); ax.set_xlabel("Rondas, cada una con 16 ciudades y 128 sucesos"); ax.set_ylabel("Costo por llamada"); ax.yaxis.set_major_formatter(lambda v_, _: es(v_, 0)); plt.tight_layout(); plt.show()
+```
+
+```{python}
+fin = C[-1]; assert co["recargo"] < fin.min() < co["recargo"] + .01 and co["cercana"] - fin.max() > 3.7
+Markdown(f"""| La más cercana | Recargo solo en el Centro | PPO, 12 semillas | Recargo de 11, 4 y 2 | Óptima |
+|:-:|:-:|:-:|:-:|:-:|
+| {es(co["cercana"], 2)} | {es(co["centro"], 2)} | {es(P["iqm"], 2)} | {es(co["recargo"], 2)} | {es(co["optima"], 2)} |""")
+```
+
+Las doce redes atienden a tiempo **toda urgencia que se puede atender a tiempo**, y ninguna envía la del Centro a un traslado del Centro. Tampoco hay una mejor que la regla con recargo.
+
+## Dos medidas del mismo servicio
+
+```{python}
+T = A["tarde"]; fig, ax = plt.subplots(figsize=(11, 3.45)); X, Y = [100 * t[5] for t in T], [t[8] for t in T]
+ax.plot(X, Y, "o-", color=AZUL, ms=6, lw=1.3)
+for t, x, y in zip(T, X, Y): ax.annotate(str(t[0]), (x, y), xytext=(6, 5), textcoords="offset points", fontsize=11, color=AZUL)
+for k, t, c, dx, dy, ha in (("cercana", "La más cercana", "#5b6b7a", 9, 4, "left"), ("recargo", "Regla con recargo", VERDE, -10, -12, "right")): ax.plot(100 * me[k][0], me[k][3], "s", color=c, ms=9); ax.annotate(t, (100 * me[k][0], me[k][3]), xytext=(dx, dy), textcoords="offset points", fontsize=11, color=c, ha=ha)
+ax.set_xlabel("Urgencias que llegan tarde, en %"); ax.set_ylabel("Minutos, promedio de todas"); ax.xaxis.set_major_formatter(lambda v_, _: es(v_, 0)); ax.yaxis.set_major_formatter(lambda v_, _: es(v_, 1)); ax.set_xlim(9, 19); ax.set_ylim(5.8, 7.95); plt.tight_layout(); plt.show()
+```
+
+Cada círculo es la política óptima para un costo distinto de la urgencia tarde. Con costo 0 la más cercana es casi óptima. @jagtenberg2017 encontraron el mismo conflicto en los Países Bajos.
+
+::: {.caso}
+¿Quién debe escoger el punto de la curva? ¿Qué le mostraría para que lo escoja?
+:::
+
+## Pregunta para la secretaría de salud
+
+```{python}
+g_ = me["recargo"][3] - me["cercana"][3]; b_ = .4 * (me["cercana"][0] - me["recargo"][0]); um = g_ / b_; assert round(um) == 34 and round(100 * g_) == 83 and round(100 * b_, 1) == 2.5
+```
+
+Por cada 100 llamadas, la regla con recargo
+
+- agrega **83 minutos** de espera, repartidos entre los pacientes,
+- evita **2,5 urgencias** atendidas tarde.
+
+Conviene si evitar una urgencia tarde vale más de $83 / 2{,}5 \approx 34$ minutos de espera de otros pacientes.
+
+```{python}
+Markdown("| Costo de una urgencia tarde | " + " | ".join(str(t[0]) for t in T) + " |\n|:---|" + ":-:|" * len(T) + "\n" + "".join(f"| {n} | " + " | ".join(es(t[k], 1) for t in T) + " |\n" for n, k in (("La más cercana", 2), ("Regla con recargo", 4), ("Óptima", 1))))
+```
+
+::: {.notes}
+Con más decimales la división da 33,6. La tabla lo confirma, porque con 25 la más cercana es mejor y con 50 ya no.
+:::
+
+## Límite de 8 minutos y minutos de una urgencia
+
+A una urgencia del Centro la política le envía una ambulancia que tarda 6 minutos, aunque otra tarda 3. Se puede exigir **la más cercana en toda urgencia** y usar recargos solo en las demás, de 14 en el Centro y 7 en el Norte.
+
+```{python}
+assert me["mixta"][0] < me["cercana"][0] - .03 and me["mixta"][1] < me["cercana"][1] - .15
+Markdown("| Regla | Costo por llamada | Urgencias tarde, en % | Minutos de una urgencia | Minutos de las otras |\n|:---|:-:|:-:|:-:|:-:|\n" + "".join(f"| {t} | {es(co[k_], 2)} | {pc(me[k_][0])} | {es(me[k_][1], 2)} | {es(me[k_][2], 2)} |\n" for t, k_ in (("La más cercana", "cercana"), ("Recargo en todas las llamadas", "recargo"), ("Recargo solo en las no urgentes", "mixta"))))
+```
+
+La segunda reduce más las llegadas tarde, y una urgencia espera 0,4 minutos más que hoy. La tercera mejora las dos medidas de las urgencias, a costa de las otras llamadas.
+
+::: {.caso}
+¿Qué parte del modelo causa la primera decisión? ¿Cuál regla recomendaría?
+:::
+
+::: {.notes}
+El modelo solo distingue si se llega antes de 8 minutos. En un paro cardíaco cada minuto cuenta.
+:::
+
+## Base para una sexta ambulancia
+
+```{python}
+S6 = A["sexta"]; assert min(S6, key=lambda x: x[3])[0] == 0 and .45 < (co["cercana"] - co["recargo"]) / (co["cercana"] - S6[0][2]) < .5
+Markdown("| Base de la sexta | " + " | ".join(Z) + " |\n|:---|" + ":-:|" * 6 + "\n" + "".join(f"| {t} | " + " | ".join(es(x[k], 2) for x in S6) + " |\n" for t, k in (("La más cercana", 2), ("Regla con recargo", 3), ("Óptima", 1))))
+```
+
+- Conviene una **segunda ambulancia en el Centro**. El Aeropuerto está lejos y tiene el 6 % de las llamadas.
+- Cambiar la regla reduce el costo en `{python} es(co["cercana"] - co["recargo"], 1)`. Comprar la ambulancia y conservar la regla lo reduce en `{python} es(co["cercana"] - S6[0][2], 1)`.
+
+El cambio de regla obtiene **casi la mitad** de lo que daría la ambulancia, sin comprar nada.
+
+::: {.caso}
+La alcaldía ya anunció la ambulancia del Aeropuerto. ¿Qué cifras le lleva?
+:::
+
+## Recomendación para la central
+
+```{python}
+ms = A["mes"]
+Markdown(f"""| | |
+|:---|:--------|
+| **Política** | Menor suma de minutos y recargo, con 11 en el Centro, 4 en el Norte y 2 en el Sur. En una urgencia, solo entre las que llegan a tiempo |
+| **Evidencia** | Urgencias tarde de {pc(me["cercana"][0])} % a {pc(me["recargo"][0])} %. Mejor en el {pc(ms["gana"], 0)} % de 500 meses simulados |
+| **Qué empeora** | Las llamadas no urgentes esperan {es(me["recargo"][2], 1)} minutos. Hoy esperan {es(me["cercana"][2], 1)} |
+| **Condición** | Una urgencia tarde pesa más que 34 minutos de espera de otros |
+| **Etapas** | Dos semanas en paralelo y un mes de piloto |
+| **Alternativa** | La más cercana en toda urgencia, y recargo de 14 y 7 en las demás. Urgencias tarde, {pc(me["mixta"][0])} % |
+| **Margen** | El operador envía la más cercana en un paro cardíaco o si duda de que la llamada sea leve |
+| **Vigilancia** | Urgencias tarde cada semana, y minutos reales de cada base |""")
+```
+
+::: {.caso}
+¿Por qué el margen del operador va en esa dirección y no en la contraria?
+:::
+
+# 3. Cuándo rebalancear un fondo
+
+## Fondo de pensiones con una meta
+
+Un fondo de 100.000 millones debe tener el 60 % en acciones. Los precios mueven ese porcentaje. Corregirlo cuesta comisiones, y si la desviación pasa de 8 puntos hay una multa.
+
+Hoy se corrige toda la desviación cuando llega a 5 puntos.
+
+| Año | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Promedio |
+|:--------|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Regla A | 8 | 8 | 8 | 8 | 8 | 8 | 108 | 8 | 8 | 8 | 18 |
+| Regla B | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 |
+
+::: {.caso}
+Pregunta 3 de la lectura. ¿Cuánto tendría que costar B para que usted prefiriera A? ¿Quién debe responder?
+:::
+
+## Formulación del fondo
+
+| Elemento | Definición |
+|:---|:--------|
+| Estado | La desviación $d_t$, de −12 a 12 puntos, y si el mercado está calmado o volátil |
+| Decisión | No operar, o dejar la desviación en 0 a 4 puntos con el mismo signo |
+| Incertidumbre | El movimiento $k_t$ del mes y el cambio de mercado |
+| Transición | $d_{t+1} = e_t + k_t$, donde $e_t$ es la desviación después de operar |
+| Costo, en millones | $3 + |d_t - e_t|$ si se opera, más $0{,}05\,d_{t+1}^2$, más 100 si $|d_{t+1}| > 8$ |
+
+**Ejemplo.** Hay +6 y se vende hasta +1, que cuesta $3 + 5 = 8$. El mercado mueve −3 y queda −2, que cuesta $0{,}05 \times 4 = 0{,}2$. El mes cuesta 8,2.
+
+::: {.caso}
+Repita la cuenta sin vender y con un movimiento de +3.
+:::
+
+::: {.notes}
+Queda en 9. Son 0,05 × 81 + 100 = 104,05.
+:::
+
+## Reglas de banda
+
+```{python}
+assert abs(pr[4] / fp["banda5"]["mes"] - 1) < .01 and .32 < 1 - pr[5] / fp["banda5"]["cvar"] < .35
+Markdown("| Regla | Costo por mes | CVaR 95 % de un año | Años con multa, en % |\n|:---|:-:|:-:|:-:|\n" + "".join(f"| {t} | {es(a, 3)} | {es(b, 1)} | {pc(c)} |\n" for t, a, b, c in (("Banda de 5, hasta la meta", fp["banda5"]["mes"], fp["banda5"]["cvar"], fp["banda5"]["multa"]), ("Regla 1. Calmado 5, volátil 4, dejar 1", *ba[4:]), ("Regla 2. Calmado 5, volátil 3, dejar 1", *pr[4:]), ("Óptima para el promedio", fp["optima"]["mes"], fp["optima"]["cvar"], fp["optima"]["multa"]))))
+```
+
+- La regla 2 cuesta casi lo mismo que la actual, y sus años malos cuestan **una tercera parte menos**.
+- La óptima para el promedio no es la mejor en los años malos.
+- Dejar 1 punto ahorra comisión. El último punto cuesta 1 millón y casi no reduce el costo futuro.
+
+::: {.caso}
+¿Por qué conviene un límite más bajo cuando el mercado está volátil?
+:::
+
+## Bandas y años costosos
+
+<div data-panel="fondo"></div>
+
+# 4. Aprendizaje de la distribución
+
+## Información que falta en Q
+
+$Q(s, a)$ es el **promedio** del costo futuro. Dos decisiones con el mismo promedio pueden tener riesgos muy distintos, y DQN no las distingue.
+
+El aprendizaje distribucional [@bellemare2017] aprende la distribución completa. @dabney2018 la representan con $N$ **cuantiles**.
+
+::: {.definicion}
+**Cuantil de nivel $\tau$.** El valor que el costo no supera con probabilidad $\tau$.
+:::
+
+La red tiene $N = 32$ salidas por decisión. Su promedio aproxima $Q(s, a)$, y el promedio de las más altas aproxima el CVaR.
+
+::: {.caso}
+En la regla A del fondo, ¿cuál es el cuantil de nivel 0,5? ¿Y el de nivel 0,95?
+:::
+
+::: {.notes}
+8 y 108. El promedio, 18, no ocurrió en ningún año.
+:::
+
+## Pérdida de un cuantil
+
+Si el costo es mayor que la predicción, la diferencia pesa $\tau$. Si es menor, pesa $1 - \tau$.
+
+Regla A, con nueve años de costo 8 y uno de 108. Nivel $\tau = 0{,}95$.
+
+- Predicción 8. Solo aporta el año de 108. La pérdida es $0{,}95 \times 100 / 10 = 9{,}5$.
+- Predicción 108. Aportan los otros nueve. La pérdida es $0{,}05 \times 100 \times 9/10 = 4{,}5$.
+
+```{python}
+y = np.array([8] * 9 + [108.]); pl = lambda t, q: np.where(y > q, t * (y - q), (1 - t) * (q - y)).mean(); assert round(pl(.95, 8), 2) == 9.5 and round(pl(.95, 108), 2) == 4.5
+Markdown("| Predicción | 8 | 18 | 58 | 108 |\n|:---|:-:|:-:|:-:|:-:|\n" + "".join(f"| Pérdida con $\\tau$ = {es(t, 2)} | " + " | ".join(f"**{es(pl(t, q), 1)}**" if q == b else es(pl(t, q), 1) for q in (8, 18, 58, 108)) + " |\n" for t, b in ((.5, 8), (.95, 108))))
+```
+
+::: {.caso}
+Compruebe la pérdida de la predicción 18 con los dos niveles.
+:::
+
+## DQN distribucional
+
+Con cada transición $(s, a, c, s')$ de la memoria se hacen tres pasos.
+
+1. Se escoge $a'$ en $s'$ con el promedio de los 32 cuantiles.
+2. Se forman 32 objetivos, $y_j = c + 0{,}95\,\theta^-_j(s', a')$.
+3. Cada cuantil $\theta_i(s, a)$ se compara con los 32 objetivos, con el peso de su nivel $\tau_i = (i + 0{,}5)/32$.
+
+La memoria, la red de objetivo y la exploración son las de DQN.
+
+**Un paso con dos cuantiles.** Con $c = 5$ y $\theta^- = (10, 40)$, los objetivos son $5 + 9{,}5 = 14{,}5$ y $5 + 38 = 43$.
+
+::: {.caso}
+Para decidir por el riesgo, ¿cuál de los tres pasos cambia?
+:::
+
+::: {.notes}
+El primero. En lugar del promedio de los 32 se compara el de los más altos.
+:::
+
+## Distribución que aprende la red
+
+```{python}
+fu = F["futuro"]["volatil"]; G = np.array(F["cuantiles"]["futuro"])[:, 1]; n = (np.arange(32) + .5) / 32
+fig, ax = plt.subplots(figsize=(11, 3.9)); ax.fill_between(n, G.min(0), G.max(0), color=AZUL, alpha=.2, lw=0); ax.plot(n, np.median(G, 0), color=AZUL, lw=2.2, label="DQN distribucional, 12 semillas"); ax.plot(n, fu["simulada"], "o", color=ROJO, ms=4, label="Simulación")
+ax.set_xlabel("Nivel del cuantil"); ax.set_ylabel("Costo, en millones"); ax.xaxis.set_major_formatter(lambda v_, _: es(v_, 1)); ax.legend(frameon=False, fontsize=11); plt.tight_layout(); plt.show()
+```
+
+```{python}
+si = np.array(fu["simulada"]); md = np.median(G, 0); assert np.abs(md - si)[:29].max() < 2.5 and si[-1] - md[-1] > 30
+```
+
+Costo futuro desde la meta, en un mes volátil. La red sigue la simulación hasta el nivel 0,9. En el último cuantil la simulación llega a `{python} es(si[-1], 0)` y la red, a `{python} es(md[-1], 0)`.
+
+## Una decisión con dos criterios
+
+Mes volátil, desviación de +3. Costo futuro de cada decisión, en millones.
+
+```{python}
+de = F["decision"]; assert np.argmin(de["media"]) == 0 and np.argmin(de["cola"]) == 2
+Markdown("| Decisión | No operar | Dejar en 0 | Dejar en 1 | Dejar en 2 |\n|:---|:-:|:-:|:-:|:-:|\n" + "".join(f"| {t} | " + " | ".join(f"**{es(x, 1)}**" if x == min(de[k]) else es(x, 1) for x in de[k]) + " |\n" for t, k in (("Promedio", "media"), ("CVaR 90 %", "cola"))))
+```
+
+- El promedio recomienda **esperar**. Vender cuesta 5 millones hoy y ahorra menos que eso en promedio.
+- El CVaR recomienda **vender hasta dejar 1**. En los casos costosos la desviación pasa de 8 y hay multa.
+
+El CVaR de cada decisión no es el CVaR del año, que es lo que pregunta el comité. La red propone la política, y el riesgo del año se mide aparte con simulación.
+
+## Promedio y riesgo de todas las políticas
+
+```{python}
+D1, DH, DC, DR = F["dqn"], F["huber"], F["cuantiles"], F["riesgo"]; RB = np.array(F["reglas"]); k = (RB[:, 4] < 1.06) & (RB[:, 5] < 76)
+fig, ax = plt.subplots(figsize=(11, 4.3)); ax.plot(RB[k, 4], RB[k, 5], "o", color="#c9d1da", ms=4, label="Reglas de banda")
+for M, c, t in ((DH, "#8d99a6", "DQN, pérdida de Huber"), (D1, OCRE, "DQN, error al cuadrado"), (DC, AZUL, "Distribucional, por el promedio"), (DR, ROJO, "Distribucional, por el riesgo")): ax.plot(M["escogida"], M["cvar"], "o", color=c, ms=6, alpha=.85, label=t)
+for x, y_, t, dx, dy in ((fp["banda5"]["mes"], fp["banda5"]["cvar"], "Banda de 5", 9, 3), (fp["optima"]["mes"], fp["optima"]["cvar"], "Óptima", -9, 8), (ba[4], ba[5], "Regla 1", -10, -14), (pr[4], pr[5], "Regla 2", -8, -15)): ax.plot(x, y_, "s", color="#1f2933", ms=7); ax.annotate(t, (x, y_), xytext=(dx, dy), textcoords="offset points", fontsize=11, ha="left" if dx > 0 else "right")
+ax.set_xlim(.9, 1.13); ax.set_xlabel("Costo por mes, en millones"); ax.set_ylabel("CVaR 95 % de un año"); ax.xaxis.set_major_formatter(lambda v_, _: es(v_, 2)); ax.legend(frameon=False, fontsize=10.5, loc="upper right"); plt.tight_layout(); plt.show()
+```
+
+Decidir por el riesgo lleva a la **regla 2**, y decidir por el promedio, cerca de la **regla 1**. Para el promedio basta DQN con error al cuadrado.
+
+```{python}
+assert abs(D1["iqm"] - DC["iqm"]) < .005 and abs(DR["iqm"] - pr[4]) < .002 and abs(DR["cvar_iqm"]["iqm"] - pr[5]) < .5
+```
+
+## Función de pérdida y costos poco frecuentes
+
+La pérdida de **Huber** es cuadrática con errores pequeños y lineal cuando pasan de 1. Los costos se dividen por 20, así que la multa de 100 vale 5 y queda en la parte lineal.
+
+**Ejemplo.** De diez meses que comienzan igual, nueve cuestan 0 y uno, 5. El costo esperado es 0,5.
+
+- Con el error al cuadrado, la predicción es el promedio, 0,5, que son 10 millones.
+- Con Huber, nueve errores que empujan con fuerza $\theta$ equilibran a uno que empuja con fuerza 1. De $9\theta = 1$ sale 0,11, que son 2,2 millones.
+
+```{python}
+Markdown(f"""| | DQN, Huber | DQN, error al cuadrado | Distribucional, promedio | Distribucional, riesgo |
+|:---|:-:|:-:|:-:|:-:|
+| Costo por mes | {es(DH["iqm"], 3)} | {es(D1["iqm"], 3)} | {es(DC["iqm"], 3)} | {es(DR["iqm"], 3)} |
+| CVaR del año | {es(DH["cvar_iqm"]["iqm"], 1)} | {es(D1["cvar_iqm"]["iqm"], 1)} | {es(DC["cvar_iqm"]["iqm"], 1)} | {es(DR["cvar_iqm"]["iqm"], 1)} |""")
+```
+
+::: {.caso}
+¿Qué política aprende la red que subestima la multa? ¿Opera antes o después de lo debido?
+:::
+
+::: {.notes}
+Después. En los meses volátiles casi todas las redes con Huber esperan hasta 6 puntos por encima. En la semana anterior los costos divididos por 100 casi nunca pasaban de 1 y Huber no tenía este efecto.
+:::
+
+## Riesgos que los cuantiles no muestran
+
+CVaR al 90 % del costo futuro desde la meta, con la política óptima.
+
+```{python}
+fc = F["futuro"]["calma"]
+Markdown("| | Mercado calmado | Mercado volátil |\n|:---|:-:|:-:|\n" + "".join(f"| {t} | {es(fc[k_], 1)} | {es(fu[k_], 1)} |\n" for t, k_ in (("Simulación", "cola"), ("Con 100 cuantiles, sin red", "cola100"), ("Con 32 cuantiles, sin red", "cola32"))))
+```
+
+- Las dos últimas filas usan el modelo exacto. La diferencia no viene del entrenamiento.
+- Con 32 cuantiles, cada uno representa el 3,1 % de los casos. Una multa con menor probabilidad no queda en ninguno, y se pierde otra vez en cada paso.
+- Cerca del límite la multa es probable y la decisión es buena. Lejos del límite, el riesgo que predice la red es muy bajo.
+
+**El riesgo que se informa se mide con simulación.** El número de la red no se le presenta al comité.
+
+## Recomendación para el comité
+
+```{python}
+di = F["dif"]
+Markdown(f"""| | |
+|:---|:--------|
+| **Política** | Operar desde 5 puntos en un mes calmado y desde 3 en uno volátil. Dejar 1 punto |
+| **Evidencia** | CVaR del año de {es(fp["banda5"]["cvar"], 1)} a {es(pr[5], 1)} millones. Años con multa de {pc(fp["banda5"]["multa"])} % a {pc(pr[6])} % |
+| **Costo promedio** | {es(12 * fp["banda5"]["mes"], 1)} millones al año con la banda actual y {es(12 * pr[4], 1)} con la nueva |
+| **Alternativa** | Límite 4 en los meses volátiles. Ahorra {es(12 * (pr[4] - ba[4]), 1)} al año, y el CVaR sube {es(ba[5] - pr[5], 1)} |
+| **Condición** | El mercado se clasifica con una regla escrita |
+| **Etapas** | Seis meses en paralelo |
+| **Vigilancia** | Desviación de los meses volátiles frente a 2,4. Con más de 3 se calcula de nuevo |""")
+```
+
+::: {.caso}
+Un fondo de 100.000 millones ahorra unos pocos millones al año. ¿Cómo justificaría el cambio?
+:::
+
+## Comparación de los dos problemas
+
+```{python}
+Markdown("| | Ambulancias, por llamada | Fondo, por mes |\n|:---|:-:|:-:|\n" + "".join(f"| {a} | {b} | {c} |\n" for a, b, c in (("Regla actual", es(co["cercana"], 2), es(fp["banda5"]["mes"], 3)), ("Algoritmo", f"PPO, {es(P['iqm'], 2)}", f"DQN distribucional, {es(DC['iqm'], 3)}"), ("Regla corta", es(co["recargo"], 2), f"{es(ba[4], 3)} o {es(pr[4], 3)}"), ("Óptima para el promedio", es(co["optima"], 2), es(fp["optima"]["mes"], 3)), ("Segunda medida", "Urgencias tarde", "CVaR del año"))))
+```
+
+- En los dos hay que preguntar qué se quiere mejorar **antes** de entrenar.
+- El recargo se obtuvo de la función de valor. Las bandas, de recorrer todas las reglas de una familia.
+- La versión distribucional se justifica cuando la decisión depende del riesgo.
+
+## Requisitos y límites
+
+- Las ambulancias vuelven a su base. Si se reubican, el estado incluye la posición de cada una.
+- El servicio dura lo mismo si la ambulancia viene de lejos. Eso favorece un poco a la regla con recargo.
+- Con 20 ambulancias hay más de un millón de combinaciones. PPO no necesita la tabla.
+- El fondo tiene una sola clase de riesgo y el mercado volátil se observa. En la práctica se estima, y la estimación llega tarde.
+- La multa depende de los movimientos grandes, que son los más difíciles de estimar.
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con las dos fichas completas y sus planes de uso.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s11#modelamiento) y de [implementación](../../app/index.html?semana=s11#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- El taller 2 se sustenta en la semana 12, y debe estar terminado esta semana.
+
+# 5. Presentación de artículos
+
+## Guía para la presentación
+
+Quince minutos por artículo, con las preguntas incluidas.
+
+- ¿Qué decisión se toma, y qué datos forman el estado?
+- ¿Qué medida se mejora? ¿Alguna otra medida empeora, y los autores lo dicen?
+- ¿Con qué se compara el algoritmo? ¿Se incluyó una regla sencilla bien ajustada?
+- ¿Usted recomendaría la política? ¿Qué le falta al estudio para decidirlo?
+
+::: {.chico}
+Artículos propuestos. Jagtenberg, Bhulai y van der Mei (2017), y Cao, Chen, Farghadani, Hull, Poulos, Wang y Yuan (2023).
+:::
+
+## Referencias
+
+El despacho con recargos se relaciona con @jagtenberg2017 y con @carter1972, que encontraron que enviar la unidad más cercana puede no ser óptimo. El rebalanceo sigue a @sun2006. La regresión de cuantiles es de @dabney2018, y @cao2023 la usan en la cobertura de opciones.
+
+::: {#refs}
+:::

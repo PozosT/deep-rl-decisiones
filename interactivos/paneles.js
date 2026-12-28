@@ -504,6 +504,44 @@
     pintar();
   };
 
+  // 21. Despacho de ambulancias (semana 11).
+  paneles.ambulancias = function (caja) {
+    const P = window.Aplicaciones11, op = { ocupadas: 0, zona: 0, urgente: 1, tarde: 200, llamadas: 2 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), POS = [[330, 128], [330, 44], [330, 218], [510, 128], [150, 128], [150, 34]];
+    const de = i => (i < 3 ? "del " : "de ") + P.ZONAS[i], zona = el("select", {}, P.ZONAS.map((z, i) => el("option", { value: i, texto: z }))), tipo = el("select", {}, [el("option", { value: 1, texto: "Urgente" }), el("option", { value: 0, texto: "No urgente" })]);
+    zona.onchange = () => { op.zona = +zona.value; pintar(); }; tipo.onchange = () => { op.urgente = +tipo.value; pintar(); };
+    caja.append(el("div", { class: "controles" }, [el("label", {}, ["Llamada desde ", zona]), el("label", {}, ["Tipo ", tipo]), deslizador("Minutos que equivalen a una urgencia tarde", 0, 400, 20, op.tarde, v => { op.tarde = v; pintar(); }), deslizador("Llamadas por hora", 1, 4, .5, op.llamadas, v => { op.llamadas = v; pintar(); }, v => num(v, 1))]), el("p", { class: "lectura-panel", texto: "Pulse una ambulancia para marcarla como ocupada o como libre." }), g, lee);
+    function pintar() {
+      const r = P.resolverCiudad(op), q = 2 * op.zona + (op.urgente ? 0 : 1), b = op.ocupadas, a = r.adicional(b, q), mejor = r.decidir(b, q), cerca = P.conRecargo([0, 0, 0, 0, 0])(b, q), svg = lienzo(680, 262, "Zonas de la ciudad, ambulancias libres y llamada en espera"), [cx, cy] = POS[op.zona];
+      POS.forEach(([x, y], i) => svg.append(s("rect", { x: x - 78, y: y - 32, width: 156, height: 64, rx: 6, fill: i === op.zona ? (op.urgente ? "#fbe9e7" : "#fdf6e7") : "#f4f6f9", stroke: i === op.zona ? (op.urgente ? ROJO : OCRE) : "#d3dae2", "stroke-width": i === op.zona ? 2.5 : 1 }), s("text", { x, y: y - 14, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "#1f2933" }, P.ZONAS[i])));
+      for (let i = 0; i < 5; i++) {
+        const [x, y] = POS[i], libre = !(b >> i & 1), G = s("g", { style: "cursor:pointer", tabindex: 0, role: "button", "aria-label": `Ambulancia de ${P.ZONAS[i]}, ${libre ? "libre" : "ocupada"}` }), cambia = () => { op.ocupadas ^= 1 << i; pintar(); };
+        G.append(s("rect", { x: x - 66, y: y - 4, width: 132, height: 28, rx: 5, fill: !libre ? "#c9d1da" : i === mejor ? VERDE : AZUL }), s("text", { x, y: y + 15, "text-anchor": "middle", "font-size": 12.5, fill: libre ? "#fff" : "#4a5663" }, libre ? `${P.MINUTOS[i][op.zona]} min · +${num(a[i], 1)}` : "Ocupada"));
+        G.addEventListener("click", cambia); G.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cambia(); } }); svg.append(G);
+      }
+      g.replaceChildren(svg);
+      lee.textContent = mejor < 0 ? "No hay ambulancias libres. La llamada la atiende el municipio vecino, que llega en 20 minutos." : `Cada ambulancia libre muestra sus minutos hasta la llamada y el costo adicional de enviarla. La mejor decisión es enviar la ${de(mejor)}${mejor === cerca ? ", que es también la más cercana." : `. La más cercana es la ${de(cerca)}, y enviarla cuesta ${num(a[cerca], 1)} minutos equivalentes más.`} En el largo plazo la mejor política cuesta ${num(r.costo, 1)} por llamada, y enviar siempre la más cercana, ${num(P.resolverCiudad(op, P.conRecargo([0, 0, 0, 0, 0])).costo, 1)}.`;
+    }
+    pintar();
+  };
+
+  // 22. Bandas de rebalanceo de un fondo (semana 11).
+  paneles.fondo = function (caja) {
+    const P = window.Aplicaciones11, op = { b0: 5, a0: 0, b1: 5, a1: 0, semilla: 1 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }); let espera; const luego = () => { clearTimeout(espera); espera = setTimeout(pintar, 60); };
+    caja.append(el("div", { class: "controles" }, [["Calmado, operar desde", "b0", 1, 8], ["Calmado, dejar en", "a0", 0, 3], ["Volátil, operar desde", "b1", 1, 8], ["Volátil, dejar en", "a1", 0, 3]].map(([t, k, a, b]) => deslizador(t, a, b, 1, op[k], v => { op[k] = v; luego(); })).concat(boton("Otra semilla", () => { op.semilla++; pintar(); }))), g, lee);
+    function pintar() {
+      const regla = [[op.b0, Math.min(op.a0, op.b0 - 1)], [op.b1, Math.min(op.a1, op.b1 - 1)]], A = P.anos(regla, { cuantos: 10000, semilla: op.semilla }), c = P.costoFondo(regla), R = A.recorrido, an = 680, x0 = 50, x1 = an - 12, paso = (x1 - x0) / R.length, X = t => x0 + (t + .5) * paso, Y = d => 92 - d * 8, svg = lienzo(an, 356, "Desviación del fondo en tres años y distribución del costo anual");
+      R.forEach((q, t) => { if (q.v) svg.append(s("rect", { x: X(t) - paso / 2, width: paso, y: 12, height: 160, fill: "#fdf1dc" })); });
+      [-8, 0, 8].forEach(d => svg.append(s("line", { x1: x0, x2: x1, y1: Y(d), y2: Y(d), stroke: d ? ROJO : "#9aa5b1", "stroke-dasharray": d ? "5 4" : "none" }), s("text", { x: x0 - 8, y: Y(d) + 4, "text-anchor": "end", "font-size": 12, fill: GRIS }, d < 0 ? "−8" : d)));
+      R.forEach((q, t) => { if (q.e !== q.d) svg.append(s("line", { x1: X(t), x2: X(t), y1: Y(q.d), y2: Y(q.e), stroke: OCRE, "stroke-width": 3 })); if (t) svg.append(s("line", { x1: X(t - 1), y1: Y(R[t - 1].e), x2: X(t), y2: Y(q.d), stroke: AZUL, "stroke-width": 1.6 })); svg.append(s("circle", { cx: X(t), cy: Y(q.d), r: 3, fill: AZUL })); });
+      svg.append(s("text", { x: x0 + 4, y: 10, "font-size": 12, fill: "#1f2933" }, "Desviación en puntos, 36 meses. Fondo claro, mercado volátil. En ocre, las operaciones"));
+      const H = new Array(36).fill(0); A.costos.forEach(v => H[Math.min(35, Math.floor(v / 5))]++); const m = Math.max(...H), bw = (x1 - x0) / 36, B = v => 316 - Math.sqrt(v / m) * 106;
+      H.forEach((v, i) => { if (v) svg.append(s("rect", { x: x0 + i * bw + 1, width: bw - 2, y: B(v), height: 316 - B(v), fill: i >= 20 ? ROJO : AZUL, opacity: .75 })); });
+      svg.append(s("line", { x1: x0, x2: x1, y1: 316, y2: 316, stroke: "#9aa5b1" }), s("text", { x: x0 + 4, y: 200, "font-size": 12, fill: "#1f2933" }, "Costo de un año, en millones. La altura usa una escala de raíz cuadrada")); [0, 50, 100, 150].forEach(v => svg.append(s("text", { x: x0 + v / 5 * bw, y: 332, "text-anchor": "middle", "font-size": 12, fill: GRIS }, v)));
+      g.replaceChildren(svg); lee.textContent = `La regla cuesta ${num(c, 3)} millones por mes en el largo plazo. En 10.000 años simulados, el 5 % de los años más costosos promedia ${num(A.cvar, 1)} millones, y en el ${num(100 * A.multa, 1)} % de los años se paga alguna multa.`;
+    }
+    pintar();
+  };
+
   function montar() {
     document.querySelectorAll("[data-panel]").forEach(c => {
       if (c.dataset.listo || !paneles[c.dataset.panel]) return;

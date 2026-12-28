@@ -78,8 +78,11 @@ def simular(p, politicas, periodos, replicas, semilla=0, calentar=100):
     return sal
 
 
-def dqn(p, periodos, R=12, semilla=0, gamma=.95, doble=True, grupo=64, copia=500, tasa=1e-3, epsilon=.1, ancho=64, escala=100.0, marcas=()):
-    """DQN de la semana 6 para cualquier Problema, con R semillas a la vez. Devuelve la política de cada semilla en cada marca."""
+def dqn(p, periodos, R=12, semilla=0, gamma=.95, doble=True, grupo=64, copia=500, tasa=1e-3, epsilon=.1, ancho=64, escala=100.0, cuadrado=False, marcas=()):
+    """DQN de la semana 6 para cualquier Problema, con R semillas a la vez. Devuelve la política de cada semilla en cada marca.
+
+    La pérdida es la de Huber. Con `cuadrado` se usa el error al cuadrado, que no reduce el peso de los costos grandes y poco frecuentes.
+    """
     import torch
     from q_red import Redes
     rng, r = np.random.default_rng(semilla), np.arange(R); X = torch.tensor(p.entradas, dtype=torch.float32)
@@ -97,12 +100,47 @@ def dqn(p, periodos, R=12, semilla=0, gamma=.95, doble=True, grupo=64, copia=500
             with torch.no_grad():
                 ql = q(luego, fija); sig = ql.gather(2, q(luego).argmin(2, keepdim=True))[:, :, 0] if doble else ql.min(2).values
                 y = torch.tensor(C[i, r].T / escala, dtype=torch.float32) + gamma * sig
-            opt.zero_grad(); torch.nn.functional.smooth_l1_loss(q(hoy).gather(2, dec[:, :, None])[:, :, 0], y, reduction="none").mean(1).sum().backward(); opt.step()
+            opt.zero_grad(); (torch.nn.functional.mse_loss if cuadrado else torch.nn.functional.smooth_l1_loss)(q(hoy).gather(2, dec[:, :, None])[:, :, 0], y, reduction="none").mean(1).sum().backward(); opt.step()
         if (t + 1) % copia == 0:
             fija = red.copia()
         if t + 1 in marcas:
             with torch.no_grad():
                 fotos[t + 1] = q(todos).argmin(2).numpy()
+    return fotos
+
+
+def ppo(p, rondas, R=6, semilla=0, unidades=16, largo=128, epocas=6, grupo=256, corte=.2, gamma=.95, lam=.9, entropia=.003, tasa=1e-3, ancho=64, escala=100.0, marcas=()):
+    """PPO de la semana 7 para cualquier Problema, con R semillas a la vez. Devuelve las probabilidades (R, estados, decisiones) en cada marca."""
+    import torch
+    from q_red import Redes
+    rng, f = np.random.default_rng(semilla), torch.arange(R)[:, None]; X = torch.tensor(p.entradas, dtype=torch.float32); pena = torch.tensor(np.where(p.factible, 0, -1e9), dtype=torch.float32)
+    actor, critico = Redes(R, X.shape[1], ancho, p.NA, semilla), Redes(R, X.shape[1], ancho, 1, semilla + 1000); opt = torch.optim.Adam(actor.entrenables + critico.entrenables, lr=tasa)
+    log_p = lambda s: torch.log_softmax(actor(X[s]) + pena[s], 2); s, M, fotos = np.full((R, unidades), p.inicio), largo * unidades, {}
+    todos = torch.arange(p.NE).expand(R, p.NE); plano = lambda m: torch.tensor(np.moveaxis(m, 1, 0).reshape(R, -1).copy())
+    for ronda in range(1, rondas + 1):
+        S, A, C = np.zeros((largo + 1, R, unidades), int), np.zeros((largo, R, unidades), int), np.zeros((largo, R, unidades), "float32")
+        with torch.no_grad():
+            acum = log_p(todos).exp().numpy().cumsum(2); v = critico(X[todos])[:, :, 0].numpy()          # hay pocos estados, así que se calculan todos una vez
+        filas = np.arange(R)[:, None]
+        for t in range(largo):
+            c = acum[filas, s]; a = np.minimum((rng.random((R, unidades, 1)) * c[:, :, -1:] >= c).sum(2), p.NA - 1); k = p.suceso((R, unidades), rng)
+            S[t], A[t], C[t], s = s, a, p.costo[s, a, k], p.sigue[s, a, k]
+        S[largo] = s; v = v[filas, S]; ven, suma = np.zeros_like(C), 0.0
+        for t in reversed(range(largo)):
+            suma = C[t] / escala + gamma * v[t + 1] - v[t] + gamma * lam * suma; ven[t] = suma
+        hoy, dec, g_, meta = plano(S[:-1]), plano(A), plano(ven), plano(ven + v[:-1]); g_ = (g_ - g_.mean(1, keepdim=True)) / (g_.std(1, keepdim=True) + 1e-8)
+        with torch.no_grad():
+            antes = log_p(hoy).gather(2, dec[:, :, None])[:, :, 0]
+        opt.param_groups[0]["lr"] = tasa * (1 - (ronda - 1) / rondas)
+        for _ in range(epocas):
+            orden = torch.tensor(rng.permuted(np.tile(np.arange(M), (R, 1)), axis=1))
+            for j in range(0, M, grupo):
+                i = orden[:, j:j + grupo]; h, g = hoy[f, i], g_[f, i]; lp = log_p(h); razon = (lp.gather(2, dec[f, i][:, :, None])[:, :, 0] - antes[f, i]).exp()
+                actor_ = torch.maximum(razon * g, razon.clamp(1 - corte, 1 + corte) * g).mean(1); ent = -(lp.exp() * lp.clamp(min=-30)).sum(2).mean(1); critico_ = ((critico(X[h])[:, :, 0] - meta[f, i])**2).mean(1)
+                opt.zero_grad(); (actor_ - entropia * ent + critico_).sum().backward(); opt.step()
+        if ronda in marcas:
+            with torch.no_grad():
+                fotos[ronda] = log_p(todos).exp().numpy()
     return fotos
 
 

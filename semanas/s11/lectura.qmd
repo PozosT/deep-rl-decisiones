@@ -1,0 +1,70 @@
+---
+title: "Despacho de la ambulancia más cercana"
+subtitle: "S11 · Lectura"
+jupyter: python3
+toc: false
+---
+
+```{python}
+#| echo: false
+def esperado(minutos, tarde_centro): return minutos + .3 * tarde_centro * 200
+assert esperado(3, 1) == 63 and esperado(12, 0) == 12
+A, B = [8] * 9 + [108], [20] * 10
+assert sum(A) / 10 == 18 and sum(sorted(A)[-2:]) / 2 == 58 and sum(B) / 10 == 20
+```
+
+*Esta lectura se hace al comienzo de la semana, con lápiz y papel y sin IA. Las respuestas a las
+preguntas del final se llevan escritas a la clase.*
+
+::: {.content-visible when-format="html"}
+[Versión de dos páginas para imprimir](lectura.pdf)
+:::
+
+Cuando entra una llamada al número de emergencias, casi todas las ciudades envían la ambulancia libre que esté más cerca. La regla es fácil de explicar y parece la mejor para el paciente que llama. En 2017, Caroline Jagtenberg, Sandjai Bhulai y Rob van der Mei la compararon con otras en una simulación de una región grande de los Países Bajos. La medida oficial del servicio era la fracción de llamadas en que la ambulancia llega después del tiempo permitido. Con otra regla de despacho, esa fracción bajó un 18 %.
+
+El mismo artículo trae un segundo resultado. Con la regla nueva, el tiempo promedio de llegada aumentó un 37 %. Los autores no recomiendan adoptarla sin más. Muestran que la ambulancia más cercana no siempre es la mejor, y que la respuesta depende de qué se quiere mejorar.
+
+## Dos ambulancias y una llamada
+
+Una ciudad pequeña tiene una ambulancia en el centro y otra en el norte. Estos son los minutos que tarda cada una. Una urgencia se debe atender en 8 minutos o menos.
+
+| | Llamada del centro | Llamada del norte |
+|:------------------|:-:|:-:|
+| Ambulancia del centro | 3 | 7 |
+| Ambulancia del norte | 12 | 4 |
+
+Llama una persona del centro que necesita un traslado y no es urgente. La ambulancia del centro llegaría en 3 minutos y la del norte en 12. La que salga estará ocupada una hora. En esa hora, la probabilidad de que haya una urgencia en el centro es 0,3.
+
+- **Si se envía la del centro,** queda la del norte. Una urgencia en el centro esperaría 12 minutos, más de lo permitido.
+- **Si se envía la del norte,** queda la del centro, que llega a tiempo a las dos zonas.
+
+Para compararlas hay que decir cuánto pesa una urgencia atendida tarde. Suponga que equivale a 200 minutos de espera. Enviar la del centro cuesta los 3 minutos de hoy más $0{,}3 \times 200 = 60$, es decir, 63. Enviar la del norte cuesta 12 minutos. El paciente del traslado espera 9 minutos más, y a cambio el centro no queda sin cobertura.
+
+La cuenta cambia si la llamada es urgente. En ese caso la del centro es la única que llega a tiempo, y se envía. También cambia si se quiere reducir el tiempo promedio de todas las llamadas. Con esa medida, enviar la más cercana es casi siempre lo mejor.
+
+En el problema de la clase hay cinco ambulancias y seis zonas. La decisión depende de cuáles están ocupadas en ese momento, y hay 32 combinaciones. PPO aprende a decidir en todas, y se compara con la política óptima, que en una ciudad de este tamaño se puede calcular.
+
+## Un fondo con dos reglas
+
+El segundo problema es de finanzas. Un fondo de pensiones debe tener el 60 % en acciones. Los precios se mueven y el porcentaje se desvía. Corregirlo cuesta comisiones, y dejarlo crecer puede terminar en una multa. Estos son los costos de diez años con dos reglas, en millones de pesos.
+
+| Año | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Promedio |
+|:--------|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Regla A | 8 | 8 | 8 | 8 | 8 | 8 | 108 | 8 | 8 | 8 | 18 |
+| Regla B | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 |
+
+La regla A cuesta menos en promedio y en uno de los diez años hubo multa. Con el promedio de los dos años más costosos, que es el CVaR al 80 %, A cuesta $(108 + 8)/2 = 58$ y B cuesta 20. Un comité puede preferir pagar 2 millones más al año para no tener un año como el séptimo.
+
+Los algoritmos anteriores aprenden el costo promedio de cada decisión, y con ese dato no se distingue una regla de la otra por su riesgo. En la clase se usa una red que aprende la **distribución** del costo de cada decisión. Con ella se puede decidir por el promedio o por los peores casos.
+
+## Preguntas para la clase
+
+1. En la ciudad de dos ambulancias, llama desde el norte una persona que no es urgente. ¿Cuál enviaría? Calcule los dos costos, si solo puede haber urgencias en el centro.
+2. ¿Desde qué probabilidad de una urgencia en el centro conviene enviar la del norte al traslado? ¿Qué le diría al paciente que espera 9 minutos más?
+3. En la tabla del fondo, ¿cuánto tendría que costar la regla B para que usted prefiriera la A? ¿Es una pregunta de cálculo o de quien dirige el fondo?
+
+Después de responder, haga la [comprobación de la lectura](../../app/index.html?semana=s11#lectura) en la app.
+
+::: {.referencias-lectura}
+**Fuente.** Jagtenberg, C. J., Bhulai, S. y van der Mei, R. D. (2017). Dynamic ambulance dispatching: is the closest-idle policy always optimal? *Health Care Management Science*, 20(4), 517–531.
+:::

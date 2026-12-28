@@ -1,0 +1,31 @@
+---
+title: "S11 · Despacho de ambulancias y rebalanceo de un portafolio"
+toc: false
+---
+
+Se resuelven dos problemas de servicios en los que todavía se puede calcular el óptimo. En el primero se decide qué ambulancia enviar a cada llamada, y se entrena PPO. En el segundo se decide cuándo rebalancear un fondo de pensiones, y se entrena una versión de DQN que aprende la distribución del costo. Con ella se puede decidir por el promedio o por los peores casos. El producto de la semana es la ficha de decisión y el plan de uso de cada problema.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s11#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los estudiantes que indique la profesora. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s11#modelamiento) y de [implementación](../../app/index.html?semana=s11#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 12 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Artículos propuestos para la presentación
+
+- Jagtenberg, Bhulai y van der Mei (2017), [*Dynamic ambulance dispatching: is the closest-idle policy always optimal?*](https://doi.org/10.1007/s10729-016-9368-0) Es el artículo de la lectura. Formula el despacho como un proceso de decisión y propone una regla que se puede calcular en ciudades grandes.
+- Cao, Chen, Farghadani, Hull, Poulos, Wang y Yuan (2023), [*Gamma and vega hedging using deep distributional reinforcement learning*](https://arxiv.org/abs/2205.05614). Usa aprendizaje distribucional para cubrir el riesgo de una cartera de opciones con distintas medidas de riesgo.
+
+## Al terminar la semana
+
+- Formular un problema de despacho y calcular cuánto cuesta ocupar cada recurso.
+- Entrenar PPO en un problema con decisiones que no siempre están disponibles.
+- Explicar por qué dos medidas del mismo servicio recomiendan reglas distintas.
+- Calcular a mano la pérdida de un cuantil y decir qué aprende la red con ella.
+- Escoger una decisión por el promedio y por el CVaR, y explicar la diferencia a un comité.
+- Decir qué riesgos no puede ver una red según el número de cuantiles.

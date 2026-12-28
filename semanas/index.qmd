@@ -18,5 +18,6 @@ diapositivas de la clase, ejercicios en la app y un bono a mano.
 | [S08](s08/index.qmd) | Planeación con simulador y aprendizaje con datos históricos | [Leer](s08/lectura.qmd) | [Abrir](s08/capitulo.qmd) | [Ver](s08/diapositivas.qmd) | [Resolver](s08/bono.qmd) |
 | [S09](s09/index.qmd) | Uso de una política entrenada en la toma de decisiones | [Leer](s09/lectura.qmd) | [Abrir](s09/capitulo.qmd) | [Ver](s09/diapositivas.qmd) | [Resolver](s09/bono.qmd) |
 | [S10](s10/index.qmd) | Reposición con entrega demorada y mantenimiento de máquinas | [Leer](s10/lectura.qmd) | [Abrir](s10/capitulo.qmd) | [Ver](s10/diapositivas.qmd) | [Resolver](s10/bono.qmd) |
+| [S11](s11/index.qmd) | Despacho de ambulancias y rebalanceo de un portafolio | [Leer](s11/lectura.qmd) | [Abrir](s11/capitulo.qmd) | [Ver](s11/diapositivas.qmd) | [Resolver](s11/bono.qmd) |
 
 Las demás semanas se publican a medida que avanza el semestre.

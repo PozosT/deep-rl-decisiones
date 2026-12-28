@@ -1,0 +1,37 @@
+---
+title: "Bono"
+subtitle: "S11 · Despacho de ambulancias y rebalanceo de un portafolio"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Un pueblo tiene dos zonas y dos ambulancias. Estos son los minutos que tarda cada una.
+
+| | Zona 1 | Zona 2 |
+|:--|:-:|:-:|
+| Ambulancia A | 4 | 6 |
+| Ambulancia B | 10 | 5 |
+
+Una urgencia se debe atender en 8 minutos o menos, y llegar tarde equivale a 100 minutos adicionales. Mientras una ambulancia está ocupada entra exactamente otra llamada, que atiende la que quedó. Esa llamada es de la zona 1 o de la 2 con la misma probabilidad, y es urgente la mitad de las veces.
+
+a. Calcule el costo esperado de la segunda llamada si quedó disponible la A y si quedó la B.
+b. Las dos están libres. Para cada una de las cuatro llamadas posibles, según la zona y si es urgente, calcule el costo total de enviar cada ambulancia. Escriba la mejor decisión de cada caso y señale en cuáles no es la más cercana.
+c. Llama desde la zona 1 una persona que no tiene una urgencia. ¿Desde qué costo de llegar tarde conviene enviar la B? ¿Qué se decide si solo importan los minutos?
+d. En la red de PPO, los puntajes de las dos ambulancias para esa llamada son 0 para la A y $\ln 3$ para la B. ¿Con qué probabilidad envía cada una? ¿Y si la B está ocupada?
+
+## Ejercicio 2
+
+Si un fondo no opera, el costo futuro puede ser 0, 2, 6, 10 o 32 millones, con la misma probabilidad. Si opera, el costo es 12 con seguridad.
+
+a. Calcule el promedio y el CVaR al 80 % de las dos decisiones. ¿Cuál escoge quien decide por el promedio? ¿Y quien decide por el CVaR?
+b. Una red representa cada distribución con dos cuantiles, de niveles 1/4 y 3/4. Para la decisión de no operar, calcule la pérdida promedio del cuantil de nivel 3/4 si la predicción es 6, 10 y 32. ¿Cuál de las tres es la mejor? El cuantil de nivel 1/4 es 2.
+c. Con esos dos cuantiles, calcule el promedio de no operar y su valor en la mitad más costosa. ¿Qué decide la red con cada criterio? Compare con a y explique la diferencia.
+d. ¿Qué ocurre si la red usa cinco cuantiles? ¿Cómo se puede descubrir el error de la red de dos cuantiles sin conocer la distribución verdadera?

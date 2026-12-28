@@ -3,7 +3,7 @@
 Material del curso de aprendizaje por refuerzo profundo aplicado. Departamento de Ingeniería
 Industrial, Universidad de los Andes.
 
-Las semanas 1 a 10 están completas. La semana 1 sirve de modelo para las demás.
+Las semanas 1 a 11 están completas. La semana 1 sirve de modelo para las demás.
 
 | Pieza | Dónde está |
 |---|---|
@@ -78,6 +78,8 @@ necesita PyTorch y las cifras de la semana 6, y tarda cerca de una hora con cuat
 Las de la semana 8 leen `codigo/cifras_s08.json`, que se genera con `python codigo/cifras_s08.py` en unos quince minutos y también necesita PyTorch.
 Las de la semana 9 leen `codigo/cifras_s09.json`, que se genera con `python codigo/cifras_s09.py` en menos de un minuto a partir de las redes de la semana 6.
 Las de la semana 10 leen `codigo/cifras_s10.json`, que se genera con `python codigo/cifras_s10.py` en unos siete minutos con cuatro procesadores. `codigo/problema.py` tiene la iteración de valor, la simulación, DQN y DCL para cualquier problema pequeño, y `codigo/reposicion.py` y `codigo/mantenimiento.py` definen los dos de la semana.
+
+Las de la semana 11 leen `codigo/cifras_s11.json`, que se genera con `python codigo/cifras_s11.py` en unos veinte minutos con cuatro procesadores. `codigo/ambulancias.py` y `codigo/cartera.py` definen los dos problemas, `codigo/distribucion.py` tiene DQN distribucional y `codigo/problema.py`, PPO.
 
 ## Registros de los estudiantes
 
