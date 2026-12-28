@@ -1,0 +1,75 @@
+---
+title: "Registros de pacientes con asma y neumonía"
+subtitle: "S08 · Lectura"
+jupyter: python3
+toc: false
+---
+
+```{python}
+#| echo: false
+import sys; sys.path.insert(0, "../../codigo")
+import numpy as np
+from ayudas import *
+from planeacion import escenarios, simular_decision
+from unidad20 import reserva
+fila = np.full((2, 1), 12 * 31 + 6)
+A = simular_decision(fila, np.array([[4], [5]]), reserva(3), escenarios((1, 4000), 60, np.random.default_rng(1)))[:, :5].round(1)
+B = simular_decision(np.full((7, 1), 12 * 31 + 6), np.arange(7)[:, None], reserva(3), escenarios((7, 4000), 60, np.random.default_rng(2)))[[4, 5], :5].round(1)
+assert A.tolist() == [[69.2, 50.8, 79.9, 63.4, 73.6], [68.2, 49.8, 78.9, 76.5, 72.6]] and A.mean(1).round(1).tolist() == [67.4, 69.2]
+assert B.tolist() == [[25.3, 164.6, 48.7, 132.2, 77.5], [59.6, 174.4, 84.1, 129.1, 67.2]] and B.mean(1).round(1).tolist() == [89.7, 102.9]
+```
+
+*Esta lectura se hace al comienzo de la semana, con lápiz y papel y sin IA. Las respuestas a las
+preguntas del final se llevan escritas a la clase.*
+
+::: {.content-visible when-format="html"}
+[Versión de dos páginas para imprimir](lectura.pdf)
+:::
+
+A mediados de los años noventa, un grupo de investigadores de Estados Unidos entrenó varios modelos para predecir qué pacientes con neumonía tenían mayor riesgo de morir. La intención era decidir con ellos a quién hospitalizar y a quién tratar en su casa. Tenían los registros de más de 14.000 pacientes, de los cuales había muerto cerca del 11 %. El modelo más preciso fue una red neuronal.
+
+Uno de los otros modelos producía reglas que se podían leer, y una de ellas decía que los pacientes con asma tenían **menos** riesgo de morir de neumonía. Los médicos sabían que ocurre lo contrario. Los registros, sin embargo, eran correctos. En esos hospitales, un paciente con asma y neumonía pasaba directamente a cuidados intensivos, y con esa atención moría menos que los demás. El modelo aprendió lo que pasaba **con la decisión que ya se tomaba**. Si se hubiera usado para decidir, habría enviado a su casa a los
+pacientes que más necesitaban el hospital.
+
+Los investigadores no usaron la red neuronal. Era probable que hubiera aprendido la misma relación, y quizás otras parecidas que nadie había visto, porque una red no muestra sus reglas.
+
+## Decisiones que no aparecen en los registros
+
+El ejemplo sirve para cualquier problema de decisión. Los registros de una operación dicen qué se hizo y qué ocurrió después. No dicen qué habría ocurrido con las otras decisiones. Un asmático enviado a su casa no aparece en los datos, y ningún algoritmo puede calcular cuánto cuesta algo que nunca se observó. Tener más registros de la misma operación no resuelve el problema, porque repiten la misma decisión.
+
+El problema es mayor con los métodos de la semana 6. DQN calcula un costo para cada decisión y toma la menor. Si una decisión no aparece en los datos, la red le asigna un costo cualquiera. Cuando ese costo resulta muy bajo por error, el algoritmo la escoge. Con un simulador el error se corrige pronto, porque la política prueba la decisión y observa que era costosa. Con registros nadie la prueba, y el error se queda.
+
+Por eso conviene separar dos situaciones. En una se tiene un simulador y se puede probar cualquier decisión. En la otra solo hay registros de lo que otras personas decidieron.
+
+## Prueba de cada decisión en un simulador
+
+Cuando hay simulador, existe un método que casi no necesita teoría. Se toma el estado de hoy, se prueba cada decisión en él, y después de ese primer día se sigue con la regla actual. Se escoge la decisión con menor costo promedio.
+
+En la unidad de 20 camas hoy hay 12 ocupadas y 6 pacientes en espera. La regla de dejar tres camas libres admite a 5. La tabla compara admitir a 4 y admitir a 5, con sesenta días simulados en cada caso y siguiendo después la misma regla. En las dos primeras filas, cada escenario tiene **las mismas llegadas y las mismas altas** para las dos decisiones. En las dos últimas, cada decisión tiene las suyas.
+
+| Costo de 60 días | 1 | 2 | 3 | 4 | 5 | Promedio |
+|:----------|:-:|:-:|:-:|:-:|:-:|:-:|
+| Mismas llegadas, admitir a 4 | 69,2 | 50,8 | 79,9 | 63,4 | 73,6 | 67,4 |
+| Mismas llegadas, admitir a 5 | 68,2 | 49,8 | 78,9 | 76,5 | 72,6 | 69,2 |
+| Llegadas distintas, admitir a 4 | 25,3 | 164,6 | 48,7 | 132,2 | 77,5 | 89,7 |
+| Llegadas distintas, admitir a 5 | 59,6 | 174,4 | 84,1 | 129,1 | 67,2 | 102,9 |
+
+Las dos primeras filas permiten ver qué cambia. En cuatro escenarios, admitir a uno más ahorra 1, que es el costo de un paciente que espera un día. En el escenario 4 llegaron muchas urgencias, faltó una cama y admitir a uno más costó 13,1 adicionales. En las dos últimas filas no se puede ver nada de esto. Los costos van de 25 a 174 según las llegadas de cada caso, y esa variación tapa la diferencia entre las decisiones.
+
+Cinco escenarios son muy pocos para decidir. Con cuatro mil, y las mismas llegadas para todas, la mejor decisión es admitir a 4, uno menos que la regla. Si esto se repite en miles de estados y se entrena una red para que imite las decisiones escogidas, resulta una política nueva, mejor que la regla. Después se puede empezar otra vez desde ella. Ese es el primer algoritmo de la semana.
+
+## Aprendizaje solo con registros
+
+El segundo algoritmo es para cuando no hay simulador. Agrega a DQN una penalización que sube el costo estimado de las decisiones que no están en los datos. La política que resulta se aleja poco de lo que ya se hacía, y solo donde los registros muestran que otra decisión resultó mejor. Su límite es el de los datos. Si todas las personas que decidieron en el pasado hicieron siempre lo mismo en cada situación, no hay nada que comparar.
+
+## Preguntas para la clase
+
+1. Con las dos primeras filas de la tabla, calcule la diferencia entre admitir a 5 y admitir a 4 en cada escenario, y su promedio. ¿Con qué frecuencia tendría que ocurrir un escenario como el cuarto para que las dos decisiones costaran lo mismo?
+2. Un banco tiene registros de los créditos que aprobó, con los pagos de cada cliente. Quiere un modelo que decida a quién aprobar. ¿Qué decisiones no aparecen en los datos? ¿Qué podría aprender mal el modelo?
+3. En la unidad de cuidados, varias personas deciden las admisiones en turnos distintos, y no siempre están de acuerdo. ¿Por qué ese desacuerdo hace más útiles los registros?
+
+Después de responder, haga la [comprobación de la lectura](../../app/index.html?semana=s08#lectura) en la app.
+
+::: {.referencias-lectura}
+**Fuentes.** Cooper, G. F. y otros (1997). An evaluation of machine-learning methods for predicting pneumonia mortality. *Artificial Intelligence in Medicine*, 9(2), 107–138. Caruana, R. y otros (2015). Intelligible models for healthcare: Predicting pneumonia risk and hospital 30-day readmission. *Proceedings of the 21st ACM SIGKDD Conference*, 1721–1730.
+:::

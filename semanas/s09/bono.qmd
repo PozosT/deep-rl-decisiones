@@ -1,0 +1,49 @@
+---
+title: "Bono"
+subtitle: "S09 · Uso de una política entrenada en la toma de decisiones"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Una clínica pequeña tiene hoy tres camas libres y tres pacientes programados en espera. Puede admitir a 0, 1, 2 o 3. Después llegan urgencias, con estas probabilidades.
+
+| Urgencias | 0 | 1 | 2 | 3 |
+|:--|:-:|:-:|:-:|:-:|
+| Probabilidad | 0,2 | 0,3 | 0,3 | 0,2 |
+
+Cada programado que no se admite cuesta 4, y cada urgencia que no encuentra cama cuesta $c$.
+
+a. Calcule el número esperado de urgencias sin cama con cada decisión. Escriba el costo de cada una en función de $c$, y calcule el costo adicional de las cuatro con $c = 10$.
+b. Calcule la probabilidad de que al menos una urgencia quede sin cama con cada decisión. Si la jefatura puede escoger entre las opciones con un costo adicional de 1 o menos, ¿qué le recomendaría?
+c. Encuentre para qué valores de $c$ es mejor cada decisión.
+d. Otra clínica igual admite siempre a dos en esta situación. ¿Qué valor de $c$ está suponiendo? ¿Qué le preguntaría usted a esa clínica?
+
+## Ejercicio 2
+
+Un taller opera con tres máquinas y una política que se calculó para tres. La dirección pregunta si debe tener dos, tres o cuatro. Cada máquina cuesta 4 por día. La tabla tiene el costo diario de operación, sin contar las máquinas.
+
+| Máquinas | 2 | 3 | 4 |
+|:--|:-:|:-:|:-:|
+| Con la política actual | 30 | 20 | 17 |
+| Con la mejor política para ese número | 25 | 20 | 14 |
+
+a. ¿Cuántas máquinas recomienda? ¿Qué se habría recomendado con la primera fila? ¿Cuál de las dos filas se debe usar, y por qué?
+b. De la red que decide en el taller se extrajeron dos reglas. En cien días, la red y las reglas decidieron lo siguiente. Calcule el parecido de cada regla con la red. La regla 1 cuesta 19,2 por día, la regla 2 cuesta 20,1 y la red cuesta 20. ¿Cuál escoge?
+
+| Estado | A | B | C | D |
+|:--|:-:|:-:|:-:|:-:|
+| Días | 50 | 30 | 15 | 5 |
+| Red | 1 | 2 | 3 | 5 |
+| Regla 1 | 1 | 2 | 2 | 4 |
+| Regla 2 | 1 | 2 | 3 | 4 |
+
+c. La política supone 9 pedidos por día, con distribución de Poisson. Calcule el límite superior para el promedio de 36 días con tres desviaciones. En los últimos 36 días llegaron 396 pedidos. ¿Suena la alarma?
+d. En esos 36 días el jefe del taller cambió la propuesta 20 veces, siempre hacia arriba. Con lo que encontró en la parte (c), ¿qué explicación es probable? ¿Qué se hace con la política y qué se hace con el jefe?

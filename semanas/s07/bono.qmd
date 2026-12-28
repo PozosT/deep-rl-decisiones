@@ -1,0 +1,30 @@
+---
+title: "Bono"
+subtitle: "S07 · Métodos basados en política y actor-crítico"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Una cadena de farmacias hace cada semana un pedido urgente con probabilidad $p = 1/(1+e^{-\theta})$, o uno normal con probabilidad $1-p$. El urgente cuesta en total 8 y el normal 12. Hoy $p = 0{,}25$.
+
+a. Escriba el costo esperado en función de $p$ y calcule su derivada respecto de $\theta$. Recuerde que $dp/d\theta = p(1-p)$.
+b. Calcule el gradiente que se obtiene en una semana de pedido urgente y en una de pedido normal, con referencia 0 y con referencia 11. Compruebe que el promedio coincide con la parte (a) en los dos casos.
+c. ¿Con qué referencia los dos valores son iguales? ¿Es el costo promedio de la política?
+d. En realidad el pedido urgente cuesta 2 o 14, con la misma probabilidad. Con la referencia de la parte (c), ¿qué valores puede tomar el gradiente en una semana de pedido urgente? ¿Qué parte de la variación no quita la referencia, y cómo se reduce?
+
+## Ejercicio 2
+
+Un horno operó tres días con costos 6, 10 y 2. El crítico valora los cuatro estados seguidos en 16, 20, 12 y 8. Use $\gamma = 0{,}5$.
+
+a. Calcule $\delta_0$, $\delta_1$ y $\delta_2$, y las tres ventajas con $\lambda = 0{,}5$, del último día al primero.
+b. La decisión del segundo día tenía probabilidad 0,5 cuando se tomó. Calcule la pérdida de PPO con $\epsilon = 0{,}2$ si ahora tiene probabilidad 0,75, y si ahora tiene 0,3. ¿En cuál de los dos casos la política todavía recibe una corrección, y en qué dirección?
+c. Calcule la ventaja del primer día con $\lambda = 0$ y con $\lambda = 1$. Si se sospecha que el crítico está mal entrenado, ¿cuál usaría?
+d. La temperatura del horno se fija entre 0 y 100 grados. Un compañero la divide en cinco niveles y usa PPO. Otro la deja continua y usa SAC. Diga una ventaja de cada uno. ¿Cuántas salidas necesita la red de cada uno si ahora hay tres hornos y cada combinación de niveles es una decisión?

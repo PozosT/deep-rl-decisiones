@@ -1,0 +1,295 @@
+---
+title: "Uso de una política entrenada en la toma de decisiones"
+subtitle: "S09 · Capítulo"
+jupyter: python3
+number-sections: true
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/uso.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+css: ../../interactivos/paneles.css
+---
+
+```{python}
+#| echo: false
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+from cifras_s09 import niveles
+from unidad20 import CAMAS, MAXIMO, NE, O, U20, W, optimo, reserva
+d = json.load(open("../../codigo/cifras_s09.json")); d6 = json.load(open("../../codigo/cifras_s06.json"))
+OP, H, RG, CA, RE, TA, AJ, VI = (d[k] for k in ("operar", "hoy", "regla", "camas", "remitir", "tasas", "ajustes", "vigilar")); CO = RG["costo"]; pc = lambda x, k=0: es(100 * x, k)
+RED = np.array(d6["corridas"]["posdecision"]["politicas"][0]); _, OPT, _ = optimo(gamma=1); NIV = niveles(U20, 3, 11, 2).ravel()
+```
+
+La semana 6 terminó con una red que reemplaza la regla de dejar tres camas libres. Una política entrenada es una función que recibe el estado y devuelve una decisión. Falta decidir qué se hace con ella. Este capítulo estudia cinco usos, que responden preguntas distintas de quien dirige la unidad, y termina con el plan para ponerla en funcionamiento.
+
+El caso es el mismo durante todo el capítulo. Es la unidad de 20 camas, con la red $f(y,z)$ de la primera semilla de la semana 6. Los costos son promedios de largo plazo, que es la medida con que se decidió recomendar. La regla de tres camas cuesta `{python} es(CO["regla"], 2)` por día, la red, `{python} es(CO["red"], 2)`, y la mejor política posible, `{python} es(CO["optima"], 2)`.
+
+Al terminar, usted puede calcular cuánto se pierde con cada opción de hoy, convertir una red en una regla corta, usar políticas óptimas para comparar inversiones, encontrar el valor de un supuesto que cambia la decisión, y escribir un plan de uso.
+
+## Cinco usos de una política {#usos}
+
+| Uso | Pregunta de quien decide | Qué se hace con la política |
+|:---|:----|:-----|
+| [Operar](#operar) | ¿Qué hago hoy? | Se le entrega el estado y devuelve la decisión |
+| [Recomendar](#recomendar) | ¿Cuánto pierdo si hago otra cosa? | Se calcula el costo y el riesgo de cada opción de hoy |
+| [Extraer una regla](#regla) | ¿Qué instrucción le doy al equipo? | Se busca una regla corta que se le parezca y se mide cuánto cuesta |
+| [Dimensionar](#dimensionar) | ¿Cuántas camas necesito? | Se entrena una política por configuración y se comparan las unidades bien operadas |
+| [Revisar supuestos](#supuestos) | ¿Desde qué costo o demanda cambia la decisión? | Se varía el supuesto hasta encontrar el punto de cambio |
+
+Los dos primeros sirven cada mañana. Los otros tres se usan una vez, o una vez al año, y cambian la forma de trabajar de la unidad.
+
+## Operar {#operar}
+
+En el uso más directo, la red recibe el estado de cada mañana y su propuesta se aplica. Antes hay que comprobar tres cosas.
+
+**El dato que entra es correcto.** El estado se mide con un sistema que puede fallar. Si el registro dice que hay 23 camas ocupadas de 20, la red calcula una respuesta de todos modos. El programa que la usa debe revisar los límites de cada dato antes de llamarla.
+
+**La decisión se puede ejecutar.** No se admiten más pacientes de los que hay en lista ni más de los que caben. En la semana 4 se quitaron las decisiones no factibles dentro de la red, y conviene comprobarlo otra vez al final.
+
+**El estado se parece a los del entrenamiento.** Una red responde con la misma seguridad aparente en un estado que vio miles de veces y en uno que no vio nunca. Una forma de detectarlo es entrenar varias redes con semillas distintas. Donde hubo muchos datos, coinciden. Donde hubo pocos, cada una responde algo distinto.
+
+```{python}
+#| echo: false
+#| fig-cap: "A la izquierda, diferencia entre la mayor y la menor admisión que proponen las doce redes. A la derecha, fracción de los días en que la unidad amanece en cada estado."
+fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9)); D = np.array(OP["desacuerdo"]).reshape(21, 31); F = np.array(OP["frecuencia"]).reshape(21, 31)
+a = ax[0].imshow(D, origin="lower", cmap=RAMPA, vmin=0, vmax=3, aspect="auto"); b = plt.colorbar(a, ax=ax[0]); b.set_ticks([0, 1, 2, 3], labels=["0", "1", "2", "3 o más"]); ax[0].set_title("Desacuerdo, en pacientes", fontsize=11)
+a = ax[1].imshow(np.log10(np.maximum(F, 1e-6)), origin="lower", cmap=RAMPA, aspect="auto"); b = plt.colorbar(a, ax=ax[1]); b.set_ticks([-6, -4, -2], labels=["1 en un millón", "1 en 10.000", "1 en 100"]); ax[1].set_title("Frecuencia, escala logarítmica", fontsize=11)
+for x in ax: x.set_xlabel("Pacientes en espera"); x.set_ylabel("Camas ocupadas"); x.set_yticks(range(0, 21, 5))
+plt.tight_layout(); plt.show()
+g = OP["dias"]; m2 = g["2"] + g["3"]; assert OP["respaldo"][0] > CO["regla"] - .01 and OP["respaldo"][1] < CO["red"]
+```
+
+Las doce redes proponen lo mismo en el `{python} pc(g["0"])` % de los días, se diferencian en un paciente en el `{python} pc(g["1"])` %, y en dos o tres en el `{python} pc(m2, 1)` %. Los desacuerdos grandes están donde la lista es larga, que son los estados menos frecuentes.
+
+### Decisión de respaldo {#respaldo}
+
+Cuando el estado es raro o las redes discrepan, la decisión se toma de otra manera, que se acuerda antes. Lo primero que se piensa es volver a la regla conocida. La semana 6 lo recomendó sin comprobarlo. Aquí se calcula. Si se usa la regla de tres camas en los días en que las redes discrepan en dos pacientes o más, el costo sube de `{python} es(CO["red"], 2)` a `{python} es(OP["respaldo"][0], 2)`, y se pierde toda la mejora. La red ahorra sobre todo en los días con la lista larga,
+que son los mismos en que las redes discrepan.
+
+El respaldo es parte de la política y también se evalúa. Con la regla que se obtiene en la [sección siguiente](#regla), el mismo procedimiento cuesta `{python} es(OP["respaldo"][1], 2)`, menos que la red sola.
+
+## Recomendar {#recomendar}
+
+Hoy hay 13 camas ocupadas y 14 pacientes en espera. La red propone admitir a `{python} str(H["red"])`. Si $\pi$ es la política que se usará desde mañana, el costo adicional de la opción $a$ es
+
+$$
+\Delta(a) = q_\pi(s,a) - \min_{a'} q_\pi(s,a').
+$$ {#eq-adicional}
+
+Se puede calcular con el modelo, con las simulaciones de escenarios comunes de la semana 8, o con la propia red si da valores de cada decisión. Este último cálculo es el menos confiable, porque la semana 6 mostró que esos valores tienen error.
+
+```{python}
+#| echo: false
+a, r = H["adicional"], H["remitir"]; n = len(a); tb = H["tasas"]
+assert H["red"] == 4 and a[5] == 0 and a[6] < .1 and H["redes"].count(4) == 4
+Markdown("| Admitir hoy a | " + " | ".join(map(str, range(n))) + " |\n|:---|" + ":-:|" * n + "\n| Costo adicional | " + " | ".join(es(x, 1) for x in a) + " |\n| Probabilidad de remitir hoy una urgencia | " + " | ".join(f"{pc(x)} %" for x in r) + " |\n| Veces que es la mejor con otras tasas | " + " | ".join(f"{pc(x / sum(tb))} %" for x in tb) + " |\n\n: Opciones de hoy con 13 camas ocupadas y 14 pacientes en espera. {.striped}")
+```
+
+La segunda fila sale de la distribución de las urgencias. Al admitir a 5 quedan dos camas libres, y se remite si llegan tres o más. Con una media de 2,5, esa probabilidad es $1 - e^{-2{,}5}(1 + 2{,}5 + 3{,}125) = 0{,}46$.
+
+```{python}
+#| echo: false
+assert round(1 - np.exp(-2.5) * (1 + 2.5 + 3.125), 2) == .46 == round(r[5], 2)
+```
+
+La tercera fila responde qué ocurre si las tasas están mal estimadas. Se tomaron 200 combinaciones de tasas compatibles con 90 días de registros, como en la semana 5, y se contó cuántas veces cada opción resultó la mejor.
+
+Con la tabla se puede escribir una recomendación.
+
+- Admitir a tres o menos queda descartado. Cuesta mucho más y casi nunca es lo mejor.
+- La propuesta de la red, admitir a 4, no es la mejor. Cuesta `{python} es(a[4], 1)` más que admitir a 5. Ocho de las doce redes proponen 5.
+- Admitir a 5 o a 6 cuesta lo mismo, y con 5 la probabilidad de remitir hoy baja de `{python} pc(r[6])` % a `{python} pc(r[5])` %.
+- Los registros no alcanzan para distinguir entre 5, 6 y 7. Con otras tasas igual de probables la mejor sería otra.
+
+**Recomendación de hoy.** Admitir a 5. Entre opciones que cuestan lo mismo se escoge la de menor riesgo.
+
+El costo adicional permite además decidir cuánta libertad se deja. Una política puede informar todas las decisiones que cuesten menos de cierta cantidad, por ejemplo 0,5, y dejar que la jefatura escoja entre ellas. En los estados con una sola opción dentro de ese margen, apartarse necesita una razón escrita.
+
+## Extraer una regla {#regla}
+
+Una red tiene miles de parámetros. No se puede pegar en la pared ni explicar en el cambio de turno. Muchas veces sus decisiones siguen un patrón sencillo, y conviene buscarlo.
+
+```{python}
+#| echo: false
+#| fig-cap: "Camas que deja libres cada política. En blanco, los estados en que se admite a toda la lista."
+fig, ax = plt.subplots(1, 3, figsize=(10.4, 3.7), sharey=True)
+for x, p, t in zip(ax, (RED, NIV, OPT), ("Red, semilla 1", "Regla de dos niveles", "Óptima")):
+    l = np.where(p == W, np.nan, CAMAS - O - p).reshape(21, 31); im = x.imshow(l, origin="lower", cmap=RAMPA, vmin=0, vmax=4, aspect="auto"); x.set_title(t, fontsize=11); x.set_xlabel("Pacientes en espera"); x.set_yticks(range(0, 21, 5))
+ax[0].set_ylabel("Camas ocupadas"); b = plt.colorbar(im, ax=ax, label="Camas libres"); b.set_ticks(range(5)); plt.show()
+```
+
+En el primer mapa se ve que la red deja tres camas cuando la lista es corta y menos cuando es larga. La explicación es razonable. Con muchos pacientes en espera, cada cama que se deja libre cuesta más, porque la lista tarda más en bajar y puede llegar al tope de 30. Ese patrón sugiere una regla con dos niveles.
+
+> Deje tres camas libres si hay $k$ pacientes o menos en espera, y dos si hay más.
+
+Falta escoger $k$. Hay dos criterios.
+
+**Parecido con la red.** Se busca el valor con que la regla decide lo mismo que la red en más días. Es $k = {}$`{python} str(RG["imita"][1])`, con el `{python} pc(RG["imita"][4])` % de los días iguales. Su costo es `{python} es(RG["imita"][3], 2)`, el mismo de la red.
+
+**Costo.** Se evalúan todas las reglas de esa forma y se escoge la más barata. Es $k = {}$`{python} str(RG["mejores"][0][1])`, que cuesta `{python} es(RG["mejores"][0][3], 2)` y coincide con la red solo en el `{python} pc(RG["mejores"][0][4])` % de los días.
+
+```{python}
+#| echo: false
+#| fig-cap: "Costo de la regla de dos niveles según el número de pacientes desde el que se dejan dos camas."
+c = np.array(RG["curva"]); fig, ax = plt.subplots(figsize=(8, 3.3)); ax.plot(c[:, 0], c[:, 2], "o-", color=AZUL, ms=4)
+for y, t, col, dy in ((CO["regla"], "Tres camas siempre", "#5b6b7a", .012), (CO["red"], "Red", OCRE, .012), (CO["optima"], "Óptima", VERDE, .012)): ax.axhline(y, color=col, ls="--", lw=1.3); ax.text(29.4, y + dy, t, color=col, ha="right", fontsize=9)
+ax.set_xlabel("Pacientes en espera, $k$"); ax.set_ylabel("Costo promedio por día"); ax.yaxis.set_major_formatter(lambda v_, _: es(v_, 2)); plt.tight_layout(); plt.show()
+assert CO["niveles"] < CO["red"] < CO["regla"] and RG["mejores"][0][:3] == [3, 11, 2]; parte = (CO["regla"] - CO["niveles"]) / (CO["regla"] - CO["optima"]); parteR = (CO["regla"] - CO["red"]) / (CO["regla"] - CO["optima"])
+```
+
+La regla de dos niveles **cuesta menos que la red de la que salió**. Entre la regla de tres camas y la óptima hay una diferencia de `{python} es(CO["regla"] - CO["optima"], 2)` por día. La red obtiene el `{python} pc(parteR)` %, y la regla de dos niveles, el `{python} pc(parte)` %. La red mostró en qué dirección cambiar. Tenía además errores pequeños en muchos estados, que la regla no copia. Escoger la regla por su parecido con la red también copia los errores.
+
+La curva muestra otra ventaja. Entre 9 y 13 pacientes el costo cambia muy poco, y la unidad puede usar el número más fácil de recordar. Con 10 cuesta `{python} es(c[c[:, 0] == 10][0, 2], 2)`.
+
+En este problema las reglas se evaluaron de forma exacta. Cuando no se puede, se comparan con simulación y escenarios comunes, y la regla escogida se evalúa otra vez con escenarios nuevos, por la razón de la semana 5.
+
+### Comparación con otras tasas {#regla-tasas}
+
+```{python}
+#| echo: false
+nm = [("base", "Tasas originales"), ("prog_alta", "5 programados por día"), ("prog_baja", "4 programados por día"), ("alta_lenta", "Probabilidad de alta de 0,37"), ("alta_rapida", "Probabilidad de alta de 0,43"), ("urg_alta", "3 urgencias por día"), ("urg_baja", "2 urgencias por día")]
+assert all(TA[k][2] < TA[k][1] for k in ("base", "prog_alta", "alta_lenta", "urg_alta", "urg_baja")) and all(0 < TA[k][2] - TA[k][1] < .07 for k in ("prog_baja", "alta_rapida"))
+Markdown("| Caso | Tres camas | Red | Dos niveles | Óptima del caso |\n|:---|:-:|:-:|:-:|:-:|\n" + "".join(f"| {t} | " + " | ".join(es(x, 2) for x in TA[k]) + " |\n" for k, t in nm) + "\n: Costo promedio por día. Las tres políticas son las mismas en todas las filas. {.striped}")
+```
+
+La regla de dos niveles es mejor que la red en cinco de los siete casos, sobre todo cuando la unidad está más exigida. Con menos demanda la red gana por muy poco. El CVaR mensual al 95 % es `{python} es(RG["cvar"][0], 0)` con la regla de tres camas, `{python} es(RG["cvar"][1], 0)` con la red y `{python} es(RG["cvar"][2], 0)` con la de dos niveles.
+
+La recomendación de la semana 6 cambia. Se adopta la regla de dos niveles, que es más barata, tiene menos riesgo y la puede aplicar una persona sin computador. La red fue útil para encontrarla. En problemas con más variables la regla corta puede perder bastante frente a la red, y entonces se decide si la diferencia justifica operar con ella.
+
+## Dimensionar {#dimensionar}
+
+La dirección pregunta cuánto vale abrir otra cama, o cuánto se pierde si se cierra una por mantenimiento. La respuesta depende de cómo se opere la unidad con cada número de camas.
+
+```{python}
+#| echo: false
+cm = {x[0]: x for x in CA}; assert cm[18][1] > cm[18][3] + 3 and cm[20][2] == 3 and cm[18][2] == 2
+Markdown("| Camas | Dejar siempre tres | Mejor número de camas libres | Costo con ese número | Costo de la política óptima | Lo que ahorra la última cama |\n|:-:|:-:|:-:|:-:|:-:|:-:|\n" + "".join(f"| {x[0]} | {es(x[1], 2)} | {x[2]} | {es(x[3], 2)} | {es(x[4], 2)} | {'' if x[0] == 17 else es(cm[x[0] - 1][4] - x[4], 2)} |\n" for x in CA) + "\n: Costo promedio por día según el número de camas. {.striped}")
+```
+
+**Cada configuración se compara con su propia política.** Si se cierran dos camas y se mantiene la regla de tres camas libres, el costo sube a `{python} es(cm[18][1], 1)`. Con 18 camas conviene dejar solo dos libres, y el costo es `{python} es(cm[18][3], 1)`. Quien use la regla vieja para calcular el efecto del cierre lo exagera en `{python} es(cm[18][1] - cm[18][3], 1)` por día. Lo mismo ocurre al agregar camas.
+
+**La última cama vale cada vez menos.** Pasar de 19 a 20 ahorra `{python} es(cm[19][4] - cm[20][4], 2)` por día. De 20 a 21 ahorra `{python} es(cm[20][4] - cm[21][4], 2)`, y de 23 a 24, `{python} es(cm[23][4] - cm[24][4], 2)`. Una cama nueva se justifica si cuesta menos que su ahorro. Las unidades son días de espera de un paciente, y la dirección debe decir cuánto está dispuesta a pagar por evitar uno.
+
+```{python}
+#| echo: false
+v1 = (cm[20][4] - cm[21][4]) * 365; assert 575 < v1 < 582
+```
+
+**Ejemplo.** Si evitar un día de espera vale 80.000 pesos, la cama 21 ahorra $`{python} es(cm[20][4] - cm[21][4], 2).replace(",", "{,}")` \times 365 \times 80.000$, cerca de `{python} es(v1 * 80_000 / 1e6, 0)` millones de pesos al año. Se compara con el costo anual de tenerla abierta, con su personal.
+
+El cálculo también compara inversiones distintas. La regla de dos niveles ahorra `{python} es(CO["regla"] - CO["niveles"], 2)` por día sin comprar nada. Otra cama ahorra mucho más, y cuesta. Conviene presentar las dos opciones juntas.
+
+## Revisar supuestos {#supuestos}
+
+El modelo supone que remitir una urgencia cuesta lo mismo que 15 días de espera de un paciente programado. Nadie midió ese número. Se fijó en una conversación, y es probable que dos personas de la unidad propongan valores distintos.
+
+En lugar de discutir cuál es el correcto, se busca desde qué valor cambia la decisión.
+
+```{python}
+#| echo: false
+rm = {x[0]: x for x in RE}; sel = [8, 12, 14, 15, 20, 25, 30, 40]; assert [rm[c][10] for c in (8, 12, 14, 20, 25)] == [7, 6, 5, 5, 4] and [rm[c][1] for c in (12, 14, 30, 40)] == [2, 3, 3, 4]
+Markdown("| Costo de remitir | " + " | ".join(map(str, sel)) + " |\n|:---|" + ":-:|" * len(sel) + "\n| Mejor número fijo de camas libres | " + " | ".join(str(rm[c][1]) for c in sel) + " |\n| Mejor decisión de hoy, con 13 ocupadas y 14 en espera | " + " | ".join(str(rm[c][10]) for c in sel) + " |\n\n: Decisiones según el costo de remitir una urgencia. {.striped}")
+```
+
+Dejar tres camas es lo mejor, entre las reglas de un número fijo, para cualquier costo de remitir entre 14 y 30. La discusión entre 15 y 20 no cambia la regla. La decisión de hoy, admitir a 5, se mantiene entre 14 y 20. Con 12 o menos conviene admitir al menos a uno más.
+
+La tabla se puede leer en la otra dirección. Una unidad que siempre deja tres camas libres actúa como si remitir una urgencia costara entre 14 y 30 días de espera. Si deja una sola, actúa como si costara cerca de 5. Mostrarle a un equipo el supuesto que corresponde a su costumbre es una buena forma de empezar la conversación.
+
+En el panel puede cambiar el estado de hoy y tres supuestos. La política se vuelve a calcular con cada cambio.
+
+<div data-panel="uso"></div>
+
+El descuento también es un supuesto. En las semanas 6 a 8 los algoritmos usaron $\gamma = 0{,}95$, que le da poco peso a lo que ocurre después de dos meses. La política óptima con ese descuento cuesta `{python} es(4.882, 2)` por día en el largo plazo, y la óptima para el promedio, `{python} es(CO["optima"], 2)`. La diferencia es mayor que la que hay entre muchos algoritmos. Antes de entrenar conviene preguntar en qué plazo se evaluará la política.
+
+```{python}
+#| echo: false
+from unidad20 import costo_diario
+assert abs(costo_diario(optimo()[1])[0] - 4.882) < 1e-3
+```
+
+## Personas y modelo {#personas}
+
+@dietvorst2015 encontraron que las personas dejan de usar un modelo después de verlo equivocarse, aunque acierte más que ellas. @dietvorst2018 encontraron que lo aceptan mucho más si lo pueden corregir, incluso un poco. Permitir correcciones ayuda a que la política se use. Falta saber cuánto cuesta.
+
+Suponga que la jefatura usa la regla de dos niveles, y que en una parte de los días admite a uno más o a uno menos, sin ningún criterio. Es el peor caso razonable, porque una persona con buena información se aparta cuando conviene.
+
+```{python}
+#| echo: false
+aj = {x[0]: x for x in AJ}; assert aj[.1][1] < CO["regla"] < aj[.2][1]
+Markdown("| Días con cambio | Cambio de un paciente | Cambio de uno o dos pacientes |\n|:-:|:-:|:-:|\n" + "".join(f"| {pc(x[0])} % | {es(x[1], 2)} | {es(x[2], 2)} |\n" for x in AJ) + "\n: Costo promedio por día si los cambios se hacen al azar. {.striped}")
+```
+
+Con cambios de un paciente en el 10 % de los días, la regla sigue siendo mejor que la de tres camas, que cuesta `{python} es(CO["regla"], 2)`. Con el 20 % se pierde toda la ventaja. Los cambios tienen que valer lo que cuestan, y eso solo se sabe si se registran.
+
+Cada vez que alguien se aparta de la propuesta se guardan cinco datos, que son el estado, la propuesta, la decisión, la razón y lo que ocurrió. Con esos registros se contestan dos preguntas.
+
+- ¿Los días con cambio salieron mejor de lo esperado para su estado? Si es así, la persona sabe algo que el modelo no tiene, por ejemplo que un paciente saldrá mañana. Ese dato se agrega al estado.
+- ¿Los cambios van siempre en la misma dirección? Entonces hay un supuesto que el equipo no comparte, y se vuelve a la sección anterior.
+
+El problema contrario también existe. Si la propuesta se acepta siempre sin mirarla, los errores del dato de entrada pasan directo a la operación. Por eso la pantalla muestra el costo adicional de las opciones y no solo la propuesta.
+
+## Plan de uso {#plan}
+
+Una política que se aprobó con simulación entra en la operación por etapas. Cada etapa tiene una condición para pasar a la siguiente y una para volver atrás, y las dos se escriben antes de empezar.
+
+| Etapa | Qué hace la política | Condición para avanzar |
+|:---|:----|:----|
+| En paralelo | Calcula su propuesta cada mañana y nadie la usa | Los datos llegan completos y a tiempo, y las propuestas tienen sentido para el equipo |
+| Recomendación | Propone, y la jefatura decide | La jefatura la sigue en la mayoría de los días y los cambios tienen razones escritas |
+| Piloto con medición | Se sigue salvo excepciones, durante un tiempo fijado | El costo observado está dentro de lo que predice la simulación |
+| Operación | Es la forma normal de decidir | Las tasas se mantienen dentro de los límites |
+
+El piloto no demuestra que la política nueva es mejor. La semana 5 mostró que un año con cada política no alcanza para compararlas, porque los años son distintos. Lo que se comprueba es que el simulador describe bien la unidad. Si el costo observado queda fuera del intervalo que la simulación predice para un período igual, hay algo que el modelo no tiene.
+
+### Vigilancia de las tasas {#vigilar}
+
+La política se calculó para 4,5 programados por día. Con 5, la misma regla cuesta un `{python} pc(TA["prog_alta"][2] / TA["base"][2] - 1)` % más. Para saber si la demanda cambió, se promedian las llegadas de los últimos 30 días y se comparan con un límite. Si las llegadas son de Poisson, el promedio de 30 días tiene una desviación de $\sqrt{4{,}5/30} = 0{,}39$, y con tres desviaciones el límite es
+
+$$
+4{,}5 + 3\sqrt{\frac{4{,}5}{30}} = 5{,}66 .
+$$
+
+```{python}
+#| echo: false
+assert round(VI["limite"], 2) == 5.66 and round((4.5 / 30)**.5, 2) == .39 and TA["prog_alta"][2] / TA["base"][2] > 1.6
+```
+
+Si nada cambió, el promedio pasa del límite en el `{python} pc(VI["falsa"], 1)` % de los meses, y la alarma casi nunca es falsa. Si la tasa sube a 5,5, la alarma suena en un mes con probabilidad `{python} es(VI["5.5"], 2)`, y si sube a 6, con `{python} es(VI["6.0"], 2)`. Un aumento a 5, que ya es costoso, solo se detecta en el `{python} pc(VI["5.0"])` % de los meses. Para cambios pequeños hay que usar períodos más largos o un límite más bajo, y aceptar más alarmas falsas. Es la misma elección de cualquier gráfico de control.
+
+Cuando suena una alarma se vuelven a estimar las tasas y se calcula la política con ellas. Reentrenar no siempre es necesario. La [tabla de tasas](#regla-tasas) dice con cuáles sigue sirviendo la regla actual.
+
+### Plan para la unidad de 20 camas {#plan-unidad}
+
+| | |
+|:---|:--------|
+| **Decisión y responsable** | Admisiones de cada mañana. Decide la jefatura de turno |
+| **Política** | Dejar tres camas libres con 11 pacientes o menos en espera, y dos con más. Cuesta `{python} es(CO["niveles"], 2)` por día, contra `{python} es(CO["regla"], 2)` de la regla actual |
+| **Qué se muestra** | La propuesta, el costo adicional de las opciones vecinas y la probabilidad de remitir hoy |
+| **Margen de la jefatura** | Libre entre las opciones que cuesten menos de 0,5 adicional. Fuera de ellas, con una razón escrita |
+| **Respaldo** | Si faltan datos, la misma regla aplicada a mano. Si hay más de 25 en lista, decide la jefatura con la dirección |
+| **Etapas** | Un mes en paralelo, tres meses como recomendación y seis de piloto |
+| **Vigilancia** | Llegadas y altas de los últimos 30 días, con límites de tres desviaciones. Revisión de los cambios cada mes |
+| **Cuándo se retira** | Si el costo de tres meses queda por encima de lo que predice la simulación con las tasas observadas |
+| **Próxima revisión** | A los seis meses, o cuando cambie el número de camas |
+
+Los plazos y el margen de 0,5 son supuestos de este ejemplo y los fija la unidad. El plan acompaña a la [ficha de decisión](../s05/capitulo.qmd#ficha) de la semana 5. La ficha explica por qué se recomienda la política, y el plan explica cómo se usa. Desde la semana siguiente los dos documentos se entregan juntos en cada aplicación.
+
+## Requisitos y límites {#limites}
+
+**El costo adicional depende de la política que sigue.** Supone que desde mañana se usará $\pi$. Si la jefatura se aparta todos los días, el cálculo de cada día es correcto y el conjunto no.
+
+**La regla corta sirve donde se probó.** La de dos niveles se escogió con unas tasas y con 20 camas. Con 18 o con 23 hay que buscarla de nuevo.
+
+**Dimensionar con el modelo supone que lo demás no cambia.** Si se abre una cama, es posible que lleguen más pacientes, porque otros hospitales remiten más. El ahorro real puede ser menor.
+
+**La vigilancia detecta los cambios que se miden.** Si cambia algo que no se registra, como la gravedad de los pacientes, las tasas siguen iguales y el resultado empeora. Por eso también se vigila el costo.
+
+## Referencias {.unnumbered}
+
+::: {#refs}
+:::

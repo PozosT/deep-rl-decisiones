@@ -123,6 +123,48 @@ website:
               href: semanas/s06/bono.qmd
             - text: "Diapositivas"
               href: semanas/s06/diapositivas.qmd
+        - section: "S07 · Política y actor-crítico"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s07/index.qmd
+            - text: "Lectura"
+              href: semanas/s07/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s07/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s07/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s07/diapositivas.qmd
+        - section: "S08 · Simulador y registros"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s08/index.qmd
+            - text: "Lectura"
+              href: semanas/s08/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s08/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s08/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s08/diapositivas.qmd
+        - section: "S09 · Uso de la política"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s09/index.qmd
+            - text: "Lectura"
+              href: semanas/s09/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s09/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s09/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s09/diapositivas.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

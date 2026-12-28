@@ -1,0 +1,410 @@
+---
+title: "Métodos basados en política y actor-crítico"
+subtitle: "Deep RL para la toma de decisiones · Semana 7"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 7 · Métodos basados en política y actor-crítico"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/politica.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+from unidad20 import CAMAS, NE, O, W, optimo, reserva
+plt.rcParams.update({"font.size": 12})
+d6 = json.load(open("../../codigo/cifras_s06.json")); K = json.load(open("../../codigo/cifras_s07.json"))["corridas"]; OPT, REG = d6["optimo"], d6["reglas"][3]; K["doble"], K["posdecision"] = (d6["corridas"][k] for k in ("doble", "posdecision")); F = np.array(d6["frecuencia"]); v, pi, Q = optimo()
+iq = lambda k: es(K[k]["iqm"], 2); iv = lambda k: f"{es(K[k]['intervalo'][0], 2)} a {es(K[k]['intervalo'][1], 2)}"; gana = lambda k, m="escogida": int((np.array(K[k][m]) < REG - 1e-9).sum()); prom = lambda k: es(float(np.median(K[k]["promedio"])), 2)
+libres = lambda k: CAMAS - O - np.array(K[k]["politicas"]); iguales = lambda k: es(100 * float(F[np.ptp(K[k]["politicas"], axis=0) == 0].sum()), 0); medio = lambda k, dia: es(float(np.median(np.array(K[k]["costo"])[list(K[k]["dias"]).index(dia)])), 2)
+CAB = "| | Costo $J$ | Intervalo del 95 % | Promedio de largo plazo | Mejoran la regla, $J$ y promedio |\n|:----|:-:|:--:|:-:|:-:|\n"; fila = lambda ks: "".join(f"| {n} | {iq(k)} | {iv(k)} | {prom(k)} | {gana(k)} y {gana(k, 'promedio')} de 12 |\n" for k, n in ks)
+```
+
+## Plan de la sesión
+
+Al terminar, usted calcula un gradiente de política, explica cada parte de PPO y de SAC, y escoge la forma de la decisión y el algoritmo para su problema.
+
+La unidad de 20 camas usa la regla de dejar tres camas libres, que cuesta 4,97 por día. DQN doble, que decide las admisiones, quedó por encima. La pregunta de la clase es si **conviene decidir los pacientes que se admiten o las camas que se dejan libres**, y con qué algoritmo.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Política con probabilidades y su gradiente | 40 |
+| 2 | Costo de referencia, actor y crítico | 40 |
+| 3 | PPO y la forma de la decisión | 45 |
+| 4 | Decisión continua y SAC | 35 |
+| 5 | Comparación y recomendación | 20 |
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2, recortada de las partes 1 y 3.
+:::
+
+# 1. Política con probabilidades y su gradiente
+
+## Política con probabilidades
+
+$$
+\pi(a \mid s;\theta) = \frac{e^{z_a}}{\sum_{a' \in \mathcal A(s)} e^{z_{a'}}}
+$$
+
+**Ejemplo.** Las salidas de la red son $z = (0;\; 1;\; 2;\; 3)$ para admitir a 0, 1, 2 y 3 pacientes. Hoy hay dos en lista. Las exponenciales son 1, 2,72, 7,39 y 20,1. Se suman solo las tres primeras, 11,1, y las probabilidades son 0,09, 0,24 y 0,67.
+
+```{python}
+e = np.exp([0, 1, 2]); assert [round(x, 2) for x in e / e.sum()] == [.09, .24, .67] and round(e.sum(), 1) == 11.1
+```
+
+| | DQN | Gradiente de política |
+|:--|:---|:---|
+| Qué aprende la red | El costo de cada decisión | La probabilidad de cada decisión |
+| Cómo explora | Con probabilidad $\varepsilon$, al azar | Con sus propias probabilidades |
+| Decisión continua | Necesita dividirla en niveles | El centro y la dispersión de una distribución |
+
+## Derivada del costo esperado
+
+La probabilidad de una trayectoria $\tau$ depende de $\theta$, y su costo $C(\tau)$ no. Como $\nabla P = P\,\nabla \ln P$,
+
+$$
+\nabla J(\theta) = \sum_\tau \nabla P(\tau;\theta)\, C(\tau) = \operatorname{E}\big[C(\tau)\, \nabla \ln P(\tau;\theta)\big].
+$$
+
+El logaritmo convierte el producto en suma, y las probabilidades del sistema no dependen de $\theta$. Queda $\nabla \ln P(\tau;\theta) = \sum_t \nabla \ln \pi(a_t \mid s_t;\theta)$.
+
+El gradiente se estima con días observados, **sin conocer las llegadas ni las altas**. Al descartar los costos anteriores a cada decisión,
+
+$$
+\nabla J(\theta) = \operatorname{E}\Big[\sum_t \gamma^t\, q_\pi(s_t,a_t)\, \nabla \ln \pi(a_t \mid s_t;\theta)\Big].
+$$
+
+::: {.caso}
+¿Por qué se pueden descartar los costos de los días anteriores a la decisión?
+:::
+
+::: {.notes}
+La decisión de hoy no los cambia. Su producto con el gradiente del logaritmo tiene promedio cero, y solo agregan variación.
+:::
+
+## Gradiente con dos decisiones
+
+Tres camas libres con probabilidad $p = 1/(1+e^{-\theta})$ y costo 4. Una cama libre con probabilidad $1-p$ y costo 6. Hoy $p = 0{,}5$.
+
+$$
+\tfrac{d}{d\theta}\ln p = 1-p, \qquad \tfrac{d}{d\theta}\ln(1-p) = -p
+$$
+
+$$
+\nabla J = 0{,}5 \times 4 \times 0{,}5 + 0{,}5 \times 6 \times (-0{,}5) = 1 - 1{,}5 = -0{,}5
+$$
+
+- Al derivar directamente $J = 4p + 6(1-p)$ resulta $-2\,p(1-p) = -0{,}5$.
+- Como se minimiza, se resta el gradiente. $\theta$ aumenta y la decisión de menor costo gana probabilidad.
+- El algoritmo que usa el costo observado en lugar de $q_\pi$ se llama **REINFORCE**.
+
+::: {.caso}
+Con un solo día observado, ¿qué valores puede tomar la estimación? ¿En qué dirección mueve $\theta$ cada uno?
+:::
+
+::: {.notes}
+Dos o menos tres. El primero mueve theta en la dirección equivocada, y ocurre la mitad de las veces.
+:::
+
+# 2. Costo de referencia, actor y crítico
+
+## Pregunta 1 de la lectura
+
+$p = 0{,}8$, tres camas cuestan 10 y una cuesta 5. La lectura usa $(b-c)$, que es el cambio de $\theta$.
+
+| Decisión | Probabilidad | Cambio con $b = 0$ | Cambio con $b = 6$ |
+|:--|:-:|:-:|:-:|
+| Tres camas | 0,8 | $-10 \times 0{,}2 = -2$ | $-4 \times 0{,}2 = -0{,}8$ |
+| Una cama | 0,2 | $5 \times 0{,}8 = 4$ | $-1 \times 0{,}8 = -0{,}8$ |
+| Promedio | | $-1{,}6 + 0{,}8 = -0{,}8$ | $-0{,}8$ |
+
+El promedio es el mismo. Sin referencia, en el 20 % de los días $\theta$ sube 4, en la dirección equivocada.
+
+**Demostración.** El término que se agrega vale cero en promedio,
+
+$$
+\sum_a \pi(a \mid s)\, b(s)\, \nabla \ln \pi(a \mid s) = b(s)\, \nabla \sum_a \pi(a \mid s) = b(s)\,\nabla 1 = 0.
+$$
+
+## Un parámetro en la unidad de 20 camas
+
+<div data-panel="gradiente"></div>
+
+## Ventaja, actor y crítico
+
+La referencia natural es $v_\pi(s)$, el costo que se espera desde el estado.
+
+$$
+A_\pi(s,a) = q_\pi(s,a) - v_\pi(s), \qquad \delta_t = c_t + \gamma\, \hat v(s_{t+1}) - \hat v(s_t)
+$$
+
+- **Actor.** Da las probabilidades. Se corrige con la ventaja.
+- **Crítico.** Estima $v_\pi$ con TD(0), como en la semana 4.
+- Con costos, una ventaja **negativa** indica una decisión mejor que el promedio.
+
+$$
+\hat A_t = \delta_t + \gamma\lambda\, \hat A_{t+1}
+$$
+
+| $\lambda$ | Usa | Variación | Error del crítico |
+|:-:|:---|:-:|:-:|
+| 0 | Un día observado y el crítico | Baja | Entra completo |
+| 1 | Todos los días observados | Alta | Casi no entra |
+
+## Cálculo de la ventaja con dos días
+
+Costos 4 y 12. El crítico valora los tres estados en 90, 88 y 95. $\gamma = 0{,}95$ y $\lambda = 0{,}9$.
+
+$$
+\begin{aligned}
+\delta_1 &= 12 + 0{,}95 \times 95 - 88 = 14{,}25, & \hat A_1 &= 14{,}25 \\
+\delta_0 &= 4 + 0{,}95 \times 88 - 90 = -2{,}4, & \hat A_0 &= -2{,}4 + 0{,}855 \times 14{,}25 = 9{,}8
+\end{aligned}
+$$
+
+Con un solo día la primera decisión parece buena. Con el segundo, que fue costoso, parece mala.
+
+```{python}
+from politica import ventajas
+x = ventajas(np.array([4., 12.]), np.array([90., 88., 95.]), .95, .9); assert abs(x[1] - 14.25) < 1e-9 and round(x[0], 1) == 9.8
+```
+
+::: {.caso}
+El segundo día fue costoso por tres urgencias que nadie podía prever. ¿Cuál de las dos respuestas es más justa con la decisión del primer día? ¿Cómo se corrige con más datos?
+:::
+
+# 3. PPO y la forma de la decisión
+
+## Varios pasos con los mismos datos
+
+El gradiente solo es válido para la política que generó los datos. Con un paso por simulación se desperdician datos, y un paso grande puede dañar la política.
+
+$$
+\rho_t(\theta) = \frac{\pi(a_t \mid s_t;\theta)}{\pi(a_t \mid s_t;\theta_{\text{antes}})}, \qquad
+L(\theta) = \operatorname{E}\Big[\max\big(\rho_t \hat A_t,\; \operatorname{rec}(\rho_t, 0{,}8, 1{,}2)\, \hat A_t\big)\Big]
+$$
+
+| Ventaja | Razón | Sin recortar | Recortada | Pérdida | Qué ocurre |
+|:-:|:-:|:-:|:-:|:-:|:---|
+| $-3$, buena | 1,1 | $-3{,}3$ | $-3{,}3$ | $-3{,}3$ | La probabilidad sigue aumentando |
+| $-3$, buena | 1,5 | $-4{,}5$ | $-3{,}6$ | $-3{,}6$ | Ya aumentó bastante. Derivada cero |
+| $2$, mala | 0,5 | $1$ | $1{,}6$ | $1{,}6$ | Ya bajó bastante. Derivada cero |
+| $2$, mala | 1,5 | $3$ | $2{,}4$ | $3$ | Aumentó por error. La derivada la baja |
+
+::: {.chico}
+Los artículos maximizan recompensas, y allí aparece un mínimo.
+:::
+
+## Una ronda de PPO
+
+1. Operar 16 unidades durante 64 días con la política actual, 1.024 transiciones.
+2. Calcular las ventajas con $\lambda$ y normalizarlas.
+3. Recorrer los datos ocho veces en grupos de 128, con un paso de Adam por grupo.
+4. Descartar los datos y repetir.
+
+```python
+razon = (log_prob(actor, s, a) - log_prob_antes).exp()
+perdida_actor = torch.maximum(razon * ventaja, razon.clamp(0.8, 1.2) * ventaja).mean()
+perdida_critico = ((critico(s) - objetivo) ** 2).mean()
+perdida = perdida_actor + perdida_critico - 0.003 * entropia(actor, s).mean()
+```
+
+::: {.definicion}
+**Entropía.** $-\sum_a \pi(a\mid s)\ln \pi(a \mid s)$. Es grande cuando las probabilidades están repartidas. Restarla en la pérdida evita que una decisión llegue pronto a probabilidad 1.
+:::
+
+## PPO en la unidad de 20 camas
+
+```{python}
+fig, ax = plt.subplots(figsize=(10.6, 3.1))
+for k, col, tt, x in (("doble", OCRE, "DQN doble, admisiones", d6["marcas"]), ("ppo", AZUL, "PPO, admisiones", None), ("ppo_reserva", VERDE, "PPO, camas libres", None)):
+    x = np.array(x or K[k]["dias"]) / 1000; J = np.array(K[k]["costo"]); ax.plot(x, np.median(J, 1), color=col, lw=2, label=tt); ax.fill_between(x, *np.quantile(J, [.1, .9], axis=1), color=col, alpha=.13, lw=0)
+ax.axhline(REG, color="#5b6b7a", ls="--", lw=1.4, label="Dejar tres camas libres"); ax.set_xscale("log"); ax.set_xticks([2, 10, 60, 200, 600], ["2", "10", "60", "200", "600"]); ax.minorticks_off(); ax.set_ylim(4.8, 7.2); ax.legend(frameon=False, fontsize=11); ax.set_xlabel("Miles de días simulados, escala logarítmica"); ax.set_ylabel("Costo por día"); ax.yaxis.set_major_formatter(lambda v_, _: es(v_, 1)); plt.tight_layout(); plt.show()
+```
+
+- PPO descarta los datos después de cada ronda. Usó 614.400 días, y DQN doble 60.000.
+- Con PPO la mediana baja casi sin retrocesos. El recorte limita cada paso.
+- La línea verde y la azul son **el mismo algoritmo con los mismos ajustes**. Cambió lo que decide la red.
+
+::: {.notes}
+Preguntar por qué cuesta menos aprender una forma que la otra. Dejar tres camas libres es la misma respuesta en casi todos los estados. El número de admisiones cambia con cada cama ocupada y con la lista. La red tiene que aprender una función con pendiente en lugar de una constante.
+:::
+
+## Resultados con las dos formas de la decisión
+
+```{python}
+Markdown(CAB + fila([("doble", "DQN doble, admisiones"), ("ppo", "PPO, admisiones"), ("ppo_reserva", "PPO, camas libres")]))
+```
+
+- La regla de tres camas cuesta 4,97 con las dos medidas. Con admisiones, ninguna semilla de PPO la mejora en $J$. Con camas libres la mejoran diez.
+- Las doce semillas deciden igual en el `{python} iguales("ppo")` % de los días con admisiones y en el `{python} iguales("ppo_reserva")` % con camas libres.
+- Una buena forma de la decisión es aquella en que una política razonable es una **función sencilla**.
+
+::: {.caso}
+Pregunta 3 de la lectura. Con un producto que se pide cada semana, ¿la red debe decidir la cantidad o el nivel? ¿Qué función es constante en cada caso?
+:::
+
+## Camas que deja libres cada política
+
+```{python}
+from unidad20 import reserva
+_, PRO, _ = optimo(gamma=1); fig, ax = plt.subplots(1, 3, figsize=(11.4, 3), sharey=True); tip = lambda k: np.array(K[k]["politicas"])[np.argsort(K[k]["escogida"])[6]]
+for x, p, tt in zip(ax, (tip("ppo"), tip("ppo_reserva"), PRO), ("PPO, admisiones", "PPO, camas libres", "Óptima para el promedio")):
+    im = x.imshow(np.where(p == W, np.nan, CAMAS - O - p).reshape(21, 31), origin="lower", cmap=RAMPA, vmin=0, vmax=5, aspect="auto"); x.set_title(tt, fontsize=12); x.set_yticks(range(0, 21, 5)); x.set_xlabel("Pacientes en espera")
+ax[0].set_ylabel("Camas ocupadas"); b = plt.colorbar(im, ax=ax, label="Camas libres"); b.set_ticks(range(6)); plt.show()
+```
+
+- Con admisiones hay saltos entre estados vecinos, que vienen del error de la red. Los mayores están en estados que casi no ocurren.
+- Con camas libres la red deja tres, y dos cuando la lista es larga. La óptima baja hasta cero.
+
+## Ajustes de PPO
+
+```{python}
+Markdown(CAB + fila([("ppo", "**Referencia**, $\\lambda = 0{,}9$, ocho recorridos"), ("sin_base", "Sin costo de referencia"), ("una_epoca", "Un solo recorrido"), ("sin_corte", "Sin recorte"), ("lam_0", "$\\lambda = 0$"), ("lam_1", "$\\lambda = 1$"), ("tasa_baja", "Tasa $3 \\times 10^{-4}$")]))
+```
+
+- El costo de referencia es lo que más importa. Le siguen los recorridos y el recorte.
+- Aquí $\lambda = 0$ es lo mejor, porque el efecto de una admisión se ve en pocos días y el crítico aprende bien.
+
+::: {.caso}
+¿En qué problema esperaría que $\lambda = 0$ fuera una mala elección?
+:::
+
+::: {.notes}
+Cuando el efecto tarda y el crítico se equivoca. Por ejemplo, el mantenimiento de un equipo que falla meses después, o un estado con muchas variables.
+:::
+
+# 4. Decisión continua y SAC
+
+## Decisión continua
+
+La red da un centro $\mu(s)$ y una dispersión $\sigma(s)$.
+
+$$
+u = \tanh\big(\mu(s) + \sigma(s)\,\xi\big), \quad \xi \sim N(0,1), \qquad \text{camas libres} = 10 \times \frac{u+1}{2}
+$$
+
+- Si resultan 3,4 camas, durante el entrenamiento se dejan 4 con probabilidad 0,4 y 3 con probabilidad 0,6. El costo esperado cambia de forma continua con la decisión.
+- Al usar la política se redondea al entero más cercano.
+- Con un crítico $\hat q(s,u)$ se deriva respecto de $u$, y $u$ respecto de $\theta$. El gradiente dice **hacia dónde** mover la decisión. Se llama reparametrización.
+
+::: {.caso}
+Si siempre se redondeara al entero más cercano, ¿cuál sería la derivada del costo respecto de la fracción entre 3,1 y 3,4 camas?
+:::
+
+::: {.notes}
+Cero. Todas esas fracciones producen la misma decisión, y el gradiente no daría ninguna información.
+:::
+
+## SAC
+
+El crítico aprende con *Q-learning* y una **memoria**, así que usa transiciones de políticas anteriores.
+
+$$
+\min_\theta \; \operatorname{E}\Big[\sum_t \gamma^t\big(c_t + \alpha \ln \pi(u_t \mid s_t)\big)\Big], \qquad
+y = c + \gamma\Big[\max_{i=1,2} \hat q_i(s', u') + \alpha \ln \pi(u' \mid s')\Big]
+$$
+
+- **Temperatura $\alpha$.** Con dos decisiones que cuestan 4 y 6, la mejor tiene probabilidad 0,88 con $\alpha = 1$, 0,55 con $\alpha = 10$ y casi 1 con $\alpha = 0{,}1$. Se ajusta sola para mantener una entropía deseada.
+- **Dos críticos.** El actor busca los valores más bajos y encuentra los subestimados. Se usa el mayor de los dos, por la misma razón de la semana 6.
+
+::: {.caso}
+DQN doble también tiene dos redes. ¿En qué se parecen y en qué se diferencian las dos soluciones?
+:::
+
+::: {.notes}
+Las dos atacan el sesgo del mínimo. DQN doble separa escoger y valorar, y busca un valor sin sesgo. SAC escoge la estimación prudente, y prefiere sobrestimar el costo.
+:::
+
+## SAC en la unidad de 20 camas
+
+```{python}
+fig, ax = plt.subplots(figsize=(10.6, 2.3))
+for k, col, tt in (("ppo_reserva", VERDE, "PPO, camas libres"), ("sac", AZUL, "SAC, fracción de camas libres")):
+    x = np.array(K[k]["dias"]) / 1000; J = np.array(K[k]["costo"]); ax.plot(x, np.median(J, 1), color=col, lw=2, label=tt)
+ax.fill_between(x, *np.quantile(J, [.1, .9], axis=1), color=AZUL, alpha=.13, lw=0); ax.plot(np.array(d6["marcas"]) / 1000, np.median(np.array(K["doble"]["costo"]), 1), color=OCRE, lw=2, label="DQN doble, admisiones"); ax.axhline(REG, color="#5b6b7a", ls="--", lw=1.4, label="Dejar tres camas libres")
+ax.set_xlim(0, 120); ax.set_ylim(4.8, 7.2); ax.legend(frameon=False, fontsize=11); ax.set_xlabel("Miles de días simulados"); ax.set_ylabel("Costo por día"); ax.yaxis.set_major_formatter(lambda v_, _: es(v_, 1)); plt.tight_layout(); plt.show()
+Markdown(f"""- Con 4.000 días cuesta {medio("sac", 4000)}. PPO necesita 20.480 días para llegar a {medio("ppo_reserva", 20480)}.
+- Al final, $J$ es {iq("sac")}, y solo {gana("sac")} semilla de 12 mejora la regla. El promedio de largo plazo es {prom("sac")}, y la mejoran {gana("sac", "promedio")}.
+- Con listas largas SAC deja dos camas o una. La lista baja poco a poco, y $J$, que descuenta, cuenta solo una parte de ese beneficio.""")
+```
+
+::: {.caso}
+¿Cuál de las dos medidas llevaría a la dirección de la unidad? ¿Con cuál entrenaría?
+:::
+
+::: {.notes}
+A la dirección se lleva el promedio de largo plazo. Se entrena con descuento porque el algoritmo lo necesita, y se puede aumentar gamma para acercar las dos medidas, con más varianza.
+:::
+
+# 5. Comparación y recomendación
+
+## Comparación en la unidad
+
+```{python}
+assert min(("doble", "ppo", "ppo_reserva", "sac", "posdecision"), key=lambda k: np.median(K[k]["promedio"])) == "posdecision"
+Markdown(CAB + fila([("doble", "DQN doble, admisiones"), ("ppo", "PPO, admisiones"), ("ppo_reserva", "PPO, camas libres"), ("sac", "SAC, fracción de camas libres"), ("posdecision", "**DQN con $f(y,z)$, semana 6**")]))
+```
+
+- La regla de tres camas cuesta 4,97 con las dos medidas. PPO usó 614.400 días y los demás 60.000.
+- **Se mantiene la recomendación de la semana 6.** La red $f(y,z)$ tiene el menor promedio y mejora la regla con las doce semillas.
+- La forma de la decisión cambió el resultado más que el algoritmo.
+
+::: {.caso}
+¿Qué tendría que cambiar en el problema para que conviniera SAC?
+:::
+
+## Elección del algoritmo
+
+| | DQN y variantes | PPO | SAC |
+|:---|:---|:---|:---|
+| Decisión | Pocas opciones | Discreta o continua | Continua |
+| Datos | Los usa muchas veces | Solo los de la política actual | Los usa muchas veces |
+| Conviene si | Simular es lento y hay pocas opciones | Simular es rápido | Simular es lento y se decide una cantidad |
+| Qué vigilar | Sesgo del mínimo | Probabilidades concentradas pronto | Temperatura y críticos |
+| Aplicación típica | Reemplazo de equipos | Asignación de trabajos, precios | Carga de una batería, dosis |
+
+::: {.caso}
+Escoja la forma de la decisión y el algoritmo para su problema de interés. ¿Qué política sencilla queda como una constante con esa forma?
+:::
+
+## Requisitos y límites
+
+- Los tres algoritmos necesitan **probar decisiones**. PPO, además, necesita datos de la política actual, y en la práctica un simulador rápido.
+- El gradiente lleva a un mínimo local. Una decisión que nunca se prueba no se encuentra.
+- Las probabilidades sirven para entrenar. En la operación se usa la decisión más probable, para que dos pacientes en la misma situación reciban la misma respuesta.
+- La probabilidad que da la red **no mide la confianza** en la decisión. Llega cerca de 1 aunque la política sea mala.
+
+La semana 8 usa el simulador para comparar decisiones un día a la vez, y estudia qué hacer cuando solo hay registros.
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con las demostraciones, los ajustes y la comparación completa.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s07#modelamiento) y de [implementación](../../app/index.html?semana=s07#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- Lectura de la semana 8, sin IA, antes de la próxima clase.
+
+## Referencias
+
+La presentación del gradiente sigue los capítulos 9 y 10 de @zhao2025. El teorema es de @sutton2000 y REINFORCE de @williams1992. La ventaja con $\lambda$ es de @schulman2016, PPO de @schulman2017, y SAC de @haarnoja2018 y @haarnoja2018b.
+
+::: {#refs}
+:::

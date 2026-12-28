@@ -3,7 +3,7 @@
 Material del curso de aprendizaje por refuerzo profundo aplicado. Departamento de Ingeniería
 Industrial, Universidad de los Andes.
 
-Las semanas 1 a 6 están completas. La semana 1 sirve de modelo para las demás.
+Las semanas 1 a 9 están completas. La semana 1 sirve de modelo para las demás.
 
 | Pieza | Dónde está |
 |---|---|
@@ -72,6 +72,11 @@ Las de la semana 5 leen `codigo/cifras_s05.json`, que se genera con `python codi
 
 Las de la semana 6 leen `codigo/cifras_s06.json`, que se genera con `python codigo/cifras_s06.py`. Entrena catorce variantes de DQN con doce
 semillas y tarda cerca de una hora. Si el archivo ya existe, solo entrena las variantes que faltan. Para repetir todo, bórrelo antes.
+
+Las de la semana 7 leen `codigo/cifras_s07.json`, que se genera con `python codigo/cifras_s07.py`. Entrena once variantes de PPO y cinco de SAC,
+necesita PyTorch y las cifras de la semana 6, y tarda cerca de una hora con cuatro procesadores.
+Las de la semana 8 leen `codigo/cifras_s08.json`, que se genera con `python codigo/cifras_s08.py` en unos quince minutos y también necesita PyTorch.
+Las de la semana 9 leen `codigo/cifras_s09.json`, que se genera con `python codigo/cifras_s09.py` en menos de un minuto a partir de las redes de la semana 6.
 
 ## Registros de los estudiantes
 

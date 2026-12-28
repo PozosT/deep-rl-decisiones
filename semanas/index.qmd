@@ -14,5 +14,8 @@ diapositivas de la clase, ejercicios en la app y un bono a mano.
 | [S04](s04/index.qmd) | Aproximación de la función de valor con redes | [Leer](s04/lectura.qmd) | [Abrir](s04/capitulo.qmd) | [Ver](s04/diapositivas.qmd) | [Resolver](s04/bono.qmd) |
 | [S05](s05/index.qmd) | Evaluación de políticas e incertidumbre | [Leer](s05/lectura.qmd) | [Abrir](s05/capitulo.qmd) | [Ver](s05/diapositivas.qmd) | [Resolver](s05/bono.qmd) |
 | [S06](s06/index.qmd) | Métodos basados en valor | [Leer](s06/lectura.qmd) | [Abrir](s06/capitulo.qmd) | [Ver](s06/diapositivas.qmd) | [Resolver](s06/bono.qmd) |
+| [S07](s07/index.qmd) | Métodos basados en política y actor-crítico | [Leer](s07/lectura.qmd) | [Abrir](s07/capitulo.qmd) | [Ver](s07/diapositivas.qmd) | [Resolver](s07/bono.qmd) |
+| [S08](s08/index.qmd) | Planeación con simulador y aprendizaje con datos históricos | [Leer](s08/lectura.qmd) | [Abrir](s08/capitulo.qmd) | [Ver](s08/diapositivas.qmd) | [Resolver](s08/bono.qmd) |
+| [S09](s09/index.qmd) | Uso de una política entrenada en la toma de decisiones | [Leer](s09/lectura.qmd) | [Abrir](s09/capitulo.qmd) | [Ver](s09/diapositivas.qmd) | [Resolver](s09/bono.qmd) |
 
 Las demás semanas se publican a medida que avanza el semestre.

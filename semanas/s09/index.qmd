@@ -1,0 +1,25 @@
+---
+title: "S09 · Uso de una política entrenada en la toma de decisiones"
+toc: false
+---
+
+La semana responde qué se hace con una política después de entrenarla. Con la red de la semana 6 se decide una mañana concreta, se busca una regla corta que el equipo pueda aplicar, se calcula cuánto vale otra cama y se encuentra desde qué costo de remisión cambia la decisión. La regla que resulta es más barata que la red de la
+que salió. El producto de la semana es un plan de uso, que acompaña a la ficha de decisión en todas las aplicaciones siguientes.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s09#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s09#modelamiento) y de [implementación](../../app/index.html?semana=s09#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 10 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Al terminar la semana
+
+- Calcular el costo adicional y el riesgo de cada opción de hoy, y recomendar una.
+- Extraer una regla corta de una red y escogerla por su costo.
+- Comparar configuraciones de un sistema, cada una con su mejor política.
+- Encontrar el valor de un supuesto desde el que cambia la decisión.
+- Escribir un plan de uso, con respaldo, etapas, margen para las personas y vigilancia.

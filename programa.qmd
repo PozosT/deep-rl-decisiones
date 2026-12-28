@@ -17,9 +17,9 @@ logística, finanzas, logística de salud y logística en desastres.
 | 4 | [Aproximación de la función de valor con redes](semanas/s04/index.qmd) | |
 | 5 | [Evaluación de políticas e incertidumbre](semanas/s05/index.qmd) | |
 | 6 | [Métodos basados en valor](semanas/s06/index.qmd) | Taller 1 listo para consulta |
-| 7 | Métodos basados en política y actor-crítico | Sustentación del taller 1 |
-| 8 | Planeación con simulador y aprendizaje con datos históricos | |
-| 9 | Uso de una política entrenada en la toma de decisiones | Enunciado del taller 2 y tema de la aplicación real |
+| 7 | [Métodos basados en política y actor-crítico](semanas/s07/index.qmd) | Sustentación del taller 1 |
+| 8 | [Planeación con simulador y aprendizaje con datos históricos](semanas/s08/index.qmd) | |
+| 9 | [Uso de una política entrenada en la toma de decisiones](semanas/s09/index.qmd) | Enunciado del taller 2 y tema de la aplicación real |
 | 10 | Problemas pequeños de inventarios y producción | |
 | 11 | Problemas pequeños de logística y finanzas | Taller 2 listo para consulta |
 | 12 | Problemas pequeños de salud y desastres | Sustentación del taller 2 |

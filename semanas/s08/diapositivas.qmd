@@ -1,0 +1,346 @@
+---
+title: "Planeación con simulador y aprendizaje con datos históricos"
+subtitle: "Deep RL para la toma de decisiones · Semana 8"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 8 · Planeación con simulador y aprendizaje con datos históricos"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/planeacion.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+plt.rcParams.update({"font.size": 12})
+d6 = json.load(open("../../codigo/cifras_s06.json")); d = json.load(open("../../codigo/cifras_s08.json")); E, B, D, H, OPT, REG = d["estado"], d["busqueda"], d["dcl"], d["historicos"], d6["optimo"], d6["reglas"][3]
+iv = lambda r: f"{es(r['intervalo'][0], 2)} a {es(r['intervalo'][1], 2)}"; med = lambda k, r: float(np.median(np.array(D[k]["rondas"])[:, r])); prom = lambda k: float(np.median(D[k]["promedio"]))
+```
+
+## Plan de la sesión
+
+Al terminar, usted escoge decisiones por simulación, dice qué se puede aprender de unos registros, y escoge un método según los datos que tenga.
+
+La pregunta de la clase es **qué se hace cuando hay un buen simulador y qué se hace cuando solo hay registros** de lo que otras personas decidieron. Las dos se estudian en la unidad de 20 camas.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Simulación de cada decisión | 30 |
+| 2 | Escenarios comunes y descarte por mitades | 40 |
+| 3 | DCL | 35 |
+| 4 | Registros de operación y CQL | 50 |
+| 5 | Selección del método | 25 |
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2, recortada de las partes 3 y 4.
+:::
+
+# 1. Simulación de cada decisión
+
+## Decisión de hoy con la regla desde mañana
+
+$$
+\pi'(s) = \arg\min_{a \in \mathcal A(s)} q_\pi(s,a) \qquad\Longrightarrow\qquad v_{\pi'}(s) \le v_\pi(s) \;\text{ en todos los estados (semana 2)}
+$$
+
+El número $q_\pi(s,a)$ se estima sin red. Se toma $a$ en $s$, se simula con $\pi$ y se promedia. Se conoce como *rollout*.
+
+**Ejemplo.** 12 camas ocupadas y 6 pacientes en espera. 4.000 escenarios de 60 días, con la regla de tres camas desde mañana.
+
+```{python}
+n = len(E["costo"]); Markdown("| Admitir a | " + " | ".join(map(str, range(n))) + " |\n|:---|" + ":-:|" * n + "\n| Costo descontado | " + " | ".join(es(x) for x in E["costo"]) + " |")
+```
+
+- La regla admite a 5. La simulación prefiere admitir a 4.
+- Faltan los días después del 60, que pesan $0{,}95^{60} = 0{,}046$. El faltante es casi igual para todas las decisiones.
+
+::: {.caso}
+Si el descuento fuera 0,99, ¿cuántos días habría que simular para que faltara menos del 5 %?
+:::
+
+::: {.notes}
+ln 0,05 / ln 0,99 = 298 días.
+:::
+
+## Mejora con un solo paso
+
+```{python}
+Markdown(f"""| Política | Costo $J$ por día |
+|:---|:-:|
+| Dejar tres camas libres | {es(REG, 3)} |
+| Mejor decisión en cada estado, y la regla desde mañana | {es(d["mejorada"], 3)} |
+| Óptima | {es(OPT, 3)} |""")
+```
+
+- La segunda fila se calculó de forma exacta en los 651 estados. Un solo paso desde una buena regla deja muy poco por ganar.
+- DQN y PPO empiezan con una red sin entrenar, y necesitan muchos días solo para llegar a la regla.
+
+::: {.caso}
+¿Qué costo tendría la mejora si se empezara desde admitir a todos los que quepan, que cuesta 7,01?
+:::
+
+::: {.notes}
+Un paso no basta. En la parte 3 se ve que hacen falta tres rondas. La mejora depende de la política con que se simula después.
+:::
+
+# 2. Escenarios comunes y descarte por mitades
+
+## Pregunta 1 de la lectura
+
+| Escenario | 1 | 2 | 3 | 4 | 5 | Promedio | Desviación |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Admitir a 4 | 69,2 | 50,8 | 79,9 | 63,4 | 73,6 | 67,4 | 11,1 |
+| Admitir a 5 | 68,2 | 49,8 | 78,9 | 76,5 | 72,6 | 69,2 | 11,6 |
+| Diferencia | −1 | −1 | −1 | 13,1 | −1 | 1,8 | 6,3 |
+
+Si $f$ es la frecuencia del escenario costoso, las dos decisiones cuestan lo mismo cuando $13{,}1 f = 1 \times (1-f)$, es decir, $f = 1/14{,}1 = 7\,\%$. Admitir a 4 conviene si ocurre más.
+
+$$
+\operatorname{Var}(X_i - Y_i) = \operatorname{Var}(X_i) + \operatorname{Var}(Y_i) - 2\operatorname{Cov}(X_i, Y_i)
+$$
+
+```{python}
+r2 = (E["sd_dif_distintos"][5] / E["sd_dif_comunes"][5]) ** 2; assert round(1 / 14.1, 2) == .07
+Markdown(f"Con 4.000 escenarios, la desviación de la diferencia es {es(E['sd_dif_comunes'][5], 1)} con escenarios comunes y {es(E['sd_dif_distintos'][5], 1)} con distintos. **Usar los mismos equivale a simular {es(r2, 0)} veces más.**")
+```
+
+## Elección con pocos escenarios
+
+<div data-panel="comunes"></div>
+
+## Descarte por mitades
+
+1. Simular todas las decisiones con pocos escenarios.
+2. Descartar la mitad de mayor costo.
+3. Duplicar los escenarios de las que quedan y repetir.
+
+**Ejemplo.** 16 decisiones y hasta 256 escenarios. Son $256 + 4 \times 128 = 768$ simulaciones, en lugar de 4.096.
+
+```{python}
+nom = [("comunes", "Comunes", "Todas las decisiones"), ("comunes_mitades", "Comunes", "Por mitades"), ("distintos", "Distintos", "Todas las decisiones"), ("distintos_mitades", "Distintos", "Por mitades")]
+Markdown("| Escenarios | Reparto | Millones de días | Costo adicional por decisión |\n|:--|:--|:-:|:-:|\n" + "\n".join(f"| {a} | {b} | {es(B[k]['dias'] / 1e6, 0)} | {es(B[k]['perdida'], 2)} |" for k, a, b in nom))
+```
+
+::: {.caso}
+Con escenarios distintos, descartar pronto empeora la decisión. ¿Qué decisiones se pierden en la primera etapa?
+:::
+
+::: {.notes}
+Las buenas con mala suerte en los primeros 16 escenarios. Es el sesgo del mínimo de la semana 6 visto desde las decisiones descartadas.
+:::
+
+# 3. DCL
+
+## Una ronda de DCL
+
+1. Operar con la política actual y guardar 4.000 estados. El 10 % de los días se decide al azar.
+2. Escoger en cada estado la mejor decisión, con escenarios comunes y mitades.
+3. Entrenar una red que reciba el estado y dé esa decisión. Su pérdida es $-\ln \pi(a^* \mid s;\theta)$.
+
+```python
+for ronda in range(3):
+    estados = visitar(politica, 4000, rng)
+    decisiones, _ = mejor_decision(estados, politica, M=256, dias=60)
+    politica = clasificar(estados, decisiones)        # entropía cruzada
+```
+
+- Es la **iteración de política** de la semana 2. El paso 2 evalúa y mejora. El paso 3 guarda el resultado en una red.
+- La red clasifica y no estima costos. En la semana 6 un error del 2 % en el valor cambiaba la decisión.
+
+::: {.caso}
+¿Por qué se guardan estados de la política actual y no estados escogidos al azar entre los 651?
+:::
+
+## Costo de DCL en cada ronda
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(11, 3))
+for a, ks, t in ((ax[0], (("sin_reserva", OCRE, "Desde admitir a todos"), ("regla", AZUL, "Desde la regla")), "256 escenarios por decisión"), (ax[1], (("pocos_distintos", ROJO, "Distintos"), ("pocos", AZUL, "Comunes")), "32 escenarios, desde la regla")):
+    for k, col, n_ in ks:
+        J = np.array(D[k]["rondas"]); a.plot(range(4), np.median(J, 0), color=col, lw=2.2, label=n_); a.plot(np.repeat(np.arange(4), len(J)), J.T.ravel(), ".", color=col, alpha=.35)
+    a.axhline(REG, color="#5b6b7a", ls="--", lw=1.2); a.axhline(OPT, color=VERDE, ls=":", lw=1.6); a.set_title(t, fontsize=12); a.set_xticks(range(4)); a.set_xlabel("Ronda"); a.legend(frameon=False, fontsize=11); a.yaxis.set_major_formatter(lambda v_, _: es(v_, 1))
+ax[0].set_ylabel("Costo $J$ por día"); plt.tight_layout(); plt.show()
+Markdown(f"""- Desde la regla, la primera ronda llega a {es(med("regla", 1), 2)}. La óptima cuesta {es(OPT, 2)}. El promedio de largo plazo baja de {es(REG, 2)} a {es(prom("regla"), 2)}.
+- Con 32 escenarios comunes, {es(med("pocos", 3), 2)}. Con 32 distintos **la regla empeora en cada ronda**, hasta {es(med("pocos_distintos", 3), 2)}.
+- Cada ronda completa usa cerca de {es(D["regla"]["dias"][0] / 1e6, 0)} millones de días simulados.""")
+```
+
+## Búsqueda con más de un paso
+
+**AlphaZero** (Silver y otros, 2018) recorre un árbol de jugadas futuras. Una red propone qué jugadas explorar y cuánto vale la posición donde se detiene. Después la red imita las jugadas que la búsqueda prefirió.
+
+| | DCL | AlphaZero |
+|:--|:---|:---|
+| Qué se prueba | La decisión de hoy | Las de varios pasos |
+| Qué sigue después | La política actual, simulada | El valor que da la red |
+| Azar | Muchos escenarios por decisión | Poco o ninguno |
+| Ejemplos | Inventarios, camas, colas | Ajedrez, go |
+
+En ajedrez examina 80.000 posiciones por segundo, y su rival, unos 70 millones.
+
+::: {.caso}
+En la unidad, admitir a 4 puede llevar a cientos de estados al día siguiente. ¿Conviene gastar la simulación en más profundidad o en más escenarios?
+:::
+
+# 4. Registros de operación y CQL
+
+## Registros de pacientes con asma
+
+Los pacientes con asma morían **menos** de neumonía, porque pasaban directamente a cuidados intensivos (Caruana y otros, 2015).
+
+- Los registros dicen qué se hizo y qué ocurrió. No dicen qué habría ocurrido con otra decisión.
+- Más registros de la misma operación repiten la misma decisión.
+
+**En la unidad.** Tres años, 1.095 días. Varias personas dejaron una cama libre el 30 % de los días, dos el 40 %, tres el 20 % y cuatro el 10 %.
+
+```{python}
+en = np.array(H["en_12_6"]); c = np.array(H["cobertura"]); Markdown(f"Esa operación cuesta {es(H['turnos'], 2)} por día. En doce registros de tres años, {int((c == 0).sum())} de los 651 estados no aparecen. Con 12 camas ocupadas y 6 en espera se admitió a {' a '.join(map(str, (int(np.nonzero(en)[0].min()), int(np.nonzero(en)[0].max()))))}, y nunca a menos.")
+```
+
+::: {.caso}
+Preguntas 2 y 3 de la lectura. ¿Qué no aparece en los registros de créditos aprobados? ¿Por qué ayuda que las personas no estén de acuerdo?
+:::
+
+## Q-learning con datos fijos
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(11, 2.2)); T = np.array(d["pasos"]) / 1000
+for k, col, t in (("3_0", ROJO, "Sin cautela"), ("3_0.1", AZUL, "CQL, cautela 0,1"), ("3_imitar", OCRE, "Imitación")):
+    ax[0].plot(T, H[k]["curva"], color=col, lw=2, marker="o", ms=4, label=t)
+    if H[k]["predicho"]: ax[1].plot(T, H[k]["predicho"], color=col, lw=2, marker="o", ms=4)
+ax[0].axhline(H["turnos"], color="#5b6b7a", ls="--", lw=1.2, label="Operación registrada"); ax[0].set_ylim(0, 25); ax[0].legend(frameon=False, fontsize=10, ncol=2, loc="center right"); ax[0].set_ylabel("Costo $J$ por día"); ax[1].axhline(0, color="#9aa5b1", lw=1); ax[1].set_ylabel("Costo predicho")
+for a in ax: a.set_xlabel("Miles de pasos"); a.yaxis.set_major_formatter(lambda v_, _: es(v_, 0))
+plt.tight_layout(); plt.show()
+s = H["3_0"]
+Markdown(f"DQN doble cuesta {es(s['iqm'], 0)} por día y predice {es(s['predicho'][-1], 0)}, con costos que siempre son positivos.")
+```
+
+$$
+y = c + \gamma \min_{a'} \hat q(s', a')
+$$
+
+El mínimo incluye decisiones que nunca se tomaron en $s'$. Ningún dato corrige su valor, y el error pasa a los demás estados.
+
+::: {.caso}
+En la semana 6 la red también se equivocaba. ¿Por qué allí el error no crecía sin límite?
+:::
+
+## Penalización de CQL
+
+$$
+\alpha\Big[\ln \sum_a e^{-\hat q(s,a)} + \hat q(s, a_{\text{reg}})\Big], \qquad w_a = \frac{e^{-\hat q(s,a)}}{\sum_{a'} e^{-\hat q(s,a')}}
+$$
+
+El descenso **sube** las decisiones no registradas en $\alpha w_a$ y **baja** la registrada en $\alpha(1-w_a)$.
+
+**Ejemplo.** La red da 1,0, 0,8 y 0,3, y la persona tomó la primera. $\alpha = 1$ y paso 1.
+
+| Decisión | $\hat q$ | Registrada | $w_a$ | Cambio |
+|:-:|:-:|:-:|:-:|:-:|
+| 1 | 1,0 | sí | 0,24 | $-0{,}76$ |
+| 2 | 0,8 | no | 0,29 | $+0{,}29$ |
+| 3 | 0,3 | no | 0,48 | $+0{,}48$ |
+
+::: {.chico}
+Con $\alpha = 0$ queda DQN. Con $\alpha$ muy grande la red imita a las personas. El artículo maximiza recompensas y tiene los signos contrarios.
+:::
+
+## Políticas aprendidas de los registros
+
+```{python}
+nm = [("0", "DQN doble, sin cautela"), ("0.01", "CQL, cautela 0,01"), ("0.1", "CQL, cautela 0,1"), ("1", "CQL, cautela 1"), ("imitar", "Imitación"), ("modelo", "Modelo estimado y programación dinámica")]
+Markdown("| Método | 1 año | 3 años | 10 años | Intervalo, 3 años |\n|:----|:-:|:-:|:-:|:-:|\n" + "".join(f"| {t} | " + " | ".join(es(H[f'{a}_{k}']['iqm'], 2) for a in (1, 3, 10)) + f" | {iv(H[f'3_{k}'])} |\n" for k, t in nm))
+```
+
+```{python}
+Markdown(f"""- Las personas cuestan {es(H['turnos'], 2)}, la regla de tres camas {es(REG, 2)} y la óptima {es(OPT, 2)}.
+- CQL mejora la operación y no llega a la regla. Con cautela 1 se acerca a la imitación.
+- CQL con cautela 0,1 predice {es(H["3_0.1"]["predicho"][-1], 1)} y cuesta {es(H["3_0.1"]["iqm"], 1)}. **La predicción no sirve para informar el costo.**""")
+```
+
+::: {.caso}
+Con un año de registros, ¿usaría una cautela mayor o menor que con diez? ¿Por qué?
+:::
+
+## Modelo estimado con los registros
+
+En 90 días llegaron 234 urgencias y 396 programados, y hubo 620 altas en 1.530 días de cama ocupada.
+
+$$
+\frac{234}{90} = 2{,}6 \qquad \frac{396}{90} = 4{,}4 \qquad \frac{620}{1.530} = 0{,}405
+$$
+
+```{python}
+Markdown(f"Con 90 días, el modelo y la programación dinámica dan una política que cuesta **{es(H['90_dias_modelo']['iqm'], 2)}**. CQL con diez años cuesta {es(H['10_0.1']['iqm'], 2)}.")
+```
+
+- CQL aprende de los datos todo lo que ocurre. Al modelo solo le faltan tres números, y cada día sirve para los tres.
+- La comparación favorece al modelo, porque los registros se generaron con la misma estructura. En un hospital real hay que comprobarla.
+- **Orden de trabajo.** Primero intentar escribir el modelo. CQL queda para los sistemas en los que nadie sabe escribir qué pasa al decidir.
+
+## Evaluación sin operar
+
+| Camino | Cómo se hace | Problema |
+|:---|:---|:---|
+| Días que coinciden | Promediar el costo de los períodos en que las personas decidieron lo mismo que la política | Si coinciden el 60 % de los días, treinta seguidos ocurren con probabilidad $0{,}6^{30}$, dos en diez millones |
+| Modelo estimado | Simular la política en un modelo ajustado con los registros | Vale lo que vale el modelo |
+| Piloto | Usarla en una parte de la operación, con un límite | Toma tiempo y tiene riesgo |
+
+En los tres se empieza por contar **en qué días la política decide distinto a las personas**, y se revisan con ellas.
+
+# 5. Selección del método
+
+## Preguntas para escoger el método
+
+| Pregunta | Si es sí | Si es no |
+|:---|:---|:---|
+| ¿Pocos estados y probabilidades conocidas? | Programación dinámica | Siga |
+| ¿Hay una regla sencilla que funcione? | Es la referencia y el inicio de DCL | Búsquela primero |
+| ¿Hay un simulador confiable? | Siga | Estime un modelo. Si no se puede, CQL |
+| ¿Es rápido y puede volver a un estado? | DCL | DQN o SAC, que reutilizan los datos |
+| ¿Decisión continua? | SAC, o PPO si simular casi no cuesta | DQN o DCL |
+| ¿Decisión con muchas partes? | PPO, con una salida por parte | Cualquiera de los anteriores |
+
+::: {.caso}
+Escoja el método para su problema de interés. ¿Qué respuesta le falta por averiguar, y a quién se la preguntaría?
+:::
+
+## Requisitos y límites
+
+- **DCL aprovecha los errores del simulador.** Si las altas del modelo son más rápidas que las reales, admite de más. La sensibilidad de la semana 5 se hace siempre.
+- **Los registros necesitan decisiones distintas en situaciones parecidas.** Una empresa puede variar un poco las decisiones cuando las opciones cuestan casi lo mismo, y guardar qué decidió.
+- **Los registros deben tener lo que la persona miró al decidir.** Si la gravedad del paciente no se guardó, su efecto se confunde con el de la decisión.
+
+Con esto termina el módulo de algoritmos. En la semana 9 la política entrenada se usa para operar, recomendar, extraer una regla, dimensionar y revisar supuestos.
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con la guía para escoger el método.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s08#modelamiento) y de [implementación](../../app/index.html?semana=s08#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- Lectura de la semana 9, sin IA, antes de la próxima clase.
+
+## Referencias
+
+La simulación de cada decisión está en @tesauro1996 y @bertsekas1997, y las mitades sucesivas en @karnin2013. DCL es de @temizoz2025, AlphaZero de @silver2018 y CQL de @kumar2020. El caso del asma es de @caruana2015 y @cooper1997.
+
+::: {#refs}
+:::

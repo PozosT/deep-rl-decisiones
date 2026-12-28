@@ -432,6 +432,43 @@
     pintar();
   };
 
+  // 17. Escenarios comunes al simular cada decisión (semana 8).
+  paneles.comunes = function (caja) {
+    const P = window.Planeacion, op = { o: 12, w: 6, M: 10, comunes: false, semilla: 1 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), id = "r" + (++serie), chk = el("input", { type: "checkbox", id }); let C;
+    chk.addEventListener("change", () => { op.comunes = chk.checked; pintar(); });
+    const simular = () => { C = P.simular({ o: op.o, w: op.w, n: 3000, semilla: op.semilla }); pintar(); };
+    caja.append(el("div", { class: "controles" }, [deslizador("Camas ocupadas", 5, 18, 1, op.o, v => { op.o = v; simular(); }), deslizador("Pacientes en espera", 1, 12, 1, op.w, v => { op.w = v; simular(); }), deslizador("Escenarios por decisión", 5, 300, 5, op.M, v => { op.M = v; pintar(); }),
+      el("div", { class: "control casilla" }, [chk, el("label", { for: id, texto: "Las mismas llegadas y altas para todas" })]), boton("Otra semilla", () => { op.semilla++; simular(); })]), g, lee);
+    function pintar() {
+      const r = P.escoger(C, op.M, op.comunes, 400, op.semilla), n = C.length, an = 680, x0 = 56, x1 = an - 20, y0 = 34, y1 = 236, paso = (x1 - x0) / n, X = a => x0 + (a + .5) * paso, Y = v => y1 - v * (y1 - y0), svg = lienzo(an, 300, "Frecuencia con que se escoge cada decisión"), ancho = Math.min(paso * .7, 56);
+      [0, .5, 1].forEach(v => svg.append(s("line", { x1: x0, x2: x1, y1: Y(v), y2: Y(v), stroke: v ? "#e3e8ee" : "#9aa5b1" }), s("text", { x: x0 - 8, y: Y(v) + 4, "text-anchor": "end", "font-size": 12, fill: GRIS }, num(100 * v, 0) + " %")));
+      r.frec.forEach((f, a) => svg.append(s("rect", { x: X(a) - ancho / 2, width: ancho, y: Y(f), height: y1 - Y(f), fill: a === r.mejor ? VERDE : AZUL, opacity: a === r.mejor ? .85 : .5 }), s("text", { x: X(a), y: y1 + 18, "text-anchor": "middle", "font-size": 13, "font-weight": a === r.mejor ? 700 : 400, fill: a === r.mejor ? VERDE : "#1f2933" }, a),
+        s("text", { x: X(a), y: y1 + 34, "text-anchor": "middle", "font-size": 11.5, fill: GRIS }, a === r.mejor ? "menor" : "+" + num(r.medias[a] - r.medias[r.mejor], 1))));
+      svg.append(s("text", { x: x0, y: 18, "font-size": 13, "font-weight": 700, fill: AZUL }, "Veces que se escoge cada decisión"), s("text", { x: (x0 + x1) / 2, y: y1 + 56, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933" }, "Pacientes que se admiten hoy, y costo adicional con 3.000 escenarios"));
+      g.replaceChildren(svg); const otra = r.mejor === n - 1 ? r.mejor - 1 : r.mejor + 1;
+      lee.textContent = `La elección se repitió 400 veces con ${op.M} escenarios ${op.comunes ? "comunes" : "distintos para cada decisión"}. Se escogió la mejor en el ${num(100 * r.frec[r.mejor], 0)} % de las veces, y la decisión escogida cuesta en promedio ${num(r.extra)} más que la mejor. La diferencia de costo entre admitir a ${r.mejor} y a ${otra} tiene una desviación de ${num(P.desviacion(C, r.mejor, otra, op.comunes), 1)}.`;
+    }
+    simular();
+  };
+
+  // 18. Opciones de hoy con otros supuestos (semana 9).
+  paneles.uso = function (caja) {
+    const P = window.Uso, op = { o: 13, w: 14, c: 15, camas: 20, prog: 4.5 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }); let sol, base, espera;
+    const resolver = () => { clearTimeout(espera); espera = setTimeout(() => { sol = P.resolver({ camas: op.camas, prog: op.prog, cRemision: op.c }); base = base || sol.costo; pintar(); }, 60); };
+    caja.append(el("div", { class: "controles" }, [deslizador("Camas ocupadas hoy", 0, 18, 1, op.o, v => { op.o = v; pintar(); }), deslizador("Pacientes en espera", 1, 30, 1, op.w, v => { op.w = v; pintar(); }), deslizador("Costo de remitir una urgencia", 5, 40, 1, op.c, v => { op.c = v; resolver(); }),
+      deslizador("Camas de la unidad", 18, 24, 1, op.camas, v => { op.camas = v; resolver(); }), deslizador("Programados por día", 3.5, 5, .1, op.prog, v => { op.prog = v; resolver(); }, v => num(v, 1))]), g, lee);
+    function pintar() {
+      const r = P.opciones(sol, Math.min(op.o, op.camas), op.w), n = r.length, an = 680, x0 = 118, x1 = an - 14, paso = (x1 - x0) / n, X = i => x0 + (i + .5) * paso, ancho = Math.min(paso * .66, 46), svg = lienzo(an, 300, "Costo adicional y probabilidad de remitir una urgencia hoy con cada decisión"), mejor = r.reduce((b, x) => x.extra < b.extra ? x : b), tope = 8;
+      const fila = (base, alto, f, color, rot, texto) => { svg.append(s("line", { x1: x0, x2: x1, y1: base, y2: base, stroke: "#9aa5b1" })); rot.forEach((t, k) => svg.append(s("text", { x: x0 - 12, y: base - alto / 2 + 16 * k, "text-anchor": "end", "font-size": 12.5, "font-weight": 700, fill: color }, t)));
+        r.forEach((x, i) => { const h = Math.max(1, f(x) * alto); svg.append(s("rect", { x: X(i) - ancho / 2, width: ancho, y: base - h, height: h, fill: x === mejor ? VERDE : color, opacity: .75 }), s("text", { x: X(i), y: base - h - 5, "text-anchor": "middle", "font-size": 11.5, fill: "#1f2933" }, texto(x))); }); };
+      fila(126, 96, x => Math.min(x.extra, tope) / tope, AZUL, ["Costo", "adicional"], x => num(x.extra, 1)); fila(250, 88, x => x.remitir, ROJO, ["Probabilidad de", "remitir hoy"], x => num(100 * x.remitir, 0) + " %");
+      r.forEach((x, i) => svg.append(s("text", { x: X(i), y: 268, "text-anchor": "middle", "font-size": 13, "font-weight": x === mejor ? 700 : 400, fill: x === mejor ? VERDE : "#1f2933" }, x.a))); svg.append(s("text", { x: (x0 + x1) / 2, y: 290, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933" }, "Pacientes que se admiten hoy"));
+      g.replaceChildren(svg); const cerca = r.filter(x => x !== mejor && x.extra < .5).map(x => x.a);
+      lee.textContent = `Bien operada, la unidad cuesta ${num(sol.costo)} por día con estos supuestos${Math.abs(sol.costo - base) > .005 ? `, y ${num(base)} con los originales` : ""}. Hoy la mejor decisión es admitir a ${mejor.a}, con una probabilidad de ${num(100 * mejor.remitir, 0)} % de remitir una urgencia. ${cerca.length ? `Admitir a ${cerca.join(" o a ")} cuesta menos de 0,5 adicional. La elección depende del riesgo que se acepte.` : "Las demás decisiones cuestan al menos 0,5 adicional."}`;
+    }
+    resolver();
+  };
+
   function montar() {
     document.querySelectorAll("[data-panel]").forEach(c => {
       if (c.dataset.listo || !paneles[c.dataset.panel]) return;

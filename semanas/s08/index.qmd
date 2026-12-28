@@ -1,0 +1,25 @@
+---
+title: "S08 · Planeación con simulador y aprendizaje con datos históricos"
+toc: false
+---
+
+La primera parte de la semana usa el simulador para probar cada decisión desde el mismo estado, y entrena una red que imita las mejores. El algoritmo se llama DCL. La segunda parte supone que no hay simulador. Se aprende de tres años de registros de la unidad,
+operada por varias personas, y se estudia por qué DQN fracasa con datos fijos y cómo lo corrige CQL. La semana termina con una guía para escoger el método según los datos disponibles, y con eso se cierra el módulo de algoritmos.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s08#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s08#modelamiento) y de [implementación](../../app/index.html?semana=s08#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 9 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Al terminar la semana
+
+- Escoger una decisión por simulación, con escenarios comunes y descarte por mitades.
+- Explicar una ronda de DCL y relacionarla con la iteración de política.
+- Decir qué se puede aprender de unos registros y qué información les falta.
+- Explicar por qué *Q-learning* fracasa con datos fijos y calcular la penalización de CQL.
+- Escoger un método para un problema según el simulador, los registros y la forma de la decisión.

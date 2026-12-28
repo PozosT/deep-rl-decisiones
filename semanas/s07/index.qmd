@@ -1,0 +1,25 @@
+---
+title: "S07 · Métodos basados en política y actor-crítico"
+toc: false
+---
+
+En lugar de calcular el costo de cada decisión, los métodos de esta semana ajustan la probabilidad de tomarla. Se deduce el gradiente de la política, se le resta un costo de referencia que aprende otra red, y con esas piezas se construyen dos algoritmos. PPO decide cuántos pacientes admitir en la unidad de
+20 camas, y SAC fija la fracción de camas que se deja libre para urgencias. La comparación muestra cuánto depende el resultado de la forma en que se escribe la decisión.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s07#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s07#modelamiento) y de [implementación](../../app/index.html?semana=s07#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 8 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Al terminar la semana
+
+- Deducir el gradiente de la política y calcularlo a mano con dos decisiones.
+- Demostrar que un costo de referencia no cambia el promedio del gradiente y explicar por qué se usa.
+- Calcular la ventaja estimada con distintos valores de $\lambda$ y la pérdida recortada de PPO.
+- Explicar para qué sirven en SAC la entropía, los dos críticos y la memoria.
+- Comparar una decisión discreta y una continua para el mismo problema, con varias semillas y con el número de días simulados.

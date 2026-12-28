@@ -4,7 +4,7 @@
   "use strict";
 
   const BASE = { camas: 10, lista: 10, urg: 1, prog: 2, alta: 0.4,
-                 cEspera: 1, cRemision: 15, cLista: 10, gamma: 0.95 };
+                 cEspera: 1, cRemision: 15, cLista: 10, gamma: 0.95, tope: 8 };
 
   function poisson(lam, n) {
     const p = [];
@@ -25,7 +25,7 @@
   // R[y]: remisión esperada; T[y][o']: ocupación de mañana; C[z]: costo de la lista; L[z][w'].
   function modelo(par) {
     const p = Object.assign({}, BASE, par), B = p.camas, W = p.lista;
-    const pu = poisson(p.urg, 8), pn = poisson(p.prog, 8);
+    const pu = poisson(p.urg, p.tope), pn = poisson(p.prog, p.tope);
     const R = new Array(B + 1).fill(0), prem = new Array(B + 1).fill(0), T = matriz(B + 1, B + 1, 0);
     for (let y = 0; y <= B; y++) pu.forEach((q, u) => {
       const n = Math.min(y + u, B);

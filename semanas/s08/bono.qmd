@@ -1,0 +1,36 @@
+---
+title: "Bono"
+subtitle: "S08 · Planeación con simulador y aprendizaje con datos históricos"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Un consultorio decide cada mañana cuántos cupos deja libres para pacientes sin cita. Su regla actual es dejar dos. Para el estado de hoy se simularon tres decisiones con los mismos cuatro escenarios, y después del primer día se siguió la regla. Estos son los costos.
+
+| Cupos libres | 1 | 2 | 3 | 4 |
+|:--|:-:|:-:|:-:|:-:|
+| 0 | 6 | 20 | 42 | 8 |
+| 1 | 11 | 17 | 25 | 11 |
+| 2 | 14 | 20 | 20 | 14 |
+
+a. Calcule el costo promedio de cada decisión y diga cuál se escoge.
+b. Calcule la diferencia entre dejar un cupo y dejar dos en cada escenario, su promedio y su desviación estándar, con $n-1$. ¿Cuántos escenarios comunes harían falta para que el error estándar de la diferencia fuera 0,5?
+c. Suponga ahora que cada decisión se simula con escenarios distintos. Use las varianzas de las filas 1 y 2 para calcular cuántos escenarios harían falta con el mismo error estándar.
+d. Aplique mitades sucesivas. Empiece con los dos primeros escenarios, conserve dos decisiones y termine con los cuatro. ¿Cuántas simulaciones se ahorran? ¿Qué habría ocurrido si se conservara una sola decisión después del primer escenario?
+
+## Ejercicio 2
+
+Una máquina está normal (N) o desgastada (D). Los registros de tres años contienen solo dos situaciones. En N siempre se siguió operando, con un costo de 3, y al día siguiente la máquina estaba en D. En D siempre se hizo mantenimiento, con un costo de 9, y al día siguiente estaba en N. Nunca se siguió operando en D. El descuento es $\gamma = 0{,}5$.
+
+a. Calcule $q(\text{N}, \text{operar})$ y $q(\text{D}, \text{mantener})$ con las dos ecuaciones que dan los registros.
+b. Se entrena *Q-learning* con esos registros, desde una tabla en cero. El valor $q(\text{D}, \text{operar})$ nunca se corrige y se queda en 0. ¿A qué valores llegan los otros dos? ¿Qué política resulta en D, y por qué el algoritmo no descubre si es mala?
+c. En el estado D, en algún momento del entrenamiento, $e^{-q}$ vale 1 para mantener y 3 para operar. Calcule cuánto cambia cada $q$ con un paso de tamaño 1 sobre la penalización de CQL, con cautela 2.
+d. Suponga que operar en D en realidad cuesta 4 y la máquina se queda en D. ¿Cuál es entonces la mejor política? ¿Puede CQL encontrarla con estos registros? Proponga un cambio pequeño en la operación que permita averiguarlo sin mucho riesgo.

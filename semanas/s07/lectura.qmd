@@ -1,0 +1,79 @@
+---
+title: "Probabilidad de repetir una decisión según su resultado"
+subtitle: "S07 · Lectura"
+jupyter: python3
+toc: false
+---
+
+```{python}
+#| echo: false
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+from ayudas import *
+g = json.load(open("../../codigo/cifras_s07.json"))["corridas"]; r6 = json.load(open("../../codigo/cifras_s06.json"))
+cam = lambda p, ca, cb, b: ((b - ca) * (1 - p), -(b - cb) * p)
+med = lambda p, t: p * t[0] + (1 - p) * t[1]
+assert cam(.5, 4, 6, 0) == (-2, 3) and cam(.5, 4, 6, 5) == (.5, .5) and med(.5, (-2, 3)) == .5
+assert np.allclose(cam(.8, 10, 5, 6), (-.8, -.8)) and np.allclose(cam(.8, 10, 5, 0), (-2, 4)) and abs(med(.8, cam(.8, 10, 5, 0)) + .8) < 1e-9
+```
+
+*Esta lectura se hace al comienzo de la semana, con lápiz y papel y sin IA. Las respuestas a las
+preguntas del final se llevan escritas a la clase.*
+
+::: {.content-visible when-format="html"}
+[Versión de dos páginas para imprimir](lectura.pdf)
+:::
+
+En 1898, Edward Thorndike encerraba gatos hambrientos en cajas de madera y ponía comida afuera. En una de las cajas, la puerta se abría si el gato halaba un lazo de alambre que colgaba en el frente. Thorndike medía el tiempo que tardaba en salir y lo volvía a encerrar. Estos son los segundos que tardó un mismo gato en los primeros diez intentos.
+
+| Intento | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|:----|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Segundos | 160 | 30 | 90 | 60 | 15 | 28 | 20 | 30 | 22 | 11 |
+
+En el intento 24 tardó 7 segundos. La mejora es gradual y tiene retrocesos, así que Thorndike descartó que el gato hubiera entendido la caja de un momento a otro. Propuso una regla, que llamó ley del efecto. De las respuestas que se dan en una situación, las que van seguidas de satisfacción se hacen más probables cuando la situación se repite, y las que van seguidas de molestia se hacen menos probables.
+
+La regla no pide calcular cuánto vale cada respuesta. Basta con tener una probabilidad para cada una y moverla según el resultado. Hasta la semana 6 el curso ha hecho lo contrario. La red calcula el costo de cada decisión y se toma la menor. Los métodos de esta semana ajustan directamente las probabilidades.
+
+## Cálculo con dos decisiones
+
+Cada mañana la unidad deja libres tres camas o una. Escoge tres con probabilidad $p$, que depende de un número $\theta$ mediante la función logística de la semana 3, $p = 1/(1+e^{-\theta})$. Si $\theta$ aumenta, $p$ aumenta. Después de cada día, $\theta$ cambia en proporción a
+
+$$
+(b - c)(1 - p) \;\text{ si se dejaron tres camas,}\qquad -(b - c)\,p \;\text{ si se dejó una,}
+$$
+
+donde $c$ es el costo del día y $b$ es un costo de referencia. Si el costo fue menor que la referencia, la decisión que se tomó gana probabilidad. Si fue mayor, la pierde.
+
+Suponga que dejar tres camas cuesta 4 y dejar una cuesta 6, y que $p = 0{,}5$. La tabla tiene el cambio de $\theta$ con dos referencias.
+
+| Decisión | Probabilidad | Costo | Cambio con $b = 0$ | Cambio con $b = 5$ |
+|:---|:-:|:-:|:-:|:-:|
+| Tres camas | 0,5 | 4 | $-4 \times 0{,}5 = -2$ | $1 \times 0{,}5 = 0{,}5$ |
+| Una cama | 0,5 | 6 | $6 \times 0{,}5 = 3$ | $1 \times 0{,}5 = 0{,}5$ |
+| Promedio | | | 0,5 | 0,5 |
+
+El promedio es el mismo, y en los dos casos $p$ termina aumentando. La diferencia está en cada día. Sin referencia, cualquier costo positivo parece una molestia, y la decisión tomada pierde probabilidad aunque sea la buena. En la mitad de los días $\theta$ se mueve en la dirección equivocada, y se necesitan muchos días para que el promedio se note. Con la referencia de 5, todos los días se mueve en la dirección correcta.
+
+## Una referencia que también se aprende
+
+Una buena referencia es el costo que se espera en la situación en que se está. Un día que cuesta 20 es malo si la unidad estaba vacía y es bueno si estaba llena y con treinta pacientes en lista. En 1983, Andrew Barto, Richard Sutton y Charles Anderson construyeron un programa que mantiene una vara en equilibrio sobre un carrito empujándolo a la izquierda o a la derecha. El programa solo recibe una señal cuando la vara se cae, y
+esa señal llega mucho después de los empujones que la causaron. Usaron dos partes. Una escoge el empujón y ajusta las probabilidades. La otra aprende a predecir qué tan cerca está la caída desde cada posición, y con esa predicción le dice a la primera, en cada instante, si la situación mejoró o empeoró. Hoy se llaman **actor** y **crítico**.
+
+## Dos maneras de escribir la decisión
+
+En la unidad de 20 camas se puede decidir **cuántos pacientes admitir**, un número de 0 a 20 que cambia según las camas y la lista. También se puede decidir **qué parte de las camas se deja libre** para urgencias, y admitir a los que quepan en el resto. La segunda es una fracción, que puede tomar cualquier valor. No hay una lista de decisiones que se puedan comparar una por una, y el método de la semana 6 no se aplica directamente. Con
+probabilidades sí se puede, porque basta sacar un número al azar alrededor de un valor central y mover ese valor hacia los que dieron mejor resultado.
+
+La forma de escribir la decisión también cambia lo que se aprende. Un mismo algoritmo, con los mismos días simulados, termina con un costo de `{python} es(g["ppo"]["iqm"], 2)` por día cuando decide las admisiones y de `{python} es(g["ppo_reserva"]["iqm"], 2)` cuando decide las camas libres. La regla de dejar siempre tres camas cuesta `{python} es(r6["reglas"][3], 2)`.
+
+## Preguntas para la clase
+
+1. Ahora $p = 0{,}8$, dejar tres camas cuesta 10 y dejar una cuesta 5. Calcule los dos cambios de $\theta$ y su promedio con $b = 6$ y con $b = 0$. Para el promedio, recuerde que las decisiones no tienen la misma probabilidad.
+2. Si $p$ llega a 0,99, ¿con qué frecuencia se observa el costo de dejar una sola cama? ¿Qué pasa si las primeras veces que se dejaron tres camas llegaron, por casualidad, pocas urgencias?
+3. Escriba dos maneras de decidir cuánto pedir de un producto cada semana, una como cantidad y otra como nivel hasta el cual se completa el inventario. ¿Cuál espera usted que sea más fácil de aprender? ¿Por qué?
+
+Después de responder, haga la [comprobación de la lectura](../../app/index.html?semana=s07#lectura) en la app.
+
+::: {.referencias-lectura}
+**Fuentes.** Thorndike, E. L. (1911). *Animal Intelligence: Experimental Studies*. Macmillan. Reúne el estudio de 1898. Barto, A. G., Sutton, R. S. y Anderson, C. W. (1983). Neuronlike adaptive elements that can solve difficult learning control problems. *IEEE Transactions on Systems, Man, and Cybernetics*, 13(5), 834–846.
+:::
