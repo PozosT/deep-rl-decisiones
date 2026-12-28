@@ -3,7 +3,7 @@
 Material del curso de aprendizaje por refuerzo profundo aplicado. Departamento de Ingeniería
 Industrial, Universidad de los Andes.
 
-Las semanas 1 a 11 están completas. La semana 1 sirve de modelo para las demás.
+Las semanas 1 a 12 están completas. La semana 1 sirve de modelo para las demás.
 
 | Pieza | Dónde está |
 |---|---|
@@ -80,6 +80,8 @@ Las de la semana 9 leen `codigo/cifras_s09.json`, que se genera con `python codi
 Las de la semana 10 leen `codigo/cifras_s10.json`, que se genera con `python codigo/cifras_s10.py` en unos siete minutos con cuatro procesadores. `codigo/problema.py` tiene la iteración de valor, la simulación, DQN y DCL para cualquier problema pequeño, y `codigo/reposicion.py` y `codigo/mantenimiento.py` definen los dos de la semana.
 
 Las de la semana 11 leen `codigo/cifras_s11.json`, que se genera con `python codigo/cifras_s11.py` en unos veinte minutos con cuatro procesadores. `codigo/ambulancias.py` y `codigo/cartera.py` definen los dos problemas, `codigo/distribucion.py` tiene DQN distribucional y `codigo/problema.py`, PPO.
+
+Las de la semana 12 leen `codigo/cifras_s12.json`, que se genera con `python codigo/cifras_s12.py`. Entrenar las dieciséis redes toma cerca de una hora con cuatro procesadores, y evaluarlas unos veinte minutos. `codigo/planta.py` simula la planta y tiene las reglas, `codigo/reprogramar.py` el programa que calcula un plan en cada llegada, `codigo/grafo.py` la red de grafos con PPO y `codigo/fisher_thompson.py` el problema de la lectura.
 
 ## Registros de los estudiantes
 

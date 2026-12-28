@@ -23,6 +23,7 @@ qué sección del libro repasar. El número de intentos no tiene límite y no af
 | S09 · Uso de una política entrenada en la toma de decisiones | [3 preguntas](app/index.html?semana=s09#lectura) | [9 ejercicios](app/index.html?semana=s09#modelamiento) | [6 ejercicios](app/index.html?semana=s09#implementacion) |
 | S10 · Reposición con entrega demorada y mantenimiento de máquinas | [3 preguntas](app/index.html?semana=s10#lectura) | [9 ejercicios](app/index.html?semana=s10#modelamiento) | [6 ejercicios](app/index.html?semana=s10#implementacion) |
 | S11 · Despacho de ambulancias y rebalanceo de un portafolio | [3 preguntas](app/index.html?semana=s11#lectura) | [9 ejercicios](app/index.html?semana=s11#modelamiento) | [6 ejercicios](app/index.html?semana=s11#implementacion) |
+| S12 · Programación de la producción con llegada de trabajos | [3 preguntas](app/index.html?semana=s12#lectura) | [9 ejercicios](app/index.html?semana=s12#modelamiento) | [6 ejercicios](app/index.html?semana=s12#implementacion) |
 
 ## Su registro
 
@@ -32,5 +33,5 @@ archivo que descargó y continúe.
 
 ## Ejercicios a mano
 
-Cada semana trae además un bono opcional ([S01](semanas/s01/bono.qmd), [S02](semanas/s02/bono.qmd), [S03](semanas/s03/bono.qmd), [S04](semanas/s04/bono.qmd), [S05](semanas/s05/bono.qmd), [S06](semanas/s06/bono.qmd), [S07](semanas/s07/bono.qmd), [S08](semanas/s08/bono.qmd), [S09](semanas/s09/bono.qmd), [S10](semanas/s10/bono.qmd), [S11](semanas/s11/bono.qmd)) que se resuelve con lápiz y papel, y se
+Cada semana trae además un bono opcional ([S01](semanas/s01/bono.qmd), [S02](semanas/s02/bono.qmd), [S03](semanas/s03/bono.qmd), [S04](semanas/s04/bono.qmd), [S05](semanas/s05/bono.qmd), [S06](semanas/s06/bono.qmd), [S07](semanas/s07/bono.qmd), [S08](semanas/s08/bono.qmd), [S09](semanas/s09/bono.qmd), [S10](semanas/s10/bono.qmd), [S11](semanas/s11/bono.qmd), [S12](semanas/s12/bono.qmd)) que se resuelve con lápiz y papel, y se
 presenta en el horario de atención ante el monitor.

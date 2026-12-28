@@ -22,7 +22,7 @@ logística, finanzas, logística de salud y logística en desastres.
 | 9 | [Uso de una política entrenada en la toma de decisiones](semanas/s09/index.qmd) | Enunciado del taller 2 y tema de la aplicación real |
 | 10 | [Reposición con entrega demorada y mantenimiento de máquinas](semanas/s10/index.qmd) | Presentación de artículos |
 | 11 | [Despacho de ambulancias y rebalanceo de un portafolio](semanas/s11/index.qmd) | Presentación de artículos. Taller 2 listo para consulta |
-| 12 | Programación de la producción con llegada de trabajos | Sustentación del taller 2 |
+| 12 | [Programación de la producción con llegada de trabajos](semanas/s12/index.qmd) | Sustentación del taller 2 |
 | 13 | Ruteo de vehículos con demanda incierta | Presentación de artículos |
 | 14 | Distribución de ayuda después de un desastre | Presentación de artículos |
 | 15 | Trabajo en el proyecto durante la clase | |

@@ -193,6 +193,20 @@ website:
               href: semanas/s11/bono.qmd
             - text: "Diapositivas"
               href: semanas/s11/diapositivas.qmd
+        - section: "S12 · Programación de la producción"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s12/index.qmd
+            - text: "Lectura"
+              href: semanas/s12/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s12/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s12/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s12/diapositivas.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

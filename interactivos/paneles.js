@@ -542,6 +542,65 @@
     pintar();
   };
 
+  // 23. Diagrama de Gantt de una planta con varias reglas y con la red de grafos (semana 12).
+  paneles.planta = function (caja) {
+    const P = window.Aplicaciones12, op = { regla: "vence", semilla: 4, llegadas: .52 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
+    const reglas = { llegada: ["Primero la que llegó", P.reglas.llegada], corta: ["Primero la más corta", P.reglas.corta], vence: ["Primero la que vence", P.reglas.vence], urgencia: ["Índice de urgencia", P.reglas.urgencia(2)], red: ["Red de grafos", P.red] }, botones = {};
+    let espera, R; const calcula = () => { const O = P.ordenes(60, { semilla: op.semilla, llegadas: op.llegadas }); R = Object.fromEntries(Object.entries(reglas).map(([k, r]) => [k, P.simular(O, r[1])])); pintar(); };
+    Object.entries(reglas).forEach(([k, r]) => { botones[k] = boton(r[0], () => { op.regla = k; pintar(); }); });
+    caja.append(el("div", { class: "controles" }, [...Object.values(botones), deslizador("Órdenes por hora", .4, .6, .02, op.llegadas, v => { op.llegadas = v; clearTimeout(espera); espera = setTimeout(calcula, 80); }, v => num(v)), boton("Otras órdenes", () => { op.semilla++; calcula(); })]), g, lee);
+    function pintar() {
+      const r = R[op.regla], an = 760, x0 = 92, fin = 96, X = t => x0 + Math.min(t, fin) / fin * (an - x0 - 12), svg = lienzo(an, 330, "Órdenes en cada máquina durante cuatro días y costo con cada regla");
+      Object.entries(botones).forEach(([k, b]) => b.setAttribute("aria-pressed", k === op.regla));
+      P.MAQUINAS.forEach((m, i) => svg.append(s("text", { x: x0 - 8, y: 34 + i * 30, "text-anchor": "end", "font-size": 12.5, fill: "#1f2933" }, m), s("line", { x1: x0, x2: an - 12, y1: 44 + i * 30, y2: 44 + i * 30, stroke: "#e3e8ee" })));
+      r.plan.forEach(b => { if (b.desde >= fin) return; const o = r.O[b.orden], tarde = o.fin > o.vence + 1e-9, c = s("rect", { x: X(b.desde), y: 18 + b.m * 30, width: Math.max(X(b.hasta) - X(b.desde) - 1, 1), height: 24, fill: tarde ? ROJO : AZUL, opacity: { 1: .4, 2: .65, 4: .95 }[o.peso] }); c.append(s("title", {}, `Orden ${b.orden + 1}, ${P.TIPOS[o.tipo][0].toLowerCase()}, peso ${o.peso}. Plazo en la hora ${num(o.vence, 1)}, termina en la ${num(o.fin, 1)}`)); svg.append(c); if (X(b.hasta) - X(b.desde) > 17) { const n = s("text", { x: (X(b.desde) + X(b.hasta)) / 2, y: 34 + b.m * 30, "text-anchor": "middle", "font-size": 11, fill: o.peso === 1 ? "#1f2933" : "#fff" }, b.orden + 1); n.style.pointerEvents = "none"; svg.append(n); } });
+      for (let h = 0; h <= fin; h += 12) svg.append(s("text", { x: X(h), y: 184, "text-anchor": "middle", "font-size": 11.5, fill: GRIS }, h)); svg.append(s("text", { x: x0, y: 12, "font-size": 12, fill: "#1f2933" }, "Primeras 96 horas. En rojo, las órdenes que terminan tarde. El color es más fuerte si pesan más"));
+      const m = Math.max(...Object.values(R).map(x => x.costo), .1); Object.entries(reglas).forEach(([k, q], i) => { const y = 202 + i * 25, w = R[k].costo / m * (an - 330); svg.append(s("text", { x: 158, y: y + 13, "text-anchor": "end", "font-size": 12.5, "font-weight": k === op.regla ? 700 : 400, fill: "#1f2933" }, q[0]), s("rect", { x: 166, y, width: Math.max(w, 1), height: 18, fill: k === op.regla ? OCRE : "#9fb3c8" }), s("text", { x: 172 + w, y: y + 13, "font-size": 12, fill: "#1f2933" }, `${num(R[k].costo)}, ${num(100 * R[k].tarde, 0)} % tarde`)); });
+      g.replaceChildren(svg); lee.textContent = `Las barras de abajo comparan el costo por orden de las cinco maneras de decidir, con las mismas 60 órdenes. Con «${reglas[op.regla][0].toLowerCase()}» el costo es ${num(r.costo)} y termina tarde el ${num(100 * r.tarde, 0)} % de las órdenes. Una sola planta no permite escoger entre reglas parecidas. Pruebe con otras órdenes y cuente cuántas veces gana cada una.`;
+    }
+    calcula();
+  };
+
+  // 24. Recorrido de un camión por veinte fincas, parada por parada (semana 13).
+  paneles.ruta = function (caja) {
+    const P = window.Aplicaciones13, op = { modo: "red", semilla: 3, varia: .35, paso: 99 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), modos = { fija: "Ruta fija con los promedios", cuenta: "Un orden y la cuenta en cada parada", red: "Modelo de atención" }, botones = {}; let R, reg, espera;
+    Object.entries(modos).forEach(([k, t]) => { botones[k] = boton(t, () => { op.modo = k; op.paso = 99; pintar(); }); });
+    const parada = deslizador("Parada", 0, 30, 1, 30, v => { op.paso = v; pintar(true); });
+    caja.append(el("div", { class: "controles" }, [...Object.values(botones), parada, deslizador("Variación de la leche", 0, .6, .05, op.varia, v => { op.varia = v; clearTimeout(espera); espera = setTimeout(calcula, 60); }, v => num(v)), boton("Otra región", () => { op.semilla++; calcula(); })]), g, lee);
+    function calcula() { reg = P.region({ semilla: op.semilla, varia: op.varia || 1e-3 }); const { xy, m, q } = reg, D = P.distancias(xy); R = { fija: P.seguir(D, m, q, P.fija(P.ahorros(D, m))), cuenta: P.seguir(D, m, q, P.cuenta(P.ahorros(D, m, 1e9)[0])), red: P.seguir(D, m, q, P.red(xy, m)) }; op.paso = 99; pintar(); }
+    function pintar(mueve) {
+      const r = R[op.modo], n = r.pasos.length; if (!mueve) op.paso = parada.fijar(n, n); const k = Math.min(op.paso, n), an = 700, L = 430, X = p => 14 + p[0] / P.LADO * (L - 28), Y = p => 14 + (1 - p[1] / P.LADO) * (L - 28), svg = lienzo(an, L, "Mapa de las fincas y recorrido del camión"), C = [AZUL, OCRE, VERDE, "#7b4397", "#0f8b8d", "#8d5a2b", ROJO, GRIS]; let v = 0; const lleva = new Set();
+      Object.entries(botones).forEach(([q, b]) => b.setAttribute("aria-pressed", q === op.modo));
+      r.pasos.slice(0, k).forEach((p, i) => { const a = reg.xy[p.de], b = reg.xy[p.a]; svg.append(s("line", { x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), stroke: C[v % C.length], "stroke-width": i === k - 1 && k < n ? 4 : 2, "stroke-dasharray": p.a ? "none" : "6 4" })); if (!p.a) v++; lleva.add(p.a); });
+      const sig = r.pasos[k], prob = sig && sig.p;
+      reg.xy.forEach((c, i) => { if (prob && prob[i] > .01) svg.append(s("circle", { cx: X(c), cy: Y(c), r: 9 + 22 * Math.sqrt(prob[i]), fill: OCRE, opacity: .28 })); if (!i) { svg.append(s("rect", { x: X(c) - 8, y: Y(c) - 8, width: 16, height: 16, fill: "#1f2933" })); return; } const falla = r.pasos.slice(0, k).some(p => p.a === i && p.falla), z = s("circle", { cx: X(c), cy: Y(c), r: 4 + 22 * reg.m[i], fill: lleva.has(i) ? "#fff" : "#9fb3c8", stroke: falla ? ROJO : "#1f2933", "stroke-width": falla ? 3 : 1.2 }); z.append(s("title", {}, `Finca ${i}. En promedio ${num(100 * reg.m[i], 0)} % del camión, hoy ${num(100 * reg.q[i], 0)} %`)); svg.append(z, s("text", { x: X(c), y: Y(c) + 4, "text-anchor": "middle", "font-size": 10, fill: "#1f2933" }, i)); });
+      const texto = (y, t, f, neg) => svg.append(s("text", { x: L + 14, y, "font-size": 13, fill: f || "#1f2933", "font-weight": neg ? 700 : 400 }, t)), ult = r.pasos[k - 1], libre = ult ? (ult.a ? ult.espacio : 1) : 1;
+      texto(28, `Parada ${k} de ${n}`, null, true); texto(50, `${num(ult ? ult.km : 0, 0)} km recorridos`); texto(74, "Espacio en el camión"); svg.append(s("rect", { x: L + 14, y: 82, width: 210, height: 16, fill: "#e3e8ee" }), s("rect", { x: L + 14, y: 82, width: 210 * (1 - libre), height: 16, fill: AZUL })); texto(116, `Libre el ${num(100 * libre, 0)} %`, GRIS);
+      if (sig) texto(142, sig.a ? `Sigue la finca ${sig.a}` : "Vuelve a la planta", OCRE, true); if (prob) texto(162, `con probabilidad ${num(prob[sig.a])}`, OCRE);
+      texto(210, "Kilómetros hoy", null, true); const mx = Math.max(...Object.values(R).map(x => x.km)); Object.entries(modos).forEach(([q, t], i) => { const y = 232 + i * 46; texto(y, t, q === op.modo ? "#1f2933" : GRIS, q === op.modo); svg.append(s("rect", { x: L + 14, y: y + 6, width: 170 * R[q].km / mx, height: 14, fill: q === op.modo ? OCRE : "#9fb3c8" }), s("text", { x: L + 20 + 170 * R[q].km / mx, y: y + 18, "font-size": 12.5, fill: "#1f2933" }, num(R[q].km, 0))); });
+      texto(396, "Cuadro negro, la planta. Borde rojo,", GRIS); texto(412, "finca donde la leche no cupo", GRIS);
+      g.replaceChildren(svg); lee.textContent = `El camión fue ${r.vueltas} veces a la planta y en ${r.fallas} ${r.fallas === 1 ? "finca" : "fincas"} la leche no cupo.${op.modo === "red" ? " Mueva el control de paradas para ver, en ocre, la probabilidad que la red da a cada lugar." : ""} Cada color es un viaje. Un solo día no permite escoger entre dos métodos parecidos.`;
+    }
+    calcula();
+  };
+
+  // 25. Días sin ayuda de ocho municipios con cinco políticas (semana 14).
+  paneles.ayuda = function (caja) {
+    const P = window.Aplicaciones14, op = { modo: "peor", semilla: 2, factor: 1 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), modos = { proporcional: ["Según la población", P.reglas.proporcional], peor: ["El que lleva más días", P.reglas.peor], reserva: ["Reserva según la vía", P.reglas.reserva(1, 6)], valor: ["Aproximación del valor", P.valor], ppo: ["PPO", P.ppo] }, botones = {}; let R, espera;
+    Object.entries(modos).forEach(([k, m]) => { botones[k] = boton(m[0], () => { op.modo = k; pintar(); }); });
+    caja.append(el("div", { class: "controles" }, [...Object.values(botones), deslizador("Cierres de vías, frente a lo normal", 0, 2, .25, op.factor, v => { op.factor = v; clearTimeout(espera); espera = setTimeout(calcula, 60); }, v => num(v) + " veces"), boton("Otra emergencia", () => { op.semilla++; calcula(); })]), g, lee);
+    function calcula() { const E = P.emergencia(op.semilla, op.factor); R = Object.fromEntries(Object.entries(modos).map(([k, m]) => [k, P.simular(E, m[1])])); pintar(); }
+    function pintar() {
+      const r = R[op.modo], an = 760, x0 = 104, L = 17.6, F = 26, x1 = x0 + 30 * L + 8, svg = lienzo(an, 392, "Días sin ayuda de cada municipio en treinta días"); Object.entries(botones).forEach(([k, b]) => b.setAttribute("aria-pressed", k === op.modo));
+      const peor = Math.max(...Object.values(R).flatMap(q => q.costo.map((c, i) => c / P.GENTE[i])), 1); svg.append(s("text", { x: x1 + 4, y: 14, "font-size": 11.5, fill: "#1f2933" }, "Costo por mil"));
+      P.MUNICIPIOS.forEach((m, i) => { const y = 22 + i * F; svg.append(s("text", { x: x0 - 8, y: y + 16, "text-anchor": "end", "font-size": 12.5, fill: "#1f2933" }, `${m}, ${P.GENTE[i]}`)); r.dias.forEach((d, t) => { const k = Math.min(d.sin[i] / 6, 1), c = [[238, 243, 248], [192, 57, 43]].reduce((a, b) => a.map((z, j) => Math.round(z + (b[j] - z) * k))), q = s("rect", { x: x0 + t * L, y, width: L - 1.5, height: F - 3, fill: `rgb(${c})` }); q.append(s("title", {}, `${m}, día ${t + 1}. ${d.x[i]} cargas, ${num(d.sin[i], 1)} días sin ayuda, vía ${d.via[i] ? "abierta" : "cerrada"}`)); svg.append(q); if (!d.via[i]) svg.append(s("line", { x1: x0 + t * L, x2: x0 + (t + 1) * L - 1.5, y1: y + F - 5, y2: y + F - 5, stroke: "#1f2933", "stroke-width": 3 })); if (d.x[i]) { const n = s("text", { x: x0 + (t + .5) * L - 1, y: y + 15, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: AZUL }, d.x[i]); n.style.pointerEvents = "none"; svg.append(n); } }); const v = r.costo[i] / P.GENTE[i]; svg.append(s("rect", { x: x1 + 4, y: y + 3, width: Math.max(62 * v / peor, 1), height: F - 9, fill: ROJO, opacity: .75 }), s("text", { x: x1 + 9 + 62 * v / peor, y: y + 16, "font-size": 11.5, fill: "#1f2933" }, num(v, 0))); });
+      svg.append(s("text", { x: x0, y: 14, "font-size": 11.5, fill: "#1f2933" }, "Treinta días. El número son las cargas entregadas, el rojo los días sin ayuda y la línea negra una vía cerrada"));
+      const mx = Math.max(...Object.values(R).map(q => q.total), 1); Object.entries(modos).forEach(([k, m], i) => { const y = 246 + i * 28, w = 420 * R[k].total / mx; svg.append(s("text", { x: 174, y: y + 14, "text-anchor": "end", "font-size": 12.5, "font-weight": k === op.modo ? 700 : 400, fill: "#1f2933" }, m[0]), s("rect", { x: 182, y, width: Math.max(w, 1), height: 19, fill: k === op.modo ? OCRE : "#9fb3c8" }), s("text", { x: 188 + w, y: y + 14, "font-size": 12.5, fill: "#1f2933" }, num(R[k].total, 0))); });
+      const c = r.costo.map((v, i) => v / P.GENTE[i]), j = c.indexOf(Math.max(...c)); g.replaceChildren(svg); lee.textContent = `Con «${modos[op.modo][0].toLowerCase().replace("ppo", "PPO")}» el costo de esta emergencia es ${num(r.total, 0)}. El municipio que queda peor, por habitante, es ${P.MUNICIPIOS[j]}. Las barras de abajo comparan las cinco políticas con el mismo azar.`;
+    }
+    calcula();
+  };
+
   function montar() {
     document.querySelectorAll("[data-panel]").forEach(c => {
       if (c.dataset.listo || !paneles[c.dataset.panel]) return;

@@ -1,0 +1,468 @@
+---
+title: "Programación de la producción con llegada de trabajos"
+subtitle: "Deep RL para la toma de decisiones · Semana 12"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 12 · Programación de la producción con llegada de trabajos"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/red12.js"></script>
+    <script src="../../interactivos/aplicaciones12.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+from math import exp
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+import planta as pl
+plt.rcParams.update({"font.size": 12})
+d = json.load(open("../../codigo/cifras_s12.json")); R, PL, G, S, E, OT, AJ = d["reglas"], d["plan"], d["grafo"], d["sola"], d["elegida"], d["otras"], d["ajustadas"]; pc = lambda x, k=0: es(100 * x, k)
+flecha = lambda r: " → ".join(pl.MAQUINAS[m] for m in r); m100 = lambda k: float(np.mean(d["meses"][k][:100])); g100 = float(np.mean(E["meses"][:100]))
+```
+
+## Plan de la sesión
+
+Al terminar, usted formula un problema con decisiones en momentos irregulares, explica cómo una red de grafos admite cualquier número de órdenes y usa la red para mejorar una regla.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | La planta de empaques. Formulación y costo entre decisiones | 30 |
+| 2 | Reglas de prioridad y optimización repetida | 35 |
+| 3 | Red de grafos y PPO con descuento por hora | 40 |
+| 4 | Resultados, regla nueva y recomendación | 35 |
+| 5 | Sustentación del taller 2 y práctica en la app | 30 |
+
+Cada vez que una máquina queda libre hay que responder la misma pregunta. **¿Qué orden sigue?**
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2. En la parte 5 los grupos que no sustentan resuelven P2 y P4 de la app. Si el tiempo no alcanza, se recorta la lámina de otras condiciones.
+:::
+
+# 1. Planta de empaques
+
+## Tres órdenes y una máquina
+
+| Orden | Horas | Plazo | Peso |
+|:-:|:-:|:-:|:-:|
+| A | 5 | 9 | 4 |
+| B | 4 | 5 | 4 |
+| C | 3 | 8 | 2 |
+
+| Regla | Orden | Costo |
+|:------------|:-:|:-:|
+| Primero la que llegó primero | A, B, C | 24 |
+| Primero la más corta | C, B, A | 20 |
+| Primero la que vence antes | B, C, A | 12 |
+| La mejor de las seis posibles | B, A, C | 8 |
+
+::: {.caso}
+Pregunta 1 de la lectura. ¿Desde qué peso de la C conviene atenderla antes que la A?
+:::
+
+::: {.notes}
+Con B, A, C la C termina en 12 y cuesta 4w. Con B, C, A la A termina en 12 y cuesta 12. Conviene la C primero si w es mayor que 3.
+:::
+
+## Cinco productos y cinco máquinas
+
+```{python}
+Markdown("| Producto | Recorrido | Órdenes, en % |\n|:---|:------|:-:|\n" + "".join(f"| {n} | {flecha(r)} | {es(100 * p, 0)} |\n" for n, r, p in pl.TIPOS))
+```
+
+```{python}
+Markdown("| Máquina | " + " | ".join(pl.MAQUINAS) + " |\n|:---|" + ":-:|" * 5 + "\n| Ocupación, en % | " + " | ".join(pc(x) for x in d["carga"]) + " |")
+```
+
+- Llega una orden cada dos horas en promedio, y necesita ocho horas de trabajo.
+- El plazo está entre 1,5 y 4 veces las horas de trabajo.
+- Los pesos son 1, 2 y 4. Cada hora de atraso cuesta el peso.
+
+Hoy el jefe atiende primero **la que vence antes**.
+
+## Formulación
+
+| Elemento | Definición |
+|:---|:--------|
+| Estado | Las órdenes en la planta, con las máquinas que les faltan, sus horas, plazo y peso, y las horas que le quedan a cada máquina ocupada |
+| Decisión | Cuál de las órdenes que esperan la máquina libre comienza |
+| Incertidumbre | Las órdenes que llegan |
+| Transición | La orden ocupa la máquina, y el reloj avanza hasta que otra máquina libre tiene órdenes en espera |
+| Costo | El peso de cada orden atrasada por las horas que pasan |
+
+::: {.caso}
+A veces esperan 2 órdenes y a veces 20. ¿Cuántas salidas tendría que tener una red como la de la semana 6?
+:::
+
+::: {.notes}
+Tantas como el máximo de órdenes que pueda esperar, y además aprendería por separado qué hacer con la orden que está en la posición 1 y en la 7.
+:::
+
+## Costo entre dos decisiones
+
+Se decide en la hora 30 y otra vez en la hora 34. Hay dos órdenes que no terminan en ese intervalo.
+
+| Orden | Peso | Plazo | Horas atrasada entre la 30 y la 34 | Costo |
+|:-:|:-:|:-:|:-:|:-:|
+| 1 | 4 | 25 | 4 | 16 |
+| 2 | 1 | 32 | 2 | 2 |
+| | | | | **18** |
+
+Las cinco horas anteriores de la primera orden ya se cobraron. La suma de todos los intervalos es el atraso ponderado total.
+
+::: {.caso}
+Calcule el costo si la segunda decisión fuera en la hora 31.
+:::
+
+::: {.notes}
+4 × 1 + 0 = 4. Es la misma situación y el mismo estado al comienzo. Cambia el tiempo que transcurre, y por eso el descuento no puede ser fijo por decisión.
+:::
+
+# 2. Reglas y optimización
+
+## Índice de urgencia
+
+$$
+I = \frac{w}{h}\, \exp\!\left(-\frac{\max(\text{plazo} - t - r,\ 0)}{2{,}4\,k}\right)
+$$
+
+$w$ es el peso, $h$ las horas en la máquina y $r$ todas las horas que faltan. La **holgura** es plazo $- t - r$. Se atiende la orden de mayor índice [@vepsalainen1987].
+
+```{python}
+L = dict(A=(5, 9, 4), B=(4, 5, 4), C=(3, 8, 2)); I = lambda j, t: L[j][2] / L[j][0] * exp(-max(L[j][1] - t - L[j][0], 0) / 4.8)
+assert [round(I(j, 0), 2) for j in "ABC"] == [.35, .81, .24] and [round(I(j, 4), 2) for j in "AC"] == [.8, .54]
+Markdown("| Orden | Holgura en la hora 0 | Índice en la hora 0 | Holgura en la hora 4 | Índice en la hora 4 |\n|:-:|:-:|:-:|:-:|:-:|\n" + "".join(f"| {j} | {L[j][1] - L[j][0]} | " + (f"**{es(I(j, 0), 2)}**" if j == "B" else es(I(j, 0), 2)) + " | " + ("— | — |\n" if j == "B" else f"{max(L[j][1] - 4 - L[j][0], 0)} | " + (f"**{es(I(j, 4), 2)}**" if j == "A" else es(I(j, 4), 2)) + " |\n") for j in "ABC"))
+```
+
+Con $k = 2$ resulta B, A, C, que es la mejor secuencia.
+
+::: {.caso}
+¿Cuánto vale el índice de la A en la hora 0 si su plazo fuera 5? ¿Cambia la primera decisión?
+:::
+
+::: {.notes}
+La holgura es 0 y el índice es 0,80. La B sigue primero por muy poco, 0,81 contra 0,80.
+:::
+
+## Costo de las reglas en 200 plantas
+
+```{python}
+assert R["corta"]["tarde"] < R["urgencia"]["tarde"] and R["corta"]["costo"] > 2 * R["urgencia"]["costo"]
+nom = dict(llegada="Primero la que llegó a la máquina", corta="Primero la más corta", vence="Primero la que vence, regla de hoy", corta_peso="Menos horas por unidad de peso", urgencia="Índice de urgencia")
+Markdown("| Regla | Costo por orden | Órdenes atrasadas, en % | Costo en las plantas más congestionadas |\n|:---|:-:|:-:|:-:|\n" + "".join(f"| {t} | {es(R[k]['costo'], 2)} | {pc(R[k]['tarde'])} | {es(R[k]['cvar'], 1)} |\n" for k, t in nom.items()))
+```
+
+- El índice reduce el costo de la regla de hoy en `{python} pc(1 - R["urgencia"]["costo"] / R["vence"]["costo"])` %, y cabe en una hoja de cálculo.
+- La regla de la más corta deja **menos órdenes atrasadas** que el índice y cuesta más del doble.
+
+::: {.caso}
+La gerencia mide solo el porcentaje de órdenes a tiempo. ¿Qué regla escogería? ¿Qué cliente llamaría a quejarse?
+:::
+
+::: {.notes}
+La más corta. Se quejan los de las órdenes largas, que esperan sin límite.
+:::
+
+## Optimización cada vez que llega una orden
+
+El programa calcula un plan con las órdenes presentes, y lo descarta cuando llega otra.
+
+$$
+\min \sum_j w_j \max(F_j - \text{plazo}_j, 0)
+$$
+
+```{python}
+dp = PL["dif"]["urgencia"]; assert dp[2] < 0
+Markdown("| Manera de decidir, en las mismas 100 plantas | Costo por orden |\n|:---|:-:|\n" + "".join(f"| {t} | {es(v, 2)} |\n" for t, v in (("Regla de hoy", m100("vence")), ("Índice de urgencia", m100("urgencia")), ("Optimización en cada llegada", PL["costo"]))))
+```
+
+- El plan es óptimo en el `{python} pc(PL["optimo"])` % de los casos, y mejora el índice solo en `{python} es(-dp[0], 2)`.
+- Supone que **no llegará ninguna orden más**.
+
+::: {.caso}
+En la lectura, los planes D, E y E, D tenían costo cero. ¿Qué información necesita el programa para preferir el segundo?
+:::
+
+::: {.notes}
+Que puede llegar una orden urgente, con qué frecuencia y con qué plazo. La red lo aprende de la simulación.
+:::
+
+# 3. Red de grafos
+
+## Lo que se le pide a la red
+
+1. Que admita cualquier número de órdenes.
+2. Que una orden tenga el mismo puntaje sin importar su lugar en la lista.
+3. Que tenga en cuenta lo que pasa en las otras máquinas.
+
+::: {.definicion}
+**Red de grafos.** Hay un nodo por orden y uno por máquina. Una orden se une con la máquina que le toca y con la siguiente. En cada vuelta las máquinas suman lo que envían sus órdenes, y las órdenes reciben lo que tienen sus máquinas.
+:::
+
+Al final una red pequeña, **la misma para todas las órdenes**, da el puntaje de cada una.
+
+@zhang2020 y @park2021 usaron redes de este tipo para programar trabajos en máquinas.
+
+## Una vuelta de mensajes
+
+La impresión está libre y esperan la A y la B. Cada orden comienza con sus horas en la máquina actual.
+
+:::: {.columns}
+::: {.column width="52%"}
+| Orden | Horas | Actual | Siguiente |
+|:-:|:-:|:-:|:-:|
+| A | 2 | Impresión | Barnizado |
+| B | 3 | Impresión | Troquelado |
+| C | 6 | Barnizado | Troquelado |
+| D | 1 | Troquelado | Pegado |
+:::
+::: {.column width="48%"}
+| Máquina | Suma que recibe |
+|:-:|:-:|
+| Impresión | 2 + 3 = 5 |
+| Barnizado | 6 |
+| Troquelado | 1 |
+| Pegado | 0 |
+:::
+::::
+
+El puntaje es $-h - 0{,}3\,m$, donde $m$ es el número de la máquina **siguiente**.
+
+- A, $-2 - 0{,}3 \times 6 = -3{,}8$.
+- B, $-3 - 0{,}3 \times 1 = -3{,}3$. **Se escoge la B.**
+
+```{python}
+assert round(-2 - .3 * 6, 1) == -3.8 and round(-3 - .3, 1) == -3.3
+```
+
+::: {.caso}
+Llega otra orden de 4 horas al troquelado. Repita la cuenta.
+:::
+
+::: {.notes}
+El troquelado suma 5 y la B obtiene −3 − 1,5 = −4,5. Ahora se escoge la A.
+:::
+
+## Red de la clase
+
+```{python}
+from grafo import Red; npar = sum(p.numel() for n, p in Red().named_parameters() if not n.startswith("valor"))
+```
+
+| Parte | En el ejemplo | En la red |
+|:---|:----|:----|
+| Números por nodo | 1 | 48 |
+| Datos de una orden | Horas en la máquina | Ocho. Horas en la máquina, en la siguiente y en total, holgura en dos escalas, peso, horas por unidad de peso y tiempo que falta para que llegue |
+| Datos de una máquina | Ninguno | Las horas que le quedan y si es la que está libre |
+| Vueltas | 1 | 2 |
+| Coeficientes | Escogidos a mano | `{python} es(npar / 1000, 0)` mil, aprendidos |
+
+El número de parámetros no depende de cuántas órdenes haya.
+
+::: {.caso}
+¿Qué información recibe una orden en la segunda vuelta que no tenía en la primera?
+:::
+
+::: {.notes}
+Lo que ocurre dos máquinas más adelante, porque las órdenes que están en su máquina siguiente ya recibieron el número de la que sigue después.
+:::
+
+## Descuento por hora
+
+Una decisión puede ocurrir seis minutos después de la anterior o cinco horas después. Se descuenta el **tiempo**, y el número de decisiones deja de importar.
+
+$$
+\delta_i = c_i + e^{-\beta \tau_i}\, V(s_{i+1}) - V(s_i), \qquad \beta = 0{,}02
+$$
+
+**Ejemplo.** El intervalo de 4 horas costó 18. La red estima $V(s_{i+1}) = 40$ y $V(s_i) = 50$.
+
+$$
+\delta_i = 18 + e^{-0{,}08} \times 40 - 50 = 18 + 36{,}9 - 50 = 4{,}9
+$$
+
+El intervalo costó 4,9 más de lo que la red esperaba.
+
+```{python}
+assert round(exp(-.08) * 40, 1) == 36.9 and round(18 + exp(-.08) * 40 - 50, 1) == 4.9
+```
+
+Lo demás es el PPO de la semana 7. Son 920.000 decisiones, que tardan unos trece minutos en un procesador.
+
+::: {.caso}
+¿Cuál sería el error si el mismo costo hubiera ocurrido en seis minutos?
+:::
+
+::: {.notes}
+El factor es exp(−0,002) = 0,998 y el error es 18 + 39,9 − 50 = 7,9.
+:::
+
+# 4. Resultados y regla nueva
+
+## Entrenamiento con y sin mensajes
+
+```{python}
+fig, ax = plt.subplots(figsize=(11, 3.5)); x = d["marcas"]
+for v, c, t in ((S, OCRE, "Sin mensajes"), (G, AZUL, "Con mensajes")): m = np.array(v["curva"]); ax.plot(x, m.T, color=c, lw=.7, alpha=.35); ax.plot(x, np.median(m, 0), color=c, lw=2.4, label=t)
+u_ = float(pl.simular(pl.ordenes(60, 220, 777), pl.urgencia(AJ[0])).mean()); ax.axhline(u_, color=ROJO, ls="--", lw=1.2, label="Índice de urgencia"); ax.legend(frameon=False, fontsize=11)
+ax.set_xlabel("Rondas, cada una con 48 plantas y 64 decisiones"); ax.set_ylabel("Costo por orden"); ax.yaxis.set_major_formatter(lambda v_, _: es(v_, 1)); plt.tight_layout(); plt.show()
+```
+
+Ocho semillas de cada una, con 60 plantas de validación. En la red sin mensajes cada orden recibe su puntaje solo con sus propios datos.
+
+## Costo de cada manera de decidir
+
+```{python}
+rg = lambda v: f"{es(min(v['semillas']), 2)} a {es(max(v['semillas']), 2)}"; dg = G["dif"]["urgencia"]; gp = E["dif_plan"]; frac = (R["vence"]["costo"] - R["urgencia"]["costo"]) / (R["vence"]["costo"] - G["iqm"]); assert dg[2] < 0 and gp[2] < 0 and round(100 * frac) == 90
+Markdown("| Manera de decidir | Costo por orden | Entre semillas |\n|:---|:-:|:-:|\n" + "".join(f"| {a} | {b} | {c} |\n" for a, b, c in (("Regla de hoy", es(R["vence"]["costo"], 2), "—"), ("Índice de urgencia", es(R["urgencia"]["costo"], 2), "—"), ("Red sin mensajes", es(S["iqm"], 2), rg(S)), ("Red con mensajes", es(G["iqm"], 2), rg(G)))))
+```
+
+- La red mejora el índice en `{python} es(-dg[0], 2)` (IC 95 %, `{python} es(-dg[2], 2)` a `{python} es(-dg[1], 2)`), y las ocho semillas son mejores que él.
+- También es mejor que la optimización, por `{python} es(-gp[0], 2)` en las mismas 100 plantas.
+- El índice ya obtiene el **`{python} pc(frac)` %** de la mejora sobre la regla de hoy.
+
+::: {.caso}
+Un proveedor informa que su red «reduce a la mitad el costo de la planta». ¿Qué le preguntaría?
+:::
+
+::: {.notes}
+Contra qué se comparó. Es cierto frente a la regla de hoy. Frente a una fórmula que cabe en una hoja de cálculo la mejora es del 10 %.
+:::
+
+## Decisiones en una planta de 60 órdenes
+
+<div data-panel="planta"></div>
+
+## Decisiones en que la red se aparta del índice
+
+```{python}
+DF = list(d["diferencias"].values()); dis, re_, ru_ = np.mean([x["distinta"] for x in DF]), np.mean([x["red"] for x in DF], 0), np.mean([x["regla"] for x in DF], 0); PM = np.mean([x["por_maquina"] for x in DF], 0)
+assert all(x["red"][1] < x["regla"][1] and x["red"][2] > 0 > x["regla"][2] and x["red"][0] < x["regla"][0] for x in DF)
+Markdown("| Promedio de la orden escogida | Red | Índice |\n|:---|:-:|:-:|\n" + "".join(f"| {n} | {es(a, 1)} | {es(b, 1)} |\n" for n, a, b in zip(("Horas en la máquina", "Horas de trabajo que esperan en la máquina siguiente", "Holgura, en horas", "Peso"), re_, ru_)))
+```
+
+Se aparta en el `{python} pc(dis)` % de las decisiones, y en la impresión en el `{python} pc(PM[0])` %. Prefiere una orden
+
+- cuya máquina siguiente tiene **menos trabajo en espera**,
+- que todavía puede llegar a tiempo,
+- más corta, aunque pese menos.
+
+::: {.caso}
+¿Cuál de los tres puntos usa un dato que el índice no tiene?
+:::
+
+## Índice con la máquina siguiente
+
+$$
+I' = I \times e^{-c\, m / 10}, \qquad k = 3, \quad c = 1{,}5
+$$
+
+$m$ son las horas de trabajo que esperan en la máquina siguiente.
+
+| Orden | Índice $I$ | Horas en la siguiente | $I'$ |
+|:-:|:-:|:-:|:--:|
+| 1 | 0,50 | 12 | $0{,}50 \times e^{-1{,}8} = 0{,}08$ |
+| 2 | 0,50 | 2 | $0{,}50 \times e^{-0{,}3} = 0{,}37$ |
+
+```{python}
+cola = R["cola"]; fc = (R["vence"]["costo"] - cola["costo"]) / (R["vence"]["costo"] - G["iqm"]); assert AJ[1:] == [3, 1.5] and round(.5 * exp(-1.8), 2) == .08 and round(.5 * exp(-.3), 2) == .37 and round(100 * fc) == 95 and PL["dif"]["cola"][1] > 0
+Markdown(f"""| Regla de hoy | Índice | Optimización | **Índice con la máquina siguiente** | Red |
+|:-:|:-:|:-:|:-:|:-:|
+| {es(R["vence"]["costo"], 2)} | {es(R["urgencia"]["costo"], 2)} | {es(PL["costo"], 2)} | **{es(cola["costo"], 2)}** | {es(G["iqm"], 2)} |""")
+```
+
+La regla nueva obtiene el `{python} pc(fc)` % de la mejora de la red. La red mostró **qué dato le faltaba a la regla**.
+
+## Otras condiciones, sin entrenar de nuevo
+
+```{python}
+cnd = dict(base="Como en el entrenamiento", llegadas_45="Menos órdenes, 0,45 por hora", llegadas_56="Más órdenes, 0,56 por hora", plazo_corto="Plazos de 1,2 a 2,5 veces el trabajo", plazo_largo="Plazos de 2,5 a 6 veces el trabajo", planta_8="Planta de ocho máquinas"); md = {k: float(np.median(G["otras"][k])) for k in cnd}
+assert all(md[k] < OT[k]["cola"] for k in cnd if k != "planta_8") and md["planta_8"] > OT["planta_8"]["urgencia"]
+Markdown("| Condición | Regla de hoy | Índice | Con la máquina siguiente | Red |\n|:---|:-:|:-:|:-:|:-:|\n" + "".join(f"| {t} | {es(OT[k]['vence'], 2)} | {es(OT[k]['urgencia'], 2)} | {es(OT[k]['cola'], 2)} | {es(md[k], 2)} |\n" for k, t in cnd.items()))
+```
+
+- Si cambian la demanda o los plazos, el orden se conserva.
+- En la planta de ocho máquinas **la red es peor que las dos reglas**. Admite el tamaño, y no aprendió a decidir en él.
+
+::: {.caso}
+De 0,52 a 0,56 órdenes por hora el costo se duplica. ¿A quién le lleva usted esta tabla?
+:::
+
+::: {.notes}
+Al área comercial, que decide cuántas órdenes se aceptan y qué plazo se promete.
+:::
+
+## Atraso según el peso de la orden
+
+```{python}
+q_ = pl.ordenes(100, 220, 3); H = {n: pl.simular(q_, r) / q_.peso for n, r in (("hoy", pl.vence), ("cola", pl.urgencia_cola(3, 1.5)))}; hw = lambda n, w: H[n][q_.peso == w]
+Markdown("| Peso | Atraso medio hoy, en horas | Con la regla nueva | 1 % más atrasado hoy | Con la regla nueva |\n|:-:|:-:|:-:|:-:|:-:|\n" + "".join(f"| {w} | {es(hw('hoy', w).mean(), 1)} | {es(hw('cola', w).mean(), 1)} | {es(np.percentile(hw('hoy', w), 99), 0)} | {es(np.percentile(hw('cola', w), 99), 0)} |\n" for w in (1, 2, 4)))
+```
+
+La regla nueva casi elimina el atraso de los clientes de peso 4. Los de peso 1 esperan más que hoy, y algunos **más de tres días**.
+
+::: {.caso}
+¿Es un error de la regla? ¿Qué le propone a la empresa?
+:::
+
+::: {.notes}
+Es lo que pide el costo que se definió. La empresa puede aceptar la diferencia, cambiar los pesos o poner un límite de espera. Cualquier cambio se simula antes.
+:::
+
+## Recomendación para la planta
+
+```{python}
+Markdown(f"""| | |
+|:---|:--------|
+| **Política** | Atender la orden con mayor índice, con el factor de la máquina siguiente, $k = 3$ y $c = 1{{,}}5$ |
+| **Evidencia** | Costo por orden de {es(R["vence"]["costo"], 1)} a {es(cola["costo"], 1)}. Órdenes atrasadas de {pc(R["vence"]["tarde"])} % a {pc(cola["tarde"])} % |
+| **Qué empeora** | Los clientes de peso 1 esperan más |
+| **Alternativas** | La optimización cuesta más. La red baja otro {pc(1 - G["iqm"] / cola["costo"])} % y exige los datos de todas las máquinas |
+| **Etapas** | Dos semanas en paralelo, después la impresión y luego las otras cuatro |
+| **Margen** | El jefe se aparta por mantenimiento, falta de material o cancelación, y anota la razón |
+| **Vigilancia** | Atraso por orden, la más atrasada, y horas en espera en cada máquina |""")
+```
+
+::: {.caso}
+¿Por qué se comienza por la impresión?
+:::
+
+## Requisitos y límites
+
+- Hay que saber en todo momento qué hay en cada máquina y en cada cola.
+- Las duraciones se supusieron conocidas. Una máquina que se daña cambia la cola siguiente.
+- No se incluyó el tiempo de preparación entre productos. Si es grande, conviene agrupar órdenes parecidas.
+- No se permitió dejar una máquina libre para esperar una orden urgente.
+- Los pesos los fija la empresa. Si todas las órdenes son urgentes, el índice deja de distinguirlas.
+- El óptimo no se conoce. La red es la mejor de las políticas que se probaron.
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con la ficha completa y el plan de uso.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s12#modelamiento) y de [implementación](../../app/index.html?semana=s12#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- Para la semana 13, [lectura](../s13/lectura.qmd) sin IA.
+
+## Referencias
+
+El índice de urgencia es de @vepsalainen1987. El problema de la lectura lo resolvieron @carlier1989. Las redes de grafos para programar trabajos se estudian en @zhang2020 y @park2021.
+
+::: {#refs}
+:::

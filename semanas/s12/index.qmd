@@ -1,0 +1,31 @@
+---
+title: "S12 · Programación de la producción con llegada de trabajos"
+toc: false
+---
+
+Se programa una planta de empaques a la que llegan órdenes todo el tiempo. Cada vez que una máquina queda libre hay que escoger cuál orden sigue. El problema es demasiado grande para calcular la política óptima, y el número de órdenes cambia de una decisión a otra. Se entrena una red de grafos con PPO y se compara con reglas de prioridad y con un programa que optimiza de nuevo cada vez que llega una orden. El producto de la semana es una regla que la planta puede usar y la ficha que la respalda.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s12#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| Durante la semana | Sustentación oral del segundo taller, en el turno que asigne la profesora. Esta semana no hay presentación de artículos. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s12#modelamiento) y de [implementación](../../app/index.html?semana=s12#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 13 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Para leer más
+
+- Zhang, Song, Cao, Zhang, Tan y Chi (2020), [*Learning to dispatch for job shop scheduling via deep reinforcement learning*](https://arxiv.org/abs/2010.12367). Propone una red de grafos entrenada con PPO para programar trabajos en máquinas.
+- Vepsalainen y Morton (1987), [*Priority rules for job shops with weighted tardiness costs*](https://doi.org/10.1287/mnsc.33.8.1035). Es el origen de la regla de urgencia que se usa en la clase.
+
+## Al terminar la semana
+
+- Formular un problema en el que las decisiones ocurren en momentos irregulares y el costo se acumula por hora.
+- Explicar por qué un plan óptimo con las órdenes de hoy puede ser malo cuando llega otra.
+- Calcular a mano los mensajes de una red de grafos y decir por qué admite cualquier número de órdenes.
+- Entrenar PPO con un descuento que depende del tiempo.
+- Encontrar en qué decisiones la red se aparta de una regla y convertir esa diferencia en una regla mejor.
+- Decir con qué condiciones de la planta sirve la recomendación y cuándo hay que revisarla.

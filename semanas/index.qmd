@@ -19,5 +19,6 @@ diapositivas de la clase, ejercicios en la app y un bono a mano.
 | [S09](s09/index.qmd) | Uso de una política entrenada en la toma de decisiones | [Leer](s09/lectura.qmd) | [Abrir](s09/capitulo.qmd) | [Ver](s09/diapositivas.qmd) | [Resolver](s09/bono.qmd) |
 | [S10](s10/index.qmd) | Reposición con entrega demorada y mantenimiento de máquinas | [Leer](s10/lectura.qmd) | [Abrir](s10/capitulo.qmd) | [Ver](s10/diapositivas.qmd) | [Resolver](s10/bono.qmd) |
 | [S11](s11/index.qmd) | Despacho de ambulancias y rebalanceo de un portafolio | [Leer](s11/lectura.qmd) | [Abrir](s11/capitulo.qmd) | [Ver](s11/diapositivas.qmd) | [Resolver](s11/bono.qmd) |
+| [S12](s12/index.qmd) | Programación de la producción con llegada de trabajos | [Leer](s12/lectura.qmd) | [Abrir](s12/capitulo.qmd) | [Ver](s12/diapositivas.qmd) | [Resolver](s12/bono.qmd) |
 
 Las demás semanas se publican a medida que avanza el semestre.

@@ -10,6 +10,7 @@
 [data-panel] table { font-size: .93rem; border-collapse: collapse; color: #1f2933; }
 [data-panel] th, [data-panel] td { padding: .25rem .8rem .25rem 0; border-bottom: 1px solid #e3e8ee; text-align: left; color: #1f2933; }
 [data-panel] button { background: #f6f8fa; color: #1f2933; border: 1px solid #9aa5b1; border-radius: 5px; padding: .3rem .8rem; font-size: .95rem; cursor: pointer; }
+[data-panel] button[aria-pressed="true"] { background: #1f4e79; color: #fff; border-color: #1f4e79; }
 [data-panel] svg { font-family: inherit; display: block; }
 .reveal [data-panel] { font-size: 21px; padding: .5rem .9rem .3rem; margin: .3rem 0; }
 .reveal [data-panel] p { margin: .2rem 0; }

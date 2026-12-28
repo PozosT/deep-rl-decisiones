@@ -1,0 +1,43 @@
+---
+title: "Bono"
+subtitle: "S12 · Programación de la producción con llegada de trabajos"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Una máquina tiene tres órdenes, que llegaron en el orden de la tabla. El plazo se cuenta en horas desde ahora. Cada hora de atraso cuesta el peso de la orden.
+
+| Orden | Horas de trabajo | Plazo | Peso |
+|:-:|:-:|:-:|:-:|
+| A | 3 | 11 | 4 |
+| B | 6 | 3 | 1 |
+| C | 1 | 4 | 1 |
+
+a. Calcule el costo de atender primero la que llegó primero, primero la más corta y primero la que vence antes.
+b. Encuentre la secuencia de menor costo. Explique por qué no hace falta calcular las que terminan con la C.
+c. ¿Desde qué peso de la B conviene atenderla antes que la C?
+d. La máquina comenzó la mejor secuencia. En la hora 1 llega la orden D, que dura 2 horas, vence en la hora 4 y pesa 4. Quedan por atender A, B y D. Escriba la nueva secuencia y su costo. ¿Cuánto habría costado, como mínimo, el atraso de la D si la máquina hubiera comenzado con la B?
+
+## Ejercicio 2
+
+En una planta está libre la máquina de impresión. Esperan dos órdenes.
+
+| Orden | Horas en impresión | Máquina siguiente |
+|:-:|:-:|:-:|
+| A | 2 | Barnizado |
+| B | 3 | Laminado |
+
+En el barnizado hay órdenes que suman 4 horas y en el laminado, órdenes que suman 1 hora. Una red pequeña da a cada orden el puntaje $z = -h - a\,m$, donde $h$ son sus horas en impresión y $m$ es el mensaje que recibe de su máquina siguiente, que es la suma de las horas que hay en ella.
+
+a. Calcule los puntajes con $a = 0$ y con $a = 1/2$. ¿Qué orden escoge la red en cada caso? ¿Desde qué valor de $a$ cambia la decisión?
+b. Llegan tres órdenes más a la impresión. ¿Cuántos parámetros se agregan a la red? Explique por qué la misma red sirve para una planta con más órdenes.
+c. Durante el entrenamiento, la red daba a la B una probabilidad de 1/4 y ahora le da 1/2. La ventaja estimada de escoger la B es −3, y los valores son costos. Con un recorte de 0,2, ¿cuánto vale la pérdida de PPO para esta decisión? ¿Sigue aumentando la probabilidad de la B con esta muestra?
+d. El descuento por hora hace que un costo pese la mitad si ocurre 10 horas después. Entre esta decisión y la siguiente pasan 20 horas y se acumula un costo de 6. La red estima que desde la siguiente decisión el costo futuro es 20. Calcule el objetivo para el valor actual. ¿Cuánto daría si se aplicara un factor de 1/2 en cada decisión, sin mirar las horas?
