@@ -16,6 +16,7 @@ qué sección del libro repasar. El número de intentos no tiene límite y no af
 | S02 · Monte Carlo y Q-learning | [3 preguntas](app/index.html?semana=s02#lectura) | [9 ejercicios](app/index.html?semana=s02#modelamiento) | [5 ejercicios](app/index.html?semana=s02#implementacion) |
 | S03 · Redes neuronales | [3 preguntas](app/index.html?semana=s03#lectura) | [9 ejercicios](app/index.html?semana=s03#modelamiento) | [5 ejercicios](app/index.html?semana=s03#implementacion) |
 | S04 · Aproximación de la función de valor con redes | [3 preguntas](app/index.html?semana=s04#lectura) | [9 ejercicios](app/index.html?semana=s04#modelamiento) | [6 ejercicios](app/index.html?semana=s04#implementacion) |
+| S05 · Evaluación de políticas e incertidumbre | [3 preguntas](app/index.html?semana=s05#lectura) | [9 ejercicios](app/index.html?semana=s05#modelamiento) | [6 ejercicios](app/index.html?semana=s05#implementacion) |
 
 ## Su registro
 
@@ -25,5 +26,5 @@ archivo que descargó y continúe.
 
 ## Ejercicios a mano
 
-Cada semana trae además un bono opcional ([S01](semanas/s01/bono.qmd), [S02](semanas/s02/bono.qmd), [S03](semanas/s03/bono.qmd), [S04](semanas/s04/bono.qmd)) que se resuelve con lápiz y papel, y se
+Cada semana trae además un bono opcional ([S01](semanas/s01/bono.qmd), [S02](semanas/s02/bono.qmd), [S03](semanas/s03/bono.qmd), [S04](semanas/s04/bono.qmd), [S05](semanas/s05/bono.qmd)) que se resuelve con lápiz y papel, y se
 presenta en el horario de atención ante el monitor.

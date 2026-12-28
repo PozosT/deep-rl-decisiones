@@ -1,0 +1,429 @@
+---
+title: "Evaluación de políticas e incertidumbre"
+subtitle: "S05 · Capítulo"
+jupyter: python3
+number-sections: true
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/comparar.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+css: ../../interactivos/paneles.css
+---
+
+```{python}
+#| echo: false
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+from comparar import cvar, intervalo, media_intercuartilica, simular
+from unidad_camas import Unidad
+d = json.load(open("../../codigo/cifras_s05.json"))
+u = Unidad(); regla = u.reserva(1); red = np.array(d["red"])
+EX, C, CI, SEM, RI, MO = d["exacto"], d["comparacion"], d["cien"], d["semillas"], d["riesgo"], d["modelo"]
+iv = lambda t, k=2: f"{es(t[-2], k)} a {es(t[-1], k)}"
+sdc, sdi = C["sd_comunes"][1], C["sd_distintas"]; mejora = EX["regla"] - EX["red"]; PA = RI["partes"]
+```
+
+En la semana 4 se entrenaron veinte redes que aproximan $f(y,z)$, y su costo se calculó con las probabilidades de la unidad. Ese cálculo solo es posible porque la unidad tiene 121 estados. En los problemas de las semanas siguientes el costo de una política
+se conoce por simulación, y la simulación da un número distinto cada vez.
+
+Este capítulo responde una pregunta concreta. La unidad usa la regla de dejar una cama libre y tiene una red entrenada, la de la primera semilla de la semana 4. ¿Debe reemplazar la regla por la red? Para contestarla hay que calcular cuánto mejora el costo, con
+qué precisión se conoce esa mejora, qué ocurre en los meses malos y qué pasaría si las tasas de la unidad no fueran las supuestas. El análisis de la simulación sigue los capítulos 9 a 11 de @law2015, y el de las semillas, a @agarwal2021.
+
+Al terminar, usted puede comparar dos políticas, decir de dónde viene la incertidumbre de la comparación y escribir una recomendación de una página para quien decide.
+
+## Cuatro fuentes de incertidumbre {#fuentes}
+
+| Fuente | Pregunta | Cómo se calcula | Qué la reduce |
+|:--|:---|:---|:---|
+| Evaluación | ¿Cuánto del resultado se debe a los días que se simularon? | Réplicas, números comunes e intervalo de la diferencia | Simular más años |
+| Entrenamiento | ¿Se obtendría lo mismo al entrenar otra vez? | Varias semillas y remuestreo | Más semillas, o fijar la red que se usa |
+| Sistema | ¿Qué tan costoso puede ser un mes malo? | Distribución del costo y CVaR | Nada. Se decide cuánto riesgo se acepta |
+| Modelo | ¿Y si las tasas no son las supuestas? | Tasas sacadas de su distribución y casos extremos | Más registros de la unidad |
+
+El orden del capítulo es el de la tabla. Las cuatro se resumen al final en la [ficha de decisión](#ficha).
+
+## Costo simulado de una política {#costo-simulado}
+
+Se simula la regla durante un año y se promedia el costo de los 365 días. El resultado es una estimación del costo por día, que para la regla vale exactamente `{python} es(EX["regla"], 2)`. ¿Qué error tiene?
+
+La fórmula conocida, $s/\sqrt{n}$, supone observaciones independientes, y los días seguidos no lo son. Si hoy la unidad está llena y la lista es larga, mañana probablemente también. La correlación entre el costo de un día y el del siguiente es `{python} es(C["auto"][0], 2)`, y la de un día con el quinto siguiente
+todavía es `{python} es(C["auto"][4], 2)`. Con $s =$ `{python} es(C["sd_dia"], 1)` y $n = 365$, la fórmula da `{python} es(C["sd_dia"] / 365**.5, 2)`. La desviación de los promedios anuales, medida con 4.000 años simulados, es `{python} es(C["sd_anual"][0], 2)`. Usar los días como si fueran independientes hace ver el resultado más preciso de lo que es.
+
+```{python}
+#| echo: false
+assert round(C["sd_dia"] / 365**.5, 2) == .34 and round(C["sd_anual"][0], 2) == .50 and all(a > b for a, b in zip(C["auto"], C["auto"][1:]))
+```
+
+La solución es cambiar la unidad de análisis. Cada año simulado es una **réplica**, con sus propios números aleatorios, y produce un solo dato, que es su costo promedio. Los años sí son independientes. Con $n$ réplicas $Y_1, \dots, Y_n$, media $\bar Y$ y desviación estándar $s$, el intervalo de confianza del 95 % es
+
+$$
+\bar Y \;\pm\; t_{n-1}\,\frac{s}{\sqrt n},
+$$ {#eq-intervalo}
+
+donde $t_{n-1}$ es el percentil 97,5 de la distribución $t$ con $n-1$ grados de libertad. Vale 2,78 con cinco réplicas, 2,26 con diez y 1,98 con cien. El 95 % se refiere al procedimiento. Si se repite muchas veces la simulación completa, cerca del 95 % de los intervalos contiene el costo verdadero.
+
+### Días iniciales {#inicio}
+
+El costo de los primeros días depende del estado en que empieza la simulación. Si la unidad empieza vacía, el costo esperado del quinto día es `{python} es(d["transitorio"][4], 2)`, la mitad del costo de largo plazo, y el del día 30 es `{python} es(d["transitorio"][29], 2)`. Aquí se simulan 30 días antes de empezar a registrar, y cada año tiene 365 días después
+de esos 30. La duración se escoge con una gráfica del costo promedio por día sobre muchas réplicas, y se descartan los días anteriores al punto en que deja de subir.
+
+```{python}
+#| echo: false
+assert .95 < d["transitorio"][4] < 1.0 and abs(d["transitorio"][29] - EX["regla"]) < .005
+```
+
+## Comparación con números comunes {#numeros-comunes}
+
+Para comparar la regla con la red interesa la diferencia de los costos anuales, $D = Y^{\text{regla}} - Y^{\text{red}}$. Es positiva cuando la red cuesta menos. Su varianza es
+
+$$
+\operatorname{Var}(D) = \operatorname{Var}(Y^{\text{regla}}) + \operatorname{Var}(Y^{\text{red}}) - 2\operatorname{Cov}(Y^{\text{regla}}, Y^{\text{red}}).
+$$ {#eq-varianza}
+
+Si cada política se simula con sus propias llegadas, la covarianza es cero y las dos varianzas se suman. Si las dos reciben las mismas urgencias, los mismos programados y las mismas altas, un año con muchas urgencias es costoso para las dos, la covarianza es positiva y la varianza de la diferencia baja. El método se llama
+**números aleatorios comunes** (*common random numbers*). Es la idea que @student1923 expresó para los cultivos, según la cual el diseño de un experimento consiste en buena parte en lograr que esa correlación sea lo más alta posible.
+
+### Cálculo con cinco años {#cinco-anos}
+
+```{python}
+#| echo: false
+R, N = np.array(CI["anos"])[:2, :5].round(2); E = (R - N).round(2); jj = intervalo(E); eI = (R.var(ddof=1) / 5 + N.var(ddof=1) / 5)**.5
+assert [es(x, 2) for x in E] == ["0,10", "0,17", "0,19", "−0,08", "−0,05"] and round(((E - .066)**2).sum(), 4) == .0621 and round(E.std(ddof=1), 3) == .125 and (round(jj[1], 2), round(jj[2], 2)) == (-.09, .22)
+assert round(eI, 2) == .26 and round(2.306 * eI, 2) == .60 and round(R.mean(), 2) == 1.82 and round(N.mean(), 2) == 1.75
+```
+
+| Año | 1 | 2 | 3 | 4 | 5 | Media | Desviación |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Regla | 1,86 | 1,78 | 1,86 | 1,22 | 2,38 | 1,82 | `{python} es(R.std(ddof=1), 2)` |
+| Red | 1,76 | 1,61 | 1,67 | 1,30 | 2,43 | 1,75 | `{python} es(N.std(ddof=1), 2)` |
+| Mejora $D$ | 0,10 | 0,17 | 0,19 | −0,08 | −0,05 | 0,066 | 0,125 |
+
+La media de las diferencias es 0,066. Las desviaciones respecto de ella son 0,034, 0,104, 0,124, −0,146 y −0,116, sus cuadrados suman 0,0621, y $s = \sqrt{0{,}0621/4} = 0{,}125$. El intervalo es
+
+$$
+0{,}066 \pm 2{,}776 \times \frac{0{,}125}{\sqrt 5} = 0{,}066 \pm 0{,}155, \qquad \text{de } -0{,}09 \text{ a } 0{,}22 .
+$$
+
+Si se ignora que los años son los mismos y se comparan las dos filas como grupos separados, el error de la diferencia es 0,26 y el intervalo es $0{,}066 \pm 0{,}60$. Los datos no cambiaron. Cambió el cálculo, y el segundo desperdicia la información de que los dos años malos y los dos años buenos coinciden.
+
+### Sincronización {#sincronizacion}
+
+Usar la misma semilla no basta para que las dos políticas reciban lo mismo. Si el programa saca un número aleatorio por cada paciente que está en cama y las dos políticas tienen distinto número de pacientes, desde el primer día gastan distinta cantidad de números y dejan de estar coordinadas. Cada número tiene que tener un destino fijo. En `codigo/comparar.py`, cada día se sacan las
+urgencias, los programados y **diez** números para las altas, uno por cama, aunque haya camas vacías.
+
+```python
+urgencias, nuevos = rng.poisson(urg, forma), rng.poisson(prog, forma)
+sale = rng.random((*forma, CAMAS)) < alta        # un número por cama, ocupada o no
+```
+
+La comparación completa con cien años es la siguiente.
+
+```{python}
+from comparar import simular, intervalo
+
+costos = simular([regla, red], anos=100, semilla=5)        # (política, año, día)
+anual = costos.mean(axis=2)
+mejora_anual = anual[0] - anual[1]
+print("Mejora por día: %.3f, intervalo de %.3f a %.3f" % intervalo(mejora_anual))
+```
+
+```{python}
+#| echo: false
+assert np.allclose(intervalo(mejora_anual), CI["red"], atol=2e-4) and CI["red"][1] < mejora < CI["red"][2] and CI["red"][1] > .05
+```
+
+El valor exacto, `{python} es(mejora, 3)`, está dentro del intervalo. En un problema grande ese valor no se conoce, y el intervalo es toda la información disponible.
+
+### Años que hay que simular {#anos-necesarios}
+
+Para que el intervalo mida $\pm h$ se necesitan cerca de
+
+$$
+n = \left(\frac{1{,}96\; s_D}{h}\right)^2
+$$ {#eq-anos}
+
+réplicas, donde $s_D$ es la desviación de la diferencia, que se estima con unas pocas réplicas de prueba.
+
+```{python}
+#| echo: false
+ncom, ndis = (1.96 * round(sdc, 3) / .02)**2, (1.96 * round(sdi, 3) / .02)**2
+mil = lambda x: f"{x:,.0f}".replace(",", ".")
+assert round(sdc, 2) == .12 and round(sdi, 2) == .70 and 31 < ndis / ncom < 33
+```
+
+| Simulación | $s_D$ | Años para $\pm 0{,}02$ | Años en que la red cuesta más que la regla |
+|:--|:-:|:-:|:-:|
+| Llegadas distintas | `{python} es(sdi, 2)` | `{python} mil(ndis)` | `{python} es(100 * C["peor_distintas"], 0)` % |
+| Llegadas comunes | `{python} es(sdc, 2)` | `{python} mil(ncom)` | `{python} es(100 * C["peor_comunes"][1], 0)` % |
+
+La última columna tiene una consecuencia práctica. Si la unidad opera un año con la regla, el siguiente con la red, y compara los dos costos, está en la primera fila. La red es mejor en promedio, y aun así costaría más que la regla en el `{python} es(100 * C["peor_distintas"], 0)` % de los casos. Un piloto de un año de este tipo no permite saber cuál política es mejor.
+
+<div data-panel="comparar"></div>
+
+Con llegadas distintas y pocos años, la mayoría de los experimentos no permiten concluir nada. Al marcar la casilla los intervalos se acortan, y el centro no cambia de lugar.
+
+## Selección y prueba con escenarios distintos {#seleccion}
+
+```{python}
+#| echo: false
+SE = d["seleccion"]; s4 = d["s04"]; REG = EX["regla"]
+cu = lambda x: int((np.array(x) < REG).sum()); md_ = lambda x: es(float(np.median(x)), 2)
+assert all(SE[k]["simulada"] > SE[k]["exacta"] for k in SE)
+```
+
+Los números comunes sirven también para escoger entre muchas políticas. En la semana 4, de cada entrenamiento se guardaron 20 redes y se escogió la de menor costo en diez años simulados. Esta tabla repite la selección con llegadas distintas para cada red.
+
+| Red | Costo de la escogida, llegadas distintas | Llegadas comunes | Mejoran la regla, distintas | Comunes |
+|:--|:-:|:-:|:-:|:-:|
+| Once salidas y memoria | `{python} md_(s4["memoria"]["distintas"])` | `{python} md_(s4["memoria"]["comunes"])` | `{python} str(cu(s4["memoria"]["distintas"]))` de 20 | `{python} str(cu(s4["memoria"]["comunes"]))` de 20 |
+| $f(y,z)$ y memoria | `{python} md_(s4["posdecision"]["distintas"])` | `{python} md_(s4["posdecision"]["comunes"])` | `{python} str(cu(s4["posdecision"]["distintas"]))` de 20 | `{python} str(cu(s4["posdecision"]["comunes"]))` de 20 |
+
+: Mediana del costo exacto de la red escogida. El entrenamiento es el mismo en las dos columnas. {.striped}
+
+El costo con que se escoge no se puede informar como resultado. Se tomaron las 20 redes de once salidas, se simularon $n$ años con llegadas comunes, se escogió la de mayor mejora frente a la regla y se comparó esa mejora con la exacta.
+
+| Años simulados para escoger | 1 | 5 | 20 |
+|:--|:-:|:-:|:-:|
+| Mejora simulada de la escogida | `{python} es(SE["1"]["simulada"], 3)` | `{python} es(SE["5"]["simulada"], 3)` | `{python} es(SE["20"]["simulada"], 3)` |
+| Mejora exacta de la escogida | `{python} es(SE["1"]["exacta"], 3)` | `{python} es(SE["5"]["exacta"], 3)` | `{python} es(SE["20"]["exacta"], 3)` |
+
+La mejora simulada siempre es mayor, porque el máximo de 20 números con error tiende a tener un error positivo. Por eso se usan tres grupos de semillas que no se mezclan, que cumplen el papel de los datos de entrenamiento, de validación y de prueba de la semana 3.
+
+| Escenarios | Para qué se usan |
+|:--|:-----|
+| De entrenamiento | Ajustar los parámetros de la red |
+| De selección | Escoger la red guardada, la tasa o el tamaño |
+| De prueba | Calcular el intervalo que se informa. Se usan una sola vez |
+
+## Semillas de entrenamiento {#semillas}
+
+El intervalo de `{python} iv(CI["red"])` describe una red, la de la primera semilla. Con más años simulados se vuelve tan corto como se quiera, y sigue describiendo solo esa red. Si se pregunta si el **método** produce buenas redes, la réplica es el entrenamiento completo, y cada semilla da un dato.
+
+```{python}
+#| echo: false
+#| fig-cap: "Costo exacto por día de la red escogida en cada una de 20 semillas. La barra es la media intercuartílica con su intervalo del 95 %."
+fig, ax = plt.subplots(figsize=(8.6, 2.7)); rg = np.random.default_rng(1)
+for y, (k, t, col) in enumerate((("red", "Red $f(y,z)$", AZUL), ("once", "Red de once\nsalidas", OCRE))):
+    x = np.array(SEM[k]["costo"]); ax.scatter(x, y + rg.uniform(-.16, .16, 20), color=col, alpha=.55, s=26, lw=0)
+    ax.plot(SEM[k]["intervalo"], [y + .32] * 2, color=col, lw=4); ax.plot(SEM[k]["iqm"], y + .32, "o", color="white", mec=col, ms=7, mew=2)
+ax.axvline(REG, color="#5b6b7a", ls="--", lw=1.4); ax.text(REG + .001, 1.62, "Regla de una cama", color="#5b6b7a", fontsize=9)
+ax.set_yticks([0, 1], ["Red $f(y,z)$", "Red de once\nsalidas"]); ax.set_ylim(-.4, 1.75); ax.tick_params(axis="y", length=0); ax.spines["left"].set_visible(False)
+ax.xaxis.set_major_formatter(lambda v, _: es(v, 2)); ax.set_xlabel("Costo por día"); plt.tight_layout(); plt.show()
+o = SEM["once"]; assert o["mejoran"] == 12 and SEM["red"]["mejoran"] == 20
+```
+
+Las veinte redes $f(y,z)$ mejoran la regla. De las de once salidas la mejoran doce. Quien entrena una sola red de once salidas concluye que el método sirve o que no sirve según la semilla que le tocó.
+
+@henderson2018 mostraron que cinco semillas tampoco son suficientes. Con las de la figura se puede hacer la misma prueba. Al escoger cinco al azar entre las veinte, el promedio del grupo va de `{python} es(o["grupo5"][1], 2)` a `{python} es(o["grupo5"][2], 2)` en el 90 % de los casos, y en el `{python} es(100 * o["grupo5_mejora"], 0)` % es menor que el de la regla.
+
+### Media intercuartílica y remuestreo {#remuestreo}
+
+Con pocas semillas, una corrida que falla por completo cambia mucho el promedio. @agarwal2021 recomiendan la **media intercuartílica** (*interquartile mean*), que es el promedio de la mitad central de los datos. Se ordenan, se descarta el 25 % más bajo y el 25 % más alto, y se promedian los demás.
+
+**Ejemplo.** Ocho semillas dan costos de 1,8, 1,9, 1,9, 2,0, 2,0, 2,1, 2,3 y 6,0. La media es 2,5, y siete de las ocho semillas están por debajo. Al quitar dos de cada extremo quedan 1,9, 2,0, 2,0 y 2,1, con promedio 2,0. La corrida de 6,0 no se oculta. Se informa aparte, porque indica con qué frecuencia el entrenamiento falla.
+
+```{python}
+#| echo: false
+z = [1.8, 1.9, 1.9, 2.0, 2.0, 2.1, 2.3, 6.0]; assert abs(np.mean(z) - 2.5) < 1e-9 and abs(media_intercuartilica(z) - 2.0) < 1e-9
+```
+
+La @eq-intervalo no se aplica a esta medida. El intervalo se calcula por **remuestreo** (*bootstrap*). Se sacan 20 semillas con reemplazo de las 20 observadas, se calcula la media intercuartílica de esa muestra, se repite miles de veces, y se toman los percentiles 2,5 y 97,5.
+
+```{python}
+rng = np.random.default_rng(0)
+x = np.array(d["semillas"]["once"]["costo"])
+medias = [media_intercuartilica(x[rng.integers(20, size=20)]) for _ in range(5000)]
+print(np.quantile(medias, [0.025, 0.975]).round(3))
+```
+
+Para la red de once salidas el intervalo va de `{python} iv(o["intervalo"])`, y la regla cuesta `{python} es(REG, 2)`. No se puede afirmar que el método mejore la regla. Para la red $f(y,z)$ va de `{python} iv(SEM["red"]["intervalo"])`.
+
+```{python}
+#| echo: false
+assert o["intervalo"][0] < REG < o["intervalo"][1] and SEM["red"]["intervalo"][1] < REG
+```
+
+### Cuál de las dos preguntas interesa {#que-pregunta}
+
+Depende de lo que se vaya a hacer.
+
+| Situación | Lo que se evalúa | Réplica |
+|:----|:---|:--|
+| La unidad va a usar esta red, sin volver a entrenarla | La red | Un año simulado |
+| La unidad va a entrenar una red nueva cada trimestre | El método | Una semilla de entrenamiento |
+| Un artículo propone un algoritmo | El método, en varios problemas | Una semilla en cada problema |
+
+Para la decisión de este capítulo la réplica es el año, porque la red está fija. Si después se reentrena, la mejora esperada va de `{python} es(REG - max(SEM["red"]["costo"]), 2)` a `{python} es(REG - min(SEM["red"]["costo"]), 2)` según la semilla, y la red nueva se debe comparar otra vez antes de usarla.
+
+## Riesgo de los meses costosos {#riesgo}
+
+La red cuesta menos en promedio. A la dirección le interesa también qué ocurre en los meses malos, cuando se remiten urgencias y la lista se llena. Se simulan 20.000 años y se calcula el costo de cada mes de 30 días.
+
+El **valor en riesgo** (*value at risk*, VaR) al 95 % es el percentil 95 del costo. Solo uno de cada veinte meses cuesta más. No dice cuánto más. El **valor en riesgo condicional** (*conditional value at risk*, CVaR) al 95 % es el promedio del 5 % de los meses más costosos.
+
+**Ejemplo.** En veinte meses los costos, de mayor a menor, empiezan en 210, 160, 140, 120. El 10 % de los meses son dos, así que el CVaR al 90 % es $(210 + 160)/2 = 185$. El CVaR al 95 % es 210, el promedio de un solo mes. Con veinte datos esa cifra depende de un único mes, y no se debe usar para decidir.
+
+Si $n(1-\nu)$ no es entero, donde $\nu$ es el nivel, el último mes se cuenta en la fracción que falta. Es la definición que resulta de la fórmula de @rockafellar2000,
+
+$$
+\operatorname{CVaR}_\nu(Y) = \min_{c} \; \Big\{ c + \frac{1}{1-\nu}\,\operatorname{E}\big[\max(Y - c, 0)\big] \Big\} .
+$$ {#eq-cvar}
+
+El mínimo se alcanza cuando $c$ es el VaR. La fórmula permite incluir el CVaR en un modelo de optimización, y se vuelve a usar en los problemas de finanzas.
+
+```{python}
+#| echo: false
+k = {"Regla de una cama": 0, "Red $f(y,z)$": 1, "Red de once salidas": 2, "Dejar dos camas libres": 5}
+md = "| Política | Media de un mes | Percentil 95 | CVaR al 95 % |\n|:---|:-:|:-:|:-:|\n"
+for n, i in k.items(): md += f"| {n} | {es(RI['media'][i], 1)} | {es(RI['q95'][i], 0)} | {es(RI['cvar'][i], 1)} |\n"
+dc, ec = RI["cvar"][1] - RI["cvar"][0], RI["dif_error"]; assert 2 < dc < 3 and ec < .2 and RI["q95"][0] == RI["q95"][1]
+Markdown(md + "\n: Costo de un mes de 30 días, con 240.000 meses simulados y llegadas comunes. {.striped}")
+```
+
+La red reduce el costo medio de un mes en `{python} es(RI["media"][0] - RI["media"][1], 1)` y aumenta el de los meses más costosos en `{python} es(dc, 1)`, con un error de `{python} es(ec, 1)`. El percentil 95 es el mismo con las dos y no muestra la diferencia. La causa se busca en los estados en que las dos políticas difieren. En unos la red admite un paciente menos que la regla, y en otros uno más. Si se conservan solo los
+primeros cambios, el costo medio baja en `{python} es(PA[0][0] - PA[1][0], 1)` y el CVaR sube en `{python} es(PA[1][1] - PA[0][1], 1)`. Si se conservan solo los segundos, la media casi no cambia y el CVaR sube en `{python} es(PA[2][1] - PA[0][1], 1)`. La mejora y la mayor parte del riesgo vienen de admitir menos. La lista amanece un poco más larga, y en un mes con muchas
+llegadas se rechazan más pacientes programados. Con dos camas siempre libres ese efecto es mucho mayor.
+
+```{python}
+#| echo: false
+assert PA[0][0] - PA[1][0] > 2 and abs(PA[0][0] - PA[2][0]) < .3 and PA[1][1] - PA[0][1] > PA[2][1] - PA[0][1] > 0
+```
+
+<div data-panel="riesgo"></div>
+
+El CVaR necesita más simulación que la media, porque usa solo una parte de los datos. Con los cien años de la sección anterior se obtiene `{python} es(CI["cvar"][0], 0)` para la regla, y con 20.000 años, `{python} es(RI["cvar"][0], 0)`. Si aumentar `{python} es(dc, 1)` el costo de los peores meses es aceptable no lo resuelve la simulación. Quien decide debe
+fijar la tolerancia antes de ver los resultados.
+
+## Incertidumbre de las tasas {#modelo}
+
+El simulador usa una urgencia por día, dos programados y una probabilidad de alta de 0,4. Suponga que esas cifras vienen de 90 días de registros, con 90 urgencias, 180 programados y 260 altas en 650 días de hospitalización. Con otros 90 días se habrían obtenido otras cifras.
+
+La incertidumbre sobre una tasa se describe con una distribución. Si se observan $k$ llegadas de Poisson en $n$ días, una distribución razonable para la tasa es la gama con media $k/n$ y desviación $\sqrt k/n$. Para una probabilidad con $k$ casos en $n$ se usa la beta con media $k/n$. Son las distribuciones posteriores que resultan cuando no se tiene información previa.
+
+| Tasa | Observado | Media | Desviación |
+|:--|:--|:-:|:-:|
+| Urgencias por día | 90 en 90 días | 1,00 | $\sqrt{90}/90 = 0{,}11$ |
+| Programados por día | 180 en 90 días | 2,00 | $\sqrt{180}/90 = 0{,}15$ |
+| Probabilidad de alta | 260 en 650 | 0,40 | $\sqrt{0{,}4 \times 0{,}6/650} = 0{,}02$ |
+
+Se sacan mil combinaciones de tasas, y con cada una se calcula el costo de las dos políticas. Las políticas no cambian. La red sigue siendo la que se entrenó con las tasas originales.
+
+```{python}
+#| echo: false
+#| fig-cap: "Mejora de la red frente a la regla con mil combinaciones de tasas compatibles con 90 días de registros. Cada punto es una combinación, y el color indica cuál de las dos políticas cuesta menos."
+m9 = MO["90"]; D = np.array(m9["mejora"]); fig, ax = plt.subplots(1, 2, figsize=(9.4, 3.5), gridspec_kw=dict(width_ratios=[1.15, 1]))
+b = np.arange(-.3, .24, .02); ax[0].hist(D[D > 0], bins=b, color=AZUL, alpha=.85); ax[0].hist(D[D <= 0], bins=b, color=ROJO, alpha=.85); ax[0].set_xlim(-.3, .23); ax[0].set_xlabel("Mejora por día"); ax[0].set_ylabel("Combinaciones"); coma(ax[0])
+ax[0].text(-.29, 110, "La red cuesta\nmenos", color=AZUL, weight="bold", fontsize=9.5); ax[0].text(-.29, 60, "La regla cuesta\nmenos", color=ROJO, weight="bold", fontsize=9.5)
+ax[1].scatter(m9["prog"], m9["alta"], c=np.where(D > 0, AZUL, ROJO), s=9, alpha=.6, lw=0); ax[1].set_xlabel("Programados por día"); ax[1].set_ylabel("Probabilidad de alta"); coma(ax[1]); ax[1].yaxis.set_major_formatter(lambda v, _: es(v, 2))
+plt.tight_layout(); plt.show()
+```
+
+La mejora va de `{python} iv(m9["rango"])` en el 95 % de las combinaciones. En el `{python} es(100 * m9["positiva"], 0)` % la red cuesta menos que la regla. Las combinaciones en que cuesta más se concentran donde llegan más programados y las altas son más lentas. Con la unidad más llena, reservar la cama vale más, y la red aprendió a usarla en una unidad que se desocupaba más rápido.
+
+La varianza total de la mejora de un año se separa en dos partes,
+
+$$
+\operatorname{Var}(D) = \underbrace{\operatorname{E}\big[\operatorname{Var}(D \mid \text{tasas})\big]}_{\text{años simulados}} + \underbrace{\operatorname{Var}\big(\operatorname{E}[D \mid \text{tasas}]\big)}_{\text{tasas desconocidas}} .
+$$ {#eq-total}
+
+Al promediar $n$ años con las mismas tasas la primera parte se divide entre $n$, y la segunda no cambia. Con cien años, la desviación por la simulación es $0{,}12/\sqrt{100} = 0{,}012$ y la de las tasas es `{python} es(m9["sd"], 3)`. Simular más no mejora la decisión. Registrar más días sí.
+
+```{python}
+#| echo: false
+md = "| Días de registros | Mejora, intervalo del 95 % | Probabilidad de que la red cueste menos | Probabilidad de que mejore más de 0,05 |\n|:-:|:-:|:-:|:-:|\n"
+for k_ in ("90", "365", "1825"): x_ = MO[k_]; md += f"| {mil(int(k_))} | {iv(x_['rango'])} | {'más de 99' if x_['positiva'] > .995 else es(100 * x_['positiva'], 0)} % | {'más de 99' if x_['minimo'] > .995 else es(100 * x_['minimo'], 0)} % |\n"
+assert MO["365"]["rango"][0] > 0
+Markdown(md + "\n: Mejora de la red si los registros confirman las mismas tasas. {.striped}")
+```
+
+### Condiciones que los registros no contienen {#estres}
+
+La distribución posterior supone que el próximo año se parece a los 90 días observados. Una epidemia o el cierre de otro hospital cambian las tasas más de lo que esa distribución admite. Para eso se escogen algunos casos con quien conoce la operación y se calcula el costo en cada uno.
+
+```{python}
+#| echo: false
+nm = [("base", "Tasas originales"), ("urg_alta", "Urgencias, de 1 a 1,5 por día"), ("urg_baja", "Urgencias, de 1 a 0,5 por día"), ("prog_alta", "Programados, de 2 a 2,5 por día"), ("prog_baja", "Programados, de 2 a 1,5 por día"), ("alta_lenta", "Probabilidad de alta, de 0,40 a 0,35"), ("alta_rapida", "Probabilidad de alta, de 0,40 a 0,45")]
+ES = MO["estres"]; md = "| Caso | Regla | Red | Mejora |\n|:-----|:-:|:-:|:-:|\n" + "".join(f"| {t} | {es(ES[k][0], 2)} | {es(ES[k][1], 2)} | {es(ES[k][0] - ES[k][1], 2, signo=True)} |\n" for k, t in nm)
+assert [k for k, _ in nm if ES[k][0] < ES[k][1]] == ["urg_baja", "prog_alta", "alta_lenta"]
+cp = MO["curva_prog"]; cruce = next(a for a, r_, n_ in cp if n_ > r_); ca = MO["curva_alta"]; ca0 = [a for a, r_, n_ in ca if n_ > r_][-1]; assert 2.15 < cruce <= 2.3 and .355 < ca0 < .37
+Markdown(md + "\n: Costo exacto por día de cada política cuando cambia una tasa. {.striped}")
+```
+
+La red deja de convenir cuando la demanda programada pasa de unos `{python} es(cruce - .1, 1)` pacientes por día o cuando la probabilidad de alta baja de `{python} es(ca0 + .01, 2)`. Estos son los dos indicadores que se deben vigilar si se usa.
+
+## Estados en que las dos políticas difieren {#diferencias}
+
+```{python}
+#| echo: false
+#| fig-cap: "Admisiones de la regla y de la red. En rojo, los estados en que difieren."
+fig, ax = plt.subplots(1, 2, figsize=(10.5, 4.9)); mapa(ax[0], regla, "Regla de una cama"); mapa(ax[1], red, "Red $f(y,z)$, semilla 1", marca=red != regla); plt.tight_layout(); plt.show()
+dif = red - regla; menos, mas = int((dif < 0).sum()), int((dif > 0).sum()); assert menos + mas == int((dif != 0).sum()) and abs(dif).max() == 1
+```
+
+Antes de recomendar una política hay que poder describirla. La red difiere de la regla en `{python} str(menos + mas)` de los 121 estados, siempre en un paciente. En `{python} str(menos)` admite uno menos y deja dos camas libres. En `{python} str(mas)` admite uno más y usa la última cama. Lo primero ocurre cuando casi toda la lista cabe en las camas libres, y lo segundo cuando la lista tiene ocho o más pacientes y
+la unidad está casi llena.
+
+La descripción tiene sentido. Si después de admitir quedan en espera uno o dos pacientes, hacer esperar a otro cuesta poco y la segunda cama libre protege de dos urgencias en un día. Con la lista casi llena, un paciente que no se admite puede significar uno que se rechaza mañana, y eso cuesta 10. Una persona de la unidad puede revisar esta explicación. Si no tuviera sentido, habría
+que buscar la causa antes de usar la red, aunque el intervalo fuera favorable. En la semana 9 se estudia cómo convertir una red en una regla corta.
+
+## Ficha de decisión {#ficha}
+
+El análisis se organiza en siete pasos, y los dos primeros se escriben antes de simular.
+
+1. Escribir la decisión, quién la toma, la mejora mínima que justifica el cambio y el riesgo adicional que se acepta.
+2. Fijar las políticas de comparación, que son la regla actual, el mejor método conocido y, si existe, el óptimo.
+3. Separar los escenarios de entrenamiento, de selección y de prueba.
+4. Entrenar con varias semillas y revisar las curvas.
+5. Calcular la diferencia pareada con su intervalo, y el CVaR.
+6. Describir en qué estados la política se aparta de la regla actual.
+7. Repetir la comparación con otras tasas y con casos extremos, y anotar cuándo deja de convenir.
+
+La mejora mínima es una decisión de la unidad. Cambiar de política obliga a capacitar al personal, a mantener un sistema y a revisarlo. Aquí se supone que la dirección la fijó en 0,05 por día, que equivale a 18 días de espera de un paciente al año, y que acepta hasta 5 unidades más en el CVaR mensual.
+
+La ficha termina en una de tres recomendaciones.
+
+| Recomendación | Cuándo |
+|:--|:-----|
+| Adoptar | El intervalo completo de la mejora supera el mínimo, el riesgo está dentro de la tolerancia y la ventaja se mantiene con las tasas compatibles con los registros |
+| Hacer un piloto | La mejora es probable, pero el intervalo o las tasas incluyen valores por debajo del mínimo |
+| Conservar la regla | No hay evidencia de una mejora, el riesgo pasa de la tolerancia o la ventaja depende de condiciones que no se cumplen |
+
+::: {.callout-note appearance="simple" icon=false}
+## Ficha de decisión · Unidad de 10 camas
+
+**Decisión.** Reemplazar la regla de dejar una cama libre por la red $f(y,z)$ para decidir las admisiones de cada mañana. Decide la jefatura de la unidad.
+
+**Resultado con las tasas supuestas.** La red reduce el costo entre `{python} es(CI["red"][1], 2)` y `{python} es(CI["red"][2], 2)` por día, sobre un costo de `{python} es(REG, 2)`. El mínimo fijado es 0,05. Cien años simulados, con las mismas llegadas para las dos.
+
+**Riesgo.** El 5 % de los meses más costosos cuesta en promedio `{python} es(RI["cvar"][0], 0)` con la regla y `{python} es(RI["cvar"][1], 0)` con la red. La diferencia está dentro de la tolerancia de 5.
+
+**Qué hace distinto.** Deja dos camas libres cuando casi toda la lista cabe en la unidad. Usa la última cama cuando hay ocho o más pacientes en lista.
+
+**Tasas.** Con 90 días de registros, la probabilidad de que la red cueste menos es del `{python} es(100 * m9["positiva"], 0)` %, y la de que supere el mínimo, del `{python} es(100 * m9["minimo"], 0)` %.
+
+**Recomendación.** Hacer un piloto. La unidad sigue con la regla durante nueve meses más, registra a diario urgencias, programados, altas y ocupación, y anota en paralelo qué habría decidido la red. Con un año completo de registros se repite la comparación.
+
+**Qué cambiaría la recomendación.** Si el año confirma las tasas, se adopta. Si llegan más de `{python} es(cruce - .1, 1)` programados por día o la probabilidad de alta está por debajo de `{python} es(ca0 + .01, 2)`, se conserva la regla y se entrena otra red con las tasas nuevas.
+:::
+
+El piloto no compara el costo de los primeros meses con el de los siguientes, porque ya se vio que esa comparación casi no informa. Sirve para medir las tasas. Los registros sirven además para simular las dos políticas con las urgencias y los programados que llegaron de verdad, que son comunes para ambas.
+
+Si la recomendación se escribiera solo con el intervalo de cien años, sería adoptar. Cambia al incluir las tasas.
+
+## Requisitos y límites {#limites}
+
+El análisis requiere un simulador en el que se pueda confiar. Todas las cifras de la ficha dependen de que la unidad funcione como dice el modelo, por ejemplo, de que las altas sean independientes entre pacientes y de que las llegadas no dependan del día de la semana. La incertidumbre de las tasas no incluye los errores de estructura, que se buscan
+comparando el simulador con los registros antes de usarlo.
+
+El intervalo del 95 % tampoco es una regla de decisión. Una mejora puede ser muy segura y demasiado pequeña para justificar un cambio, o incierta y valiosa. Por eso la mejora mínima se fija al comienzo.
+
+Desde la semana 6 la unidad crece a 20 camas y los algoritmos también. Todos los resultados se presentan con varias semillas, con una regla de comparación y con el intervalo de la diferencia.
+
+## Referencias {.unnumbered}
+
+::: {#refs}
+:::

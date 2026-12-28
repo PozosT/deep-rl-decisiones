@@ -15,7 +15,7 @@ logística, finanzas, logística de salud y logística en desastres.
 | 2 | [Monte Carlo y Q-learning](semanas/s02/index.qmd) | |
 | 3 | [Redes neuronales](semanas/s03/index.qmd) | Enunciado del taller 1 |
 | 4 | [Aproximación de la función de valor con redes](semanas/s04/index.qmd) | |
-| 5 | Evaluación de políticas e incertidumbre | |
+| 5 | [Evaluación de políticas e incertidumbre](semanas/s05/index.qmd) | |
 | 6 | Métodos basados en valor | Taller 1 listo para consulta |
 | 7 | Métodos basados en política y actor-crítico | Sustentación del taller 1 |
 | 8 | Planeación con simulador y aprendizaje con datos históricos | |

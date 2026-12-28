@@ -1,0 +1,508 @@
+---
+title: "Evaluación de políticas e incertidumbre"
+subtitle: "Deep RL para la toma de decisiones · Semana 5"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 5 · Evaluación de políticas e incertidumbre"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/comparar.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+from comparar import intervalo, media_intercuartilica
+from unidad_camas import Unidad
+plt.rcParams.update({"font.size": 12})
+d = json.load(open("../../codigo/cifras_s05.json"))
+u = Unidad(); regla = u.reserva(1); red = np.array(d["red"])
+EX, C, CI, SEM, RI, MO = d["exacto"], d["comparacion"], d["cien"], d["semillas"], d["riesgo"], d["modelo"]
+REG = EX["regla"]; iv = lambda t, k=2: f"{es(t[-2], k)} a {es(t[-1], k)}"; mil = lambda x: f"{x:,.0f}".replace(",", ".")
+sdc, sdi = C["sd_comunes"][1], C["sd_distintas"]
+```
+
+## Plan de la sesión
+
+Al terminar, usted compara dos políticas por simulación, dice de dónde viene la incertidumbre de la comparación y escribe una recomendación de una página.
+
+La unidad de 10 camas usa la regla de dejar una cama libre y tiene una red entrenada en la semana 4. La pregunta de la clase es si **debe reemplazar la regla por la red**.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Costo simulado y su error | 25 |
+| 2 | Comparación con números comunes | 50 |
+| 3 | Selección de la red y semillas de entrenamiento | 35 |
+| 4 | Riesgo e incertidumbre de las tasas | 45 |
+| 5 | Ficha de decisión | 25 |
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2, recortada de las partes 2 y 4.
+:::
+
+## Cuatro fuentes de incertidumbre
+
+| Fuente | Pregunta | Qué la reduce |
+|:--|:----|:---|
+| Evaluación | ¿Cuánto del resultado se debe a los días que se simularon? | Simular más años |
+| Entrenamiento | ¿Se obtendría lo mismo al entrenar otra vez? | Más semillas, o fijar la red que se usa |
+| Sistema | ¿Qué tan costoso puede ser un mes malo? | Nada. Se decide cuánto riesgo se acepta |
+| Modelo | ¿Y si las tasas no son las supuestas? | Más registros de la unidad |
+
+::: {.caso}
+La red costó 1,75 por día en cinco años simulados y la regla 1,82. ¿Cuál de las cuatro preguntas se debe responder primero?
+:::
+
+# 1. Costo simulado y su error
+
+## Días y años como observaciones
+
+Se simula la regla un año. El promedio de los 365 días estima el costo por día. ¿Con qué error?
+
+| Cálculo | Error del promedio anual |
+|:----|:-:|
+| $s/\sqrt{365}$, con los días como si fueran independientes | `{python} es(C["sd_dia"] / 365**.5, 2)` |
+| Desviación de los promedios de 4.000 años simulados | `{python} es(C["sd_anual"][0], 2)` |
+
+- Los días seguidos se parecen. La correlación de un día con el siguiente es `{python} es(C["auto"][0], 2)`, y con el quinto todavía es `{python} es(C["auto"][4], 2)`.
+- Se cambia la unidad de análisis. Cada **año** simulado es una réplica y da un solo dato.
+
+$$
+\bar Y \;\pm\; t_{n-1}\,\frac{s}{\sqrt n}, \qquad t_{4} = 2{,}78, \quad t_{9} = 2{,}26, \quad t_{99} = 1{,}98
+$$
+
+::: {.chico}
+El 95 % se refiere al procedimiento. Si se repite muchas veces la simulación completa, cerca del 95 % de los intervalos contiene el costo verdadero.
+:::
+
+## Días iniciales de la simulación
+
+```{python}
+fig, ax = plt.subplots(figsize=(11, 2.3)); t = d["transitorio"]; ax.plot(range(1, 61), t, color=AZUL, lw=2.4); ax.axhline(REG, color="#5b6b7a", ls="--", lw=1.4); ax.axvspan(0, 30, color=OCRE, alpha=.12, lw=0)
+ax.text(59.5, REG + .05, "Costo de largo plazo, 1,92", ha="right", color="#5b6b7a"); ax.text(29.5, .12, "Días que se descartan", ha="right", color=OCRE, weight="bold"); ax.set_xlim(0, 60); ax.set_ylim(0, 2.2); ax.set_yticks([0, 1, 2]); ax.set_xlabel("Día"); ax.set_ylabel("Costo esperado"); plt.tight_layout(); plt.show()
+assert es(REG, 2) == "1,92" and .95 < t[4] < 1
+```
+
+Si la unidad empieza vacía, el costo esperado del quinto día es `{python} es(t[4], 2)`, la mitad del costo de largo plazo.
+
+- Se simulan 30 días antes de registrar, y después los 365 del año.
+- La duración se decide con el promedio por día de muchas réplicas.
+
+::: {.caso}
+¿Qué política parecería mejor de lo que es si no se descartan los primeros días y cada corrida dura dos semanas?
+:::
+
+::: {.notes}
+Todas parecen mejores, y las que admiten más desde el comienzo se ven favorecidas porque la unidad todavía tiene espacio.
+:::
+
+# 2. Comparación con números comunes
+
+## Varianza de la diferencia
+
+Interesa $D = Y^{\text{regla}} - Y^{\text{red}}$, que es positiva cuando la red cuesta menos.
+
+$$
+\operatorname{Var}(D) = \operatorname{Var}(Y^{\text{regla}}) + \operatorname{Var}(Y^{\text{red}}) - 2\operatorname{Cov}(Y^{\text{regla}}, Y^{\text{red}})
+$$
+
+- Con llegadas distintas la covarianza es cero y las varianzas se suman.
+- Con las mismas urgencias, los mismos programados y las mismas altas, un año malo es malo para las dos. La correlación es `{python} es(C["corr"], 2)`.
+
+::: {.definicion}
+**Números aleatorios comunes** (*common random numbers*). Todas las políticas se simulan con las mismas realizaciones del azar.
+:::
+
+Gosset llegó a lo mismo con la cebada. Al restar parcelas de la misma variedad y el mismo año, el error bajó de 144 a 20 libras.
+
+## Cálculo con cinco años
+
+```{python}
+R, N = np.array(CI["anos"])[:2, :5].round(2); E = (R - N).round(2); j = intervalo(E); eI = (R.var(ddof=1) / 5 + N.var(ddof=1) / 5)**.5
+assert round(E.std(ddof=1), 3) == .125 and (round(j[1], 2), round(j[2], 2)) == (-.09, .22) and round(eI, 2) == .26 and round(2.306 * eI, 2) == .60
+```
+
+| Año | 1 | 2 | 3 | 4 | 5 | Media | Desviación |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Regla | 1,86 | 1,78 | 1,86 | 1,22 | 2,38 | 1,82 | `{python} es(R.std(ddof=1), 2)` |
+| Red | 1,76 | 1,61 | 1,67 | 1,30 | 2,43 | 1,75 | `{python} es(N.std(ddof=1), 2)` |
+| $D$ | 0,10 | 0,17 | 0,19 | −0,08 | −0,05 | 0,066 | 0,125 |
+
+$$
+s = \sqrt{\tfrac{0{,}034^2 + 0{,}104^2 + 0{,}124^2 + 0{,}146^2 + 0{,}116^2}{4}} = 0{,}125, \qquad
+0{,}066 \pm 2{,}776 \times \frac{0{,}125}{\sqrt 5} = 0{,}066 \pm 0{,}155
+$$
+
+- El intervalo va de $-0{,}09$ a 0,22 y contiene el cero. Cinco años no bastan.
+- Si las filas se tratan como grupos separados el resultado es $0{,}066 \pm 0{,}60$, con los mismos datos.
+
+## Pregunta 1 de la lectura
+
+Mejoras de 0,3, 0,1, 0,2 y 0,2 por día en cuatro años con las mismas llegadas.
+
+$$
+\bar D = \frac{0{,}8}{4} = 0{,}2, \qquad s = \sqrt{\frac{0{,}01 + 0{,}01 + 0 + 0}{3}} = 0{,}082, \qquad
+0{,}2 \pm 3{,}18 \times \frac{0{,}082}{2} = 0{,}2 \pm 0{,}13
+$$
+
+```{python}
+z = np.array([.3, .1, .2, .2]); iz = intervalo(z); assert round(z.std(ddof=1), 3) == .082 and (round(iz[1], 2), round(iz[2], 2)) == (.07, .33)
+```
+
+El intervalo va de 0,07 a 0,33. Con cuatro años ya se puede afirmar que la política nueva cuesta menos, porque la mejora es grande comparada con su variación.
+
+::: {.caso}
+¿Se puede afirmar que la mejora es de al menos 0,1 por día?
+:::
+
+::: {.notes}
+No. El intervalo contiene valores entre 0,07 y 0,1. Esta distinción entre "mayor que cero" y "mayor que el mínimo útil" vuelve en la ficha.
+:::
+
+## Sincronización de los números
+
+Usar la misma semilla no es suficiente. Si se saca un número por paciente hospitalizado, dos políticas con distinta ocupación gastan distinta cantidad de números y se desordenan desde el primer día.
+
+```python
+urgencias, nuevos = rng.poisson(urg, forma), rng.poisson(prog, forma)
+sale = rng.random((*forma, CAMAS)) < alta        # diez números al día, haya o no pacientes
+```
+
+| Día | Regla, 6 en cama | Red, 5 en cama | Con un número por paciente |
+|:-:|:--|:--|:----|
+| 1 | Usa los números 1 a 6 | Usa los números 1 a 5 | Coinciden los cinco primeros |
+| 2 | Empieza en el 7 | Empieza en el 6 | Las urgencias del día 2 ya son distintas |
+
+::: {.caso}
+En una bodega con dos productos, ¿qué debe ser común para las dos políticas de pedido? ¿Qué pasa si la demanda se genera solo cuando hay inventario?
+:::
+
+## Resultado con cien años
+
+```{python}
+Y = np.array(CI["anos"]); D = Y[0] - Y[1]; fig, ax = plt.subplots(1, 2, figsize=(11.6, 3.0), gridspec_kw=dict(width_ratios=[1.25, 1]))
+ax[0].plot(range(1, 41), Y[0][:40], color=OCRE, lw=1.8); ax[0].plot(range(1, 41), Y[1][:40], color=AZUL, lw=1.8); ax[0].text(40.6, Y[0][39] + .1, "Regla", color=OCRE, weight="bold"); ax[0].text(40.6, Y[1][39] - .12, "Red", color=AZUL, weight="bold")
+ax[0].set_xlim(0, 45); ax[0].set_xlabel("Año simulado"); ax[0].set_ylabel("Costo por día"); ax[0].yaxis.set_major_formatter(lambda v, _: es(v, 1))
+ax[1].hist(D, bins=np.arange(-.3, .5, .04), color=AZUL, alpha=.8); ax[1].axvline(0, color="#1f2933", lw=1.2); ax[1].set_xlabel("Mejora de un año, D"); ax[1].set_ylabel("Años"); coma(ax[1]); plt.tight_layout(); plt.show()
+n_ = [mil((1.96 * round(s_, 3) / .02)**2) for s_ in (sdi, sdc)]; assert es(sdi, 2) == "0,70" and es(sdc, 2) == "0,12"
+```
+
+La mejora va de **`{python} iv(CI["red"])`** por día. Para un intervalo de $\pm h$ se necesitan $n = (1{,}96\,s_D/h)^2$ años.
+
+| Simulación | $s_D$ | Años para $\pm 0{,}02$ | Años en que la red cuesta más |
+|:--|:-:|:-:|:-:|
+| Llegadas distintas | 0,70 | `{python} n_[0]` | `{python} es(100 * C["peor_distintas"], 0)` % |
+| Llegadas comunes | 0,12 | `{python} n_[1]` | `{python} es(100 * C["peor_comunes"][1], 0)` % |
+
+## Intervalos en vivo
+
+<div data-panel="comparar"></div>
+
+::: {.chico}
+Con cinco años y llegadas distintas casi ningún experimento permite concluir. Marque la casilla sin cambiar los años.
+:::
+
+## Comparación de un año con el siguiente
+
+Pregunta 2 de la lectura. La unidad usa la regla durante 2026 y la red durante 2027, y compara los dos costos.
+
+- Cada política recibe sus propias llegadas, como en la primera fila de la tabla anterior.
+- La red es mejor en promedio, y costaría más que la regla en el `{python} es(100 * C["peor_distintas"], 0)` % de los casos.
+- Con una desviación de 0,70 y una mejora de 0,09, habría que alternar las políticas durante siglos.
+
+```{python}
+assert round(REG - EX["red"], 2) == .09 and (1.96 * .7 / .09)**2 > 200
+```
+
+::: {.caso}
+¿Qué datos de 2026 permiten comparar las dos políticas sin esperar a 2027?
+:::
+
+::: {.notes}
+Las urgencias, los programados y las altas que ocurrieron. No dependen de la política, así que se puede simular con ellos lo que habría costado cada una. Es la misma idea de los números comunes con datos reales.
+:::
+
+# 3. Selección de la red y semillas de entrenamiento
+
+## Selección entre 20 redes
+
+```{python}
+SE = d["seleccion"]; s4 = d["s04"]; cu = lambda x: int((np.array(x) < REG).sum()); md_ = lambda x: es(float(np.median(x)), 2)
+```
+
+En la semana 4 se guardaron 20 redes de cada entrenamiento y se escogió la de menor costo en diez años simulados.
+
+| Red de once salidas | Costo exacto de la escogida | Mejoran la regla |
+|:--|:-:|:-:|
+| Llegadas distintas para cada red | `{python} md_(s4["memoria"]["distintas"])` | `{python} str(cu(s4["memoria"]["distintas"]))` de 20 |
+| Las mismas llegadas | `{python} md_(s4["memoria"]["comunes"])` | `{python} str(cu(s4["memoria"]["comunes"]))` de 20 |
+
+El costo con que se escoge **no** es el que se informa. Esta es la mejora frente a la regla de la mejor de 20 redes.
+
+| Años simulados para escoger | 1 | 5 | 20 |
+|:--|:-:|:-:|:-:|
+| Mejora simulada de la escogida | `{python} es(SE["1"]["simulada"], 3)` | `{python} es(SE["5"]["simulada"], 3)` | `{python} es(SE["20"]["simulada"], 3)` |
+| Mejora exacta de la escogida | `{python} es(SE["1"]["exacta"], 3)` | `{python} es(SE["5"]["exacta"], 3)` | `{python} es(SE["20"]["exacta"], 3)` |
+
+::: {.chico}
+Se usan escenarios separados para entrenar, para escoger y para informar, como los datos de entrenamiento, validación y prueba de la semana 3.
+:::
+
+## Costo de veinte semillas
+
+```{python}
+fig, ax = plt.subplots(figsize=(11, 2.3)); rg = np.random.default_rng(1); o = SEM["once"]
+for y, (k, col) in enumerate((("red", AZUL), ("once", OCRE))):
+    x = np.array(SEM[k]["costo"]); ax.scatter(x, y + rg.uniform(-.16, .16, 20), color=col, alpha=.55, s=34, lw=0); ax.plot(SEM[k]["intervalo"], [y + .32] * 2, color=col, lw=5); ax.plot(SEM[k]["iqm"], y + .32, "o", color="white", mec=col, ms=8, mew=2)
+ax.axvline(REG, color="#5b6b7a", ls="--", lw=1.4); ax.text(REG + .001, 1.6, "Regla de una cama", color="#5b6b7a", fontsize=11); ax.set_yticks([0, 1], ["Red $f(y,z)$", "Red de once\nsalidas"]); ax.set_ylim(-.4, 1.8); ax.tick_params(axis="y", length=0); ax.spines["left"].set_visible(False)
+ax.xaxis.set_major_formatter(lambda v, _: es(v, 2)); ax.set_xlabel("Costo exacto por día"); plt.tight_layout(); plt.show(); assert o["mejoran"] == 12 and SEM["red"]["mejoran"] == 20
+```
+
+- El intervalo de `{python} iv(CI["red"])` describe **una** red. Con más años se acorta, y sigue describiendo solo esa red.
+- De las veinte redes de once salidas, doce mejoran la regla. Con una semilla la conclusión depende de la que tocó.
+- Al escoger cinco semillas de estas veinte, el promedio va de `{python} es(o["grupo5"][1], 2)` a `{python} es(o["grupo5"][2], 2)` en el 90 % de los casos.
+
+## Media intercuartílica y remuestreo
+
+::: {.definicion}
+**Media intercuartílica** (*interquartile mean*). Promedio de la mitad central de los datos. Agarwal y otros (2021) la recomiendan con pocas semillas.
+:::
+
+**Ejemplo.** Ocho semillas dan 1,8, 1,9, 1,9, 2,0, 2,0, 2,1, 2,3 y 6,0. La media es 2,5. Al quitar dos de cada extremo quedan 1,9, 2,0, 2,0 y 2,1, con promedio **2,0**. La corrida de 6,0 se informa aparte.
+
+**Remuestreo** (*bootstrap*). Se sacan 20 semillas con reemplazo de las 20 observadas, se calcula la medida, se repite miles de veces y se toman los percentiles 2,5 y 97,5.
+
+| Método | Media intercuartílica | Intervalo del 95 % |
+|:--|:-:|:-:|
+| Once salidas y memoria | `{python} es(o["iqm"], 2)` | `{python} iv(o["intervalo"])` |
+| $f(y,z)$ y memoria | `{python} es(SEM["red"]["iqm"], 2)` | `{python} iv(SEM["red"]["intervalo"])` |
+
+La regla cuesta 1,92. No se puede afirmar que el primer método la mejore, y el segundo sí la mejora.
+
+```{python}
+z = [1.8, 1.9, 1.9, 2.0, 2.0, 2.1, 2.3, 6.0]; assert abs(np.mean(z) - 2.5) < 1e-9 and abs(media_intercuartilica(z) - 2) < 1e-9 and o["intervalo"][0] < REG < o["intervalo"][1] and SEM["red"]["intervalo"][1] < REG
+```
+
+## Evaluación de una red o de un método
+
+| Situación | Lo que se evalúa | Réplica |
+|:----|:---|:--|
+| La unidad va a usar esta red sin volver a entrenarla | La red | Un año simulado |
+| La unidad va a entrenar una red nueva cada trimestre | El método | Una semilla de entrenamiento |
+| Un artículo propone un algoritmo | El método, en varios problemas | Una semilla en cada problema |
+
+Para la pregunta de la clase la réplica es el año, porque la red está fija.
+
+::: {.caso}
+Un informe dice: «Entrenamos el agente y lo evaluamos en 10.000 episodios. El intervalo del 95 % es de 1,83 a 1,84, por lo que el método supera a la regla». ¿Qué parte de la frase no está demostrada?
+:::
+
+::: {.notes}
+Que el método la supere. Los 10.000 episodios describen un agente. Es el error más frecuente al leer artículos y vuelve en las presentaciones de las semanas 13 a 15.
+:::
+
+# 4. Riesgo e incertidumbre de las tasas
+
+## Valor en riesgo y CVaR
+
+::: {.definicion}
+**VaR al 95 %.** Percentil 95 del costo. Uno de cada veinte meses cuesta más. **CVaR al 95 %.** Promedio del 5 % de los meses más costosos.
+:::
+
+**Ejemplo.** En veinte meses los costos, de mayor a menor, empiezan en 210, 160, 140, 120.
+
+- CVaR al 90 %, los dos meses más costosos, $(210 + 160)/2 = 185$.
+- CVaR al 95 %, un solo mes, 210. Con veinte datos esta cifra no se debe usar.
+
+$$
+\operatorname{CVaR}_\nu(Y) = \min_{c} \Big\{ c + \frac{1}{1-\nu}\operatorname{E}\big[\max(Y - c, 0)\big] \Big\}
+$$
+
+::: {.chico}
+Rockafellar y Uryasev (2000). El mínimo se alcanza cuando $c$ es el VaR. La fórmula permite optimizar el CVaR, y se usa en finanzas.
+:::
+
+::: {.caso}
+¿Por qué puede haber dos políticas con el mismo VaR y distinto CVaR?
+:::
+
+## Meses más costosos con cada política
+
+```{python}
+k = {"Regla de una cama": 0, "Red $f(y,z)$": 1, "Red de once salidas": 2, "Dejar dos camas libres": 5}
+md = "| Política | Media de un mes | Percentil 95 | CVaR al 95 % |\n|:---|:-:|:-:|:-:|\n" + "".join(f"| {n} | {es(RI['media'][i], 1)} | {es(RI['q95'][i], 0)} | {es(RI['cvar'][i], 1)} |\n" for n, i in k.items())
+dc = RI["cvar"][1] - RI["cvar"][0]; assert 2 < dc < 3 and RI["q95"][0] == RI["q95"][1]; Markdown(md)
+```
+
+- La red baja el costo medio de un mes en `{python} es(RI["media"][0] - RI["media"][1], 1)` y sube el de los peores meses en `{python} es(dc, 1)`. El percentil 95 no muestra la diferencia.
+- La mejora y la mayor parte del riesgo vienen de los estados en que la red admite un paciente menos. La lista amanece más larga.
+- El CVaR usa solo el 5 % de los datos y necesita más simulación. Con cien años la regla da `{python} es(CI["cvar"][0], 0)`, y con 20.000 da `{python} es(RI["cvar"][0], 0)`.
+
+::: {.caso}
+¿Acepta la dirección `{python} es(dc, 1)` más en los peores meses a cambio de `{python} es(RI["media"][0] - RI["media"][1], 1)` menos en el promedio? ¿Quién debe responder y cuándo?
+:::
+
+## Distribución del costo mensual
+
+<div data-panel="riesgo"></div>
+
+## Tasas estimadas con 90 días
+
+El simulador usa 1 urgencia por día, 2 programados y una probabilidad de alta de 0,4. Suponga que vienen de 90 días de registros.
+
+| Tasa | Observado | Distribución | Media | Desviación |
+|:--|:--|:--|:-:|:-:|
+| Urgencias | 90 en 90 días | Gama | 1,00 | $\sqrt{90}/90 = 0{,}11$ |
+| Programados | 180 en 90 días | Gama | 2,00 | $\sqrt{180}/90 = 0{,}15$ |
+| Probabilidad de alta | 260 en 650 días de cama | Beta | 0,40 | $\sqrt{0{,}4 \times 0{,}6 / 650} = 0{,}02$ |
+
+1. Se sacan mil combinaciones de tasas de esas distribuciones.
+2. Con cada una se calcula el costo de la regla y de la red, sin volver a entrenar.
+3. Se mira la distribución de la mejora.
+
+::: {.caso}
+Antes de ver el resultado, ¿con qué tasas cree que la red deja de ser mejor que la regla?
+:::
+
+## Mejora con mil combinaciones de tasas
+
+```{python}
+m9 = MO["90"]; D = np.array(m9["mejora"]); fig, ax = plt.subplots(1, 2, figsize=(11.4, 3.0), gridspec_kw=dict(width_ratios=[1.15, 1])); b = np.arange(-.3, .24, .02)
+ax[0].hist(D[D > 0], bins=b, color=AZUL, alpha=.85); ax[0].hist(D[D <= 0], bins=b, color=ROJO, alpha=.85); ax[0].set_xlim(-.3, .23); ax[0].set_xlabel("Mejora por día"); ax[0].set_ylabel("Combinaciones"); coma(ax[0]); ax[0].text(-.29, 100, "La red cuesta\nmenos", color=AZUL, weight="bold"); ax[0].text(-.29, 45, "La regla cuesta\nmenos", color=ROJO, weight="bold")
+ax[1].scatter(m9["prog"], m9["alta"], c=np.where(D > 0, AZUL, ROJO), s=11, alpha=.6, lw=0); ax[1].set_xlabel("Programados por día"); ax[1].set_ylabel("Probabilidad de alta"); coma(ax[1]); ax[1].yaxis.set_major_formatter(lambda v, _: es(v, 2)); plt.tight_layout(); plt.show()
+```
+
+- La mejora va de `{python} iv(m9["rango"])`. En el `{python} es(100 * m9["positiva"], 0)` % de las combinaciones la red cuesta menos.
+- Con más programados y altas más lentas la regla es mejor. La red aprendió en una unidad que se desocupaba más rápido.
+- Con cien años simulados, la simulación aporta una desviación de 0,012 y las tasas, `{python} es(m9["sd"], 3)`. **Simular más no ayuda.**
+
+## Registros y casos extremos
+
+```{python}
+md = "| Días de registros | Mejora, 95 % | La red cuesta menos | Mejora más de 0,05 |\n|:-:|:-:|:-:|:-:|\n"
+for k_ in ("90", "365", "1825"): x_ = MO[k_]; md += f"| {mil(int(k_))} | {iv(x_['rango'])} | {'más de 99' if x_['positiva'] > .995 else es(100 * x_['positiva'], 0)} % | {'más de 99' if x_['minimo'] > .995 else es(100 * x_['minimo'], 0)} % |\n"
+Markdown(md)
+```
+
+```{python}
+ES = MO["estres"]; nm = [("urg_alta", "Urgencias, de 1 a 1,5 por día"), ("prog_alta", "Programados, de 2 a 2,5 por día"), ("alta_lenta", "Probabilidad de alta, de 0,40 a 0,35")]
+Markdown("| Caso que los registros no contienen | Regla | Red | Mejora |\n|:-----|:-:|:-:|:-:|\n" + "".join(f"| {t} | {es(ES[k][0], 2)} | {es(ES[k][1], 2)} | {es(ES[k][0] - ES[k][1], 2, signo=True)} |\n" for k, t in nm))
+```
+
+```{python}
+cr = next(a for a, r_, n_ in MO["curva_prog"] if n_ > r_) - .1; al = [a for a, r_, n_ in MO["curva_alta"] if n_ > r_][-1] + .01; assert ES["prog_alta"][0] < ES["prog_alta"][1] and ES["alta_lenta"][0] < ES["alta_lenta"][1]
+```
+
+La red deja de convenir por encima de unos `{python} es(cr, 1)` programados por día o por debajo de `{python} es(al, 2)` de probabilidad de alta. Son los dos indicadores que se vigilan.
+
+::: {.caso}
+Pregunta 3 de la lectura. ¿Qué se averigua primero, el costo con otros mil años simulados o las tasas con otro año de registros?
+:::
+
+# 5. Ficha de decisión
+
+## Estados en que las dos políticas difieren
+
+```{python}
+fig, ax = plt.subplots(1, 2, figsize=(10.4, 3.9)); mapa(ax[0], regla, "Regla de una cama"); mapa(ax[1], red, "Red $f(y,z)$, semilla 1", marca=red != regla); plt.tight_layout(); plt.show(); dif = red - regla; assert abs(dif).max() == 1
+```
+
+- Difieren en `{python} str(int((dif != 0).sum()))` estados, siempre en un paciente. En `{python} str(int((dif < 0).sum()))` la red deja dos camas libres, cuando casi toda la lista cabe en la unidad.
+- En `{python} str(int((dif > 0).sum()))` usa la última cama, cuando la lista está casi llena y un paciente más se rechazaría.
+
+## Siete pasos del análisis
+
+1. Escribir la decisión, quién la toma, la mejora mínima que justifica el cambio y el riesgo adicional que se acepta.
+2. Fijar las políticas de comparación. Son la regla actual, el mejor método conocido y, si existe, el óptimo.
+3. Separar los escenarios de entrenamiento, de selección y de prueba.
+4. Entrenar con varias semillas y revisar las curvas.
+5. Calcular la diferencia pareada con su intervalo, y el CVaR.
+6. Describir en qué estados la política se aparta de la regla actual.
+7. Repetir la comparación con otras tasas y con casos extremos.
+
+Los pasos 1 y 2 se escriben **antes** de simular. En la unidad, la dirección fijó una mejora mínima de 0,05 por día y una tolerancia de 5 en el CVaR mensual.
+
+::: {.chico}
+Son valores supuestos para la clase. Una mejora de 0,05 por día equivale a 18 días de espera de un paciente al año.
+:::
+
+## Ejercicio de recomendación
+
+| Recomendación | Cuándo |
+|:--|:-----|
+| Adoptar | El intervalo completo supera el mínimo, el riesgo está dentro de la tolerancia y la ventaja se mantiene con las tasas compatibles con los registros |
+| Hacer un piloto | La mejora es probable, pero el intervalo o las tasas incluyen valores por debajo del mínimo |
+| Conservar la regla | No hay evidencia de mejora, el riesgo pasa de la tolerancia o la ventaja depende de condiciones que no se cumplen |
+
+En parejas, ocho minutos. Mejora mínima de 2 y tolerancia de 10 en el CVaR.
+
+| Política | Mejora, 95 % | Cambio en el CVaR | Otras tasas |
+|:-:|:-:|:-:|:--|
+| A | 3 a 6 | $+4$ | Mejora de 2,5 a 7 |
+| B | $-1$ a 9 | $-3$ | Sin calcular |
+| C | 4 a 5 | $+25$ | Mejora de 3 a 6 |
+| D | 0,4 a 0,6 | $-1$ | Mejora de 0,3 a 0,7 |
+
+::: {.notes}
+A adoptar. B piloto o, mejor, simular más años, porque el intervalo se puede acortar gratis. C conservar, aunque la mejora sea segura, o entrenar otra política que limite el CVaR. D conservar. La mejora es segura y demasiado pequeña. Son datos inventados.
+:::
+
+## Ficha de la unidad de 10 camas
+
+```{python}
+assert CI["red"][1] > .05 and dc < 5
+```
+
+| | |
+|:--|:-------|
+| **Decisión** | Reemplazar la regla de una cama por la red $f(y,z)$. Decide la jefatura de la unidad |
+| **Mejora** | De `{python} iv(CI["red"])` por día, sobre 1,92. El mínimo es 0,05 |
+| **Riesgo** | El CVaR mensual pasa de `{python} es(RI["cvar"][0], 0)` a `{python} es(RI["cvar"][1], 0)`. La tolerancia es 5 |
+| **Qué cambia** | Dos camas libres si casi toda la lista cabe. Última cama ocupada con ocho o más en lista |
+| **Tasas** | Con 90 días de registros, cuesta menos con probabilidad del `{python} es(100 * m9["positiva"], 0)` % y supera el mínimo con el `{python} es(100 * m9["minimo"], 0)` % |
+| **Recomendación** | **Piloto.** Nueve meses más con la regla, registrando llegadas y altas, y lo que habría decidido la red |
+| **Qué la cambiaría** | Un año que confirme las tasas lleva a adoptar. Más de `{python} es(cr, 1)` programados por día, a conservar la regla |
+
+Con el intervalo de cien años solo, la recomendación habría sido adoptar.
+
+## Requisitos y límites
+
+| Requiere | Entrega | Limitación |
+|:--|:--|:---|
+| Un simulador comparado con los registros | La mejora con su intervalo | No incluye los errores de estructura del simulador |
+| Números sincronizados | El mismo intervalo con muchos menos años | Las llegadas no pueden depender de la política |
+| Una mejora mínima fijada antes | Una recomendación que se puede discutir | El 95 % no decide por sí solo |
+
+Desde la semana 6 la unidad tiene 20 camas y una lista de hasta 30 pacientes. Todos los algoritmos se presentan con varias semillas, una regla de comparación y el intervalo de la diferencia.
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con el programa de comparación, la separación de la varianza y la ficha completa.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s05#modelamiento) y de [implementación](../../app/index.html?semana=s05#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- Lectura de la semana 6, sin IA, antes de la próxima clase.
+
+## Referencias
+
+El análisis de la simulación sigue los capítulos 9 a 11 de @law2015. Las semillas siguen a @agarwal2021 y @henderson2018, y el CVaR a @rockafellar2000. Los datos de la cebada son de @student1908, y la idea de la correlación, de @student1923.
+
+::: {#refs}
+:::

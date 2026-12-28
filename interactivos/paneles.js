@@ -354,6 +354,47 @@
     empezar();
   };
 
+  // 13. Intervalos de la mejora con números comunes o distintos (semana 5).
+  paneles.comparar = function (caja) {
+    const C = window.Comparar, op = { rival: "red", anos: 5, comunes: false, semilla: 1 }, VECES = 20, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
+    const nombres = { red: "Red", sin: "Sin reserva", dos: "Dos camas libres" }, idC = "n" + (++serie), chk = el("input", { type: "checkbox", id: idC }), sel = el("select", { "aria-label": "Política que se compara con la regla de una cama" }, Object.keys(nombres).map(k => el("option", { value: k, texto: nombres[k] })));
+    chk.addEventListener("change", () => { op.comunes = chk.checked; pintar(); }); sel.addEventListener("change", () => { op.rival = sel.value; pintar(); });
+    caja.append(el("div", { class: "controles" }, [el("div", { class: "control" }, [el("span", { texto: "Comparar con la regla" }), sel]), deslizador("Años de cada experimento", 2, 40, 1, op.anos, v => { op.anos = v; pintar(); }),
+      el("div", { class: "control casilla" }, [chk, el("label", { for: idC, texto: "Las mismas llegadas y altas" })]), boton("Otra semilla", () => { op.semilla++; pintar(); })]), g, lee);
+    function pintar() {
+      const real = C.exacto("regla") - C.exacto(op.rival), E = C.experimentos(op.rival, op.anos, VECES, op.semilla, op.comunes);
+      const an = 680, x0 = 20, x1 = an - 20, y0 = 26, y1 = 236, X = v => x0 + (Math.max(-1.2, Math.min(1.2, v)) + 1.2) / 2.4 * (x1 - x0), svg = lienzo(an, 280, "Intervalos de la mejora frente a la regla de una cama");
+      [-1, -.5, 0, .5, 1].forEach(v => svg.append(s("line", { x1: X(v), x2: X(v), y1: y0, y2: y1, stroke: v ? "#e3e8ee" : "#6b7785", "stroke-width": v ? 1 : 1.6 }), s("text", { x: X(v), y: y1 + 17, "text-anchor": "middle", "font-size": 12, fill: GRIS }, num(v, 1))));
+      svg.append(s("line", { x1: X(real), x2: X(real), y1: y0 - 6, y2: y1, stroke: VERDE, "stroke-width": 2, "stroke-dasharray": "6 4" }), s("text", { x: X(real) + (real < 0 ? -6 : 6), y: y0 - 10, "text-anchor": real < 0 ? "end" : "start", "font-size": 12.5, "font-weight": 700, fill: VERDE }, "Mejora exacta, " + num(real)),
+        s("text", { x: (x0 + x1) / 2, y: y1 + 36, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933" }, "Mejora por día frente a la regla de una cama"));
+      E.forEach((r, i) => { const y = y0 + (i + .5) * (y1 - y0) / VECES, c = r.bajo > 0 ? AZUL : r.alto < 0 ? ROJO : "#9aa5b1"; svg.append(s("line", { x1: X(r.bajo), x2: X(r.alto), y1: y, y2: y, stroke: c, "stroke-width": 3 }), s("circle", { cx: X(r.media), cy: y, r: 3.4, fill: c })); });
+      g.replaceChildren(svg);
+      const mejor = E.filter(r => r.bajo > 0).length, peor = E.filter(r => r.alto < 0).length, cubre = E.filter(r => r.bajo <= real && real <= r.alto).length, medio = E.reduce((a, r) => a + (r.alto - r.bajo) / 2, 0) / VECES;
+      lee.textContent = `De ${VECES} experimentos, en ${mejor} la otra política resulta mejor que la regla (azul), en ${peor} resulta peor (rojo) y en ${VECES - mejor - peor} no se puede concluir (gris). El intervalo mide en promedio ±${num(medio)}, y ${cubre} de los ${VECES} contienen la mejora exacta.`;
+    }
+    pintar();
+  };
+
+  // 14. Costo de los meses y CVaR (semana 5).
+  paneles.riesgo = function (caja) {
+    const C = window.Comparar, op = { otra: "red", nivel: .95 }, MESES = 6000, nombres = { red: "Red", sin: "Sin reserva", dos: "Dos camas libres" }, datos = {}, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
+    const sel = el("select", { "aria-label": "Política que se compara" }, Object.keys(nombres).map(k => el("option", { value: k, texto: nombres[k] }))); sel.addEventListener("change", () => { op.otra = sel.value; pintar(); });
+    const de = k => datos[k] || (datos[k] = C.simular([C.POLITICAS[k]], MESES, 30, 3, true)[0]);
+    caja.append(el("div", { class: "controles" }, [el("div", { class: "control" }, [el("span", { texto: "Comparar la regla con" }), sel]), deslizador("Meses más costosos", .01, .5, .01, .05, v => { op.nivel = 1 - v; pintar(); }, v => num(100 * v, 0) + " %")]), g, lee);
+    function pintar() {
+      const an = 680, x0 = 30, x1 = an - 20, TOPE = 340, X = v => x0 + Math.min(v, TOPE) / TOPE * (x1 - x0), svg = lienzo(an, 316, "Costo de un mes con cada política"), r = {};
+      [["regla", "Regla de una cama", OCRE, 130], [op.otra, nombres[op.otra], AZUL, 270]].forEach(([k, t, c, base]) => {
+        const x = de(k), h = new Array(TOPE / 10).fill(0); x.forEach(v => h[Math.min(Math.floor(v / 10), h.length - 1)]++); const q = r[k] = C.cola(x, op.nivel); q.media = x.reduce((a, b) => a + b, 0) / MESES;
+        h.forEach((n, i) => svg.append(s("rect", { x: X(i * 10) + .5, width: X(10) - X(0) - 1, y: base - n / MESES * 640, height: n / MESES * 640, fill: c, opacity: (i + 1) * 10 > q.cuantil ? 1 : .35 })));
+        svg.append(s("line", { x1: x0, x2: x1, y1: base, y2: base, stroke: "#9aa5b1" }), s("line", { x1: X(q.cvar), x2: X(q.cvar), y1: base - 62, y2: base, stroke: ROJO, "stroke-width": 2.2 }), s("text", { x: X(q.cvar) + 5, y: base - 50, "font-size": 12.5, "font-weight": 700, fill: ROJO }, "CVaR " + num(q.cvar, 0)), s("text", { x: x1, y: base - 88, "text-anchor": "end", "font-size": 13, "font-weight": 700, fill: c }, t));
+      });
+      [0, 50, 100, 150, 200, 250, 300].forEach(v => svg.append(s("text", { x: X(v), y: 287, "text-anchor": "middle", "font-size": 12, fill: GRIS }, v))); svg.append(s("text", { x: (x0 + x1) / 2, y: 307, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933" }, "Costo de un mes de 30 días"));
+      g.replaceChildren(svg); const a = r.regla, b = r[op.otra], p = num(100 * (1 - op.nivel), 0);
+      lee.textContent = `Con ${miles(MESES)} meses simulados, el costo medio de un mes es ${num(a.media, 1)} con la regla y ${num(b.media, 1)} con la otra política. En el ${p} % de los meses más costosos los promedios son ${num(a.cvar, 1)} y ${num(b.cvar, 1)}.`;
+    }
+    pintar();
+  };
+
   function montar() {
     document.querySelectorAll("[data-panel]").forEach(c => {
       if (c.dataset.listo || !paneles[c.dataset.panel]) return;

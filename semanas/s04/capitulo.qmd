@@ -409,6 +409,13 @@ Markdown(md + "\n: Costo exacto de la última red y de la escogida entre las 20 
 
 El cuarto paso es necesario porque escoger el mínimo de 20 costos simulados favorece a la política que tuvo mejor suerte. Es el mismo problema de los datos de validación de la semana 3. Cuántos días hay que simular, y con qué precisión se puede afirmar que una política es mejor que la regla, son el tema de la semana 5.
 
+Con $f(y,z)$ hay redes escogidas que cuestan un poco menos que la óptima, 1,83 por día. No es un error. La política óptima minimiza el costo **descontado** con $\gamma = 0{,}95$, y la tabla muestra el promedio por día de largo plazo. Las dos medidas casi siempre ordenan igual las políticas, y difieren en centésimas cuando son casi iguales.
+
+```{python}
+#| echo: false
+assert es(float(np.median(COR["posdecision"]["escogida"])), 2) == "1,83" and COR["posdecision"]["escogida"].min() < d["optimo"]
+```
+
 La red de once salidas mejora la regla de una cama en `{python} str(cu(COR["memoria"]["escogida"]))` de 20 semillas. Con un solo entrenamiento se podría concluir que el método siempre la mejora o que nunca lo hace. Por eso se entrena con varias semillas y se informan todas.
 
 ## Diagnóstico de un entrenamiento {#diagnostico}
@@ -446,7 +453,7 @@ Las dos políticas difieren en `{python} str(int(dis.sum()))` de los 121 estados
 
 *Q-learning* con una red no requiere las probabilidades ni valores exactos. Requiere muchas transiciones, y casi siempre un simulador, porque 20.000 días son 55 años de operación. Requiere también que los datos incluyan los estados a los que lleva la política, y escoger la tasa, la memoria y las entradas.
 
-En la unidad de 10 camas no es el mejor método. Estimar las tres probabilidades con 90 días de registros y resolver el modelo dio 1,84 en la semana 2, menos que la mediana de todas las redes de este capítulo. La red se justifica cuando el estado es tan grande que ni la tabla ni el modelo se pueden calcular, y entonces ya no hay un óptimo con el cual compararse. Lo que queda es comparar con una regla sencilla mediante simulación, y
+En la unidad de 10 camas no es el mejor método. Estimar las tres probabilidades con 90 días de registros y resolver el modelo dio 1,84 en la semana 2. La mejor red de este capítulo llega al mismo costo con 60.000 días simulados. La red se justifica cuando el estado es tan grande que ni la tabla ni el modelo se pueden calcular, y entonces ya no hay un óptimo con el cual compararse. Lo que queda es comparar con una regla sencilla mediante simulación, y
 decir con qué precisión. De eso trata la semana 5. La semana 6 agrega las mejoras que convierten este algoritmo en el que se usa en la práctica.
 
 ## Referencias {.unnumbered}

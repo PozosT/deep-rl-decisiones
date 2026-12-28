@@ -95,6 +95,20 @@ website:
               href: semanas/s04/bono.qmd
             - text: "Diapositivas"
               href: semanas/s04/diapositivas.qmd
+        - section: "S05 · Evaluación e incertidumbre"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s05/index.qmd
+            - text: "Lectura"
+              href: semanas/s05/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s05/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s05/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s05/diapositivas.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

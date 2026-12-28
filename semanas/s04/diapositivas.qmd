@@ -453,6 +453,10 @@ fil = lambda n, k: f"| {n} | {med(k, 60)} | {cu(COR[k]['costo'][59])} de 20 | {e
 Markdown("| Red | Última | Mejoran la regla | Escogida entre 20 | Mejoran la regla |\n|:---|:-:|:-:|:-:|:-:|\n" + fil("Once salidas y memoria", "memoria") + fil("$f(y,z)$ y memoria", "posdecision"))
 ```
 
+::: {.chico}
+La óptima cuesta 1,84. Minimiza el costo descontado, y por eso alguna red puede tener un promedio por día una centésima menor.
+:::
+
 ::: {.caso}
 ¿Por qué no se informa el costo del paso 3?
 :::

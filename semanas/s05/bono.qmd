@@ -1,0 +1,42 @@
+---
+title: "Bono"
+subtitle: "S05 · Evaluación de políticas e incertidumbre"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Un acueducto simula cuatro años con su regla de bombeo y con una política nueva. En cada año las dos reciben la misma demanda. Los costos están en millones.
+
+| Año | 1 | 2 | 3 | 4 |
+|:--|:-:|:-:|:-:|:-:|
+| Regla | 30 | 22 | 41 | 27 |
+| Política nueva | 23 | 19 | 38 | 24 |
+
+a. Calcule la mejora de cada año, su promedio y su desviación estándar. Escriba el intervalo del 95 % con el factor 3,2.
+b. Las varianzas de las dos filas son cerca de 65 y 69. Otra persona calcula el error como si los años no fueran los mismos y obtiene cerca de 5,8. Muestre de dónde sale ese número. ¿Qué parte de la variación
+   incluye ese error y no incluye el suyo?
+c. Con la desviación de la parte (a) y un factor de 2, ¿cuántos años hay que simular para que el intervalo mida ±1? ¿Y para ±0,5?
+d. El acueducto fijó una mejora mínima de 2 millones por año. Con el intervalo de la parte (a), ¿adopta la política, hace un piloto o conserva la regla? Antes de escoger, ¿qué haría usted que no cuesta casi nada?
+
+## Ejercicio 2
+
+Una empresa de energía compara dos políticas de compra. Simuló diez meses con cada una y ordenó los costos.
+
+| Política | | | | | | | | | | |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| A | 4 | 5 | 5 | 6 | 6 | 6 | 7 | 7 | 8 | 16 |
+| B | 6 | 6 | 7 | 7 | 7 | 8 | 8 | 8 | 9 | 9 |
+
+a. Calcule el costo medio y el CVaR al 80 % de cada política. ¿Cuál escogería alguien que solo mira el promedio? ¿Y alguien que solo mira el CVaR?
+b. Los diez meses se simularon con hidrología normal. En una temporada seca, A cuesta en promedio 12 por mes y B cuesta 9. Sea $p$ la probabilidad de una temporada seca. Escriba el costo esperado de cada política y
+   calcule para qué valores de $p$ conviene A.
+c. En las últimas 10 temporadas hubo una seca, así que se estima $p = 0{,}1$ con una desviación cercana a 0,1. ¿Alcanza ese dato para escoger entre A y B? ¿Se resuelve simulando mil meses más de hidrología normal?
+d. Diga qué dato pediría para decidir, y qué recomendaría mientras lo consigue.

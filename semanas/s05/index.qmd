@@ -1,0 +1,26 @@
+---
+title: "S05 · Evaluación de políticas e incertidumbre"
+toc: false
+---
+
+En la semana 4 se entrenaron 20 redes para la unidad de 10 camas. Esta semana se toma una de ellas y se responde si la unidad debe usarla en lugar de la regla de dejar una cama libre. Se compara con
+números aleatorios comunes, se calcula un intervalo para la mejora, se mide el riesgo de los meses más costosos y se averigua qué parte de la incertidumbre viene de la simulación, del entrenamiento y de las
+tasas estimadas. El resultado es una página dirigida a quien decide.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s05#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s05#modelamiento) y de [implementación](../../app/index.html?semana=s05#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 6 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Al terminar la semana
+
+- Comparar dos políticas por simulación con números comunes y calcular el intervalo de la diferencia.
+- Determinar cuántos años hay que simular para distinguir una mejora de un tamaño dado.
+- Distinguir la incertidumbre de la simulación, la del entrenamiento, la del sistema y la del modelo, y decir qué reduce cada una.
+- Calcular e interpretar el CVaR de un costo.
+- Escribir una ficha de decisión que recomiende adoptar, hacer un piloto o conservar la regla actual.

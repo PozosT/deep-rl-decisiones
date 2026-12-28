@@ -44,10 +44,10 @@ cp _impreso/semanas/s01/lectura.pdf semanas/s01/lectura.pdf
 
 ## Agregar una semana
 
-1. Copie `semanas/s01/` como `semanas/s05/` y reemplace el contenido.
+1. Copie la carpeta de la última semana con el número nuevo, por ejemplo `semanas/s10/`, y reemplace el contenido.
 2. Agregue las páginas al menú en `_quarto.yml` y en `semanas/index.qmd`.
-3. Escriba los ejercicios en `app/semanas/s05.js` con el formato de `s01.js` y cárguelo en `app/index.html` y
-   `app/tablero.html`. La app abre la semana que indica la dirección, por ejemplo `app/index.html?semana=s05`.
+3. Escriba los ejercicios en `app/semanas/s10.js` con el formato de `s01.js` y cárguelo en `app/index.html` y
+   `app/tablero.html`. La app abre la semana que indica la dirección, por ejemplo `app/index.html?semana=s10`.
    Cada ejercicio declara la solución y los errores que se esperan, cada uno con la explicación y el tema
    que se debe repasar.
 4. Ejecute las pruebas y `quarto render`, y guarde también los cambios de `_freeze/`.
@@ -68,6 +68,7 @@ páginas de la semana 3 necesitan PyTorch (`pip install torch`). No está en `re
 
 Las de la semana 4 leen `codigo/cifras_s04.json`. Se genera con `python codigo/cifras_s04.py`, que tarda entre cinco y diez minutos con cuatro
 procesadores y también necesita PyTorch.
+Las de la semana 5 leen `codigo/cifras_s05.json`, que se genera con `python codigo/cifras_s05.py` a partir de las redes de la semana 4 en menos de un minuto.
 
 ## Registros de los estudiantes
 

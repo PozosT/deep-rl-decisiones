@@ -29,11 +29,12 @@ class Unidad:
     c_remision: float = 15.0      # por urgencia remitida
     c_lista: float = 10.0         # por programado que no cabe en la lista
     gamma: float = 0.95
+    tope: int = 8                 # mayor número de llegadas en un día; la cola se acumula ahí
 
     def modelo(self):
         """R[y] y T[y, o'] según ocupación tras admitir y; L[z, w'] según lista restante z."""
         B, W = self.camas, self.lista
-        pu, pn = poisson(self.urg, 8), poisson(self.prog, 8)
+        pu, pn = poisson(self.urg, self.tope), poisson(self.prog, self.tope)
         alta = np.array([[comb(n, k) * self.alta**k * (1 - self.alta)**(n - k) if k <= n else 0
                           for k in range(B + 1)] for n in range(B + 1)])
         R, T, prem = np.zeros(B + 1), np.zeros((B + 1, B + 1)), np.zeros(B + 1)

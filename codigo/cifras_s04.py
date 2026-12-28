@@ -10,6 +10,7 @@ import numpy as np
 import torch
 from unidad_camas import Unidad
 from aprendizaje import Simulador, q_learning
+from comparar import simular
 from q_red import DESPUES, FACTIBLE, O, W, evaluar_red, q_learning_red, un_dia
 
 torch.set_num_threads(1)
@@ -36,16 +37,6 @@ def cadena(pi):
 P1, C1, D1 = cadena(R1)
 
 
-def simular(pi, dias, semilla):
-    """Costo medio por día de cada política de la lista, con las mismas semillas de llegadas para todas."""
-    rng, n = np.random.default_rng(semilla), len(pi)
-    o, w, total = np.full(n, 6), np.full(n, 2), np.zeros(n)
-    for _ in range(dias):
-        c, o, w = un_dia(o, w, pi[np.arange(n), o * 11 + w], rng)
-        total += c
-    return total / dias
-
-
 def corrida(nombre):
     marcas = range(CADA, DIAS + 1, CADA)
     fotos = q_learning_red(DIAS, R=S, marcas=marcas, **VARIANTES[nombre])
@@ -54,9 +45,13 @@ def corrida(nombre):
     costo = np.array([[diario(p) for p in fila] for fila in pi])
     # Red que se usa: la última, o la mejor de las 20 últimas según diez años simulados de cada una
     ult = pi[-20:]
-    sim = simular(ult.reshape(-1, 121), 3650, 99).reshape(20, S)
-    escogida = costo[-20:][sim.argmin(0), np.arange(S)]
-    return nombre, dict(marcas=list(marcas), costo=costo.round(4).tolist(), v75=q[:, :, 82].min(2).round(2).tolist(), escogida=escogida.tolist(),
+    sim = simular(ult.reshape(-1, 121), 1, 99, dias=3650).mean((1, 2)).reshape(20, S)      # las mismas llegadas para todas
+    cual = sim.argmin(0), np.arange(S)
+    escogida = costo[-20:][cual]
+    distintas = simular(ult.reshape(-1, 121), 1, 99, dias=3650, comunes=False).mean((1, 2)).reshape(20, S)      # para la semana 5
+    distintas = costo[-20:][distintas.argmin(0), np.arange(S)]
+    return nombre, dict(marcas=list(marcas), costo=costo.round(4).tolist(), v75=q[:, :, 82].min(2).round(2).tolist(), escogida=escogida.tolist(), escogida_distintas=distintas.tolist(),
+                        simulado=sim[cual].round(4).tolist(), politicas=ult[cual].tolist(),
                         politica=pi[-1, 0].tolist(), q75=q[-1, :, 82, :4].round(2).tolist(), a75=pi[:, :, 82].tolist())
 
 
