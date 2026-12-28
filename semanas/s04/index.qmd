@@ -1,0 +1,26 @@
+---
+title: "S04 · Aproximación de la función de valor con redes"
+toc: false
+---
+
+En la semana 3 una red aprendió valores que ya se conocían. En esta la red reemplaza a la tabla de *Q-learning* y se entrena con lo que la unidad de 10 camas
+observa cada día, sin usar las probabilidades. Las etiquetas las calcula la misma red, y eso puede hacer que los valores crezcan sin límite. Se provoca esa divergencia con un
+solo parámetro, se explica su causa y se corrige. Al final se comparan las políticas de la red con la óptima, con la tabla y con la regla de dejar una cama libre.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s04#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s04#modelamiento) y de [implementación](../../app/index.html?semana=s04#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 5 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Al terminar la semana
+
+- Corregir a mano los parámetros de una función aproximada con una transición observada.
+- Determinar si un parámetro converge o diverge a partir de las transiciones con las que se entrena.
+- Programar *Q-learning* con una red, con memoria de repetición y con red objetivo.
+- Reconocer en las curvas de entrenamiento una divergencia, un valor falso y una política inestable, y decir qué dato lo confirma.
+- Escoger la red que se va a usar con simulaciones que no influyeron en la selección.

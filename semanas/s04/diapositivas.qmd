@@ -1,0 +1,563 @@
+---
+title: "Aproximación de la función de valor con redes"
+subtitle: "Deep RL para la toma de decisiones · Semana 4"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 4 · Aproximación de la función de valor con redes"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/aprendizaje.js"></script>
+    <script src="../../interactivos/red.js"></script>
+    <script src="../../interactivos/qred.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+from unidad_camas import Unidad
+plt.rcParams.update({"font.size": 12})
+d = json.load(open("../../codigo/cifras_s04.json"))
+u = Unidad(); V, pi, Q = u.optimo()
+COR = {k: {m: np.array(v[m]) for m in ("costo", "v75", "escogida", "a75", "politica")} for k, v in d["corridas"].items()}
+med = lambda k, dias, m="costo", dec=2: es(float(np.median(COR[k][m][dias - 1])), dec)
+tab = lambda n, dias: es(float(np.median([r[str(dias)] for r in d[n]])), 2)
+P, EV, REG = d["parametro"], d["evaluacion"], d["reserva1"]
+v75 = lambda k: np.array(EV[k]["v75"][-1])
+per = lambda k: float(np.median(EV[k]["perdida"][-1]))
+fluc = lambda k: float(np.median(np.ptp(COR[k]["costo"][-20:], axis=0)))
+cu = lambda x: int((np.asarray(x) < REG - 1e-9).sum())
+man = {int(k): v for k, v in P["manana"].items()}
+assert [round(man[k], 1) for k in (2, 4, 6, 8, 10)] == [3.8, 5.0, 6.2, 7.3, 8.0] and round(REG, 2) == 1.92 and round(d["optimo"], 2) == 1.84
+```
+
+## Plan de la sesión
+
+Al terminar, usted entrena con *Q-learning* una red que reemplaza a la tabla, reconoce en las curvas un entrenamiento que falla y dice qué dato o qué
+ajuste lo corrige.
+
+La clase usa la unidad de 10 camas. La pregunta es si la red puede aprender $q(s,a)$ **sin probabilidades y sin valores exactos**, solo con lo que la unidad observa cada día.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Función $q$ con parámetros y su corrección | 30 |
+| 2 | Convergencia y divergencia con un parámetro | 45 |
+| 3 | *Q-learning* con una red, memoria y red objetivo | 50 |
+| 4 | Entradas de la red y selección de la política | 30 |
+| 5 | Diagnóstico de un entrenamiento | 25 |
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2, recortada de las partes 2 y 3.
+:::
+
+## Etiquetas de las semanas 2, 3 y 4
+
+| Semana | Función | Etiqueta | Resultado |
+|:-:|:--|:----|:----|
+| 2 | Tabla | $c + \gamma \min_{a'} q(s',a')$, calculada con la misma tabla | Converge, con muchos días |
+| 3 | Red | Valor exacto, o retorno observado | La red generaliza |
+| 4 | Red | $c + \gamma \min_{a'} \hat q(s',a')$, calculada con la misma red | Se estudia hoy |
+
+En la semana 3 las etiquetas venían de afuera y no cambiaban. Ahora cambian cada vez que se corrige la red.
+
+::: {.caso}
+Si al corregir la red aumenta también la etiqueta, ¿el error disminuye?
+:::
+
+# 1. Función q con parámetros
+
+## Dos formas de construir la red
+
+| Forma | Entradas | Salidas | Cuándo conviene |
+|:--|:--|:--|:----|
+| Una salida por decisión | El estado | $\hat q(s,a)$ para cada $a$ | Pocas decisiones |
+| La decisión como entrada | El estado y la decisión | Un número | Muchas decisiones, o decisiones parecidas |
+
+Para la unidad se empieza con la primera, con 2 entradas, dos capas de 32 y 11 salidas, que son $96 + 1.056 + 363 = 1.515$ parámetros. La tabla tiene 506 casillas.
+
+- Con $\hat q$ se decide comparando las salidas. Con $\hat v$ había que calcular el valor esperado de mañana, y eso requiere las probabilidades.
+- En $(7,5)$ solo se pueden admitir hasta 3 pacientes. Las otras siete salidas no se corrigen nunca, y se **descartan** al decidir y al calcular el objetivo.
+
+```{python}
+assert 32 * 3 + 32 * 33 + 11 * 33 == 1515 and sum(min(w, 10 - o) + 1 for o in range(11) for w in range(11)) == 506
+```
+
+## Corrección de los parámetros
+
+Se da un paso de descenso sobre $\tfrac12\,(y - \hat q(s,a;\theta))^2$, con el **objetivo** $y$ como etiqueta.
+
+$$
+\theta \leftarrow \theta + \alpha\,\big[\,\underbrace{c + \gamma \min_{a'} \hat q(s',a';\theta)}_{\text{objetivo } y} - \hat q(s,a;\theta)\,\big]\,\nabla \hat q(s,a;\theta)
+$$
+
+- Si el objetivo es mayor que la predicción, el valor de $(s,a)$ aumenta. Cada parámetro se mueve según lo que influye en ese valor.
+- Con un parámetro por pareja $(s,a)$ la derivada es 1 o 0, y queda la regla de la tabla.
+- El objetivo depende de $\theta$ y no se deriva. Por eso se llama método de **semigradiente**.
+
+::: {.definicion}
+**Bootstrapping.** La etiqueta contiene una estimación de la misma función que se corrige.
+:::
+
+# 2. Convergencia y divergencia con un parámetro
+
+## Un parámetro para toda la unidad
+
+Sea $x = o + w$ el número de pacientes y $\hat v(x) = \theta x$. Se evalúa la regla de dejar una cama libre, con TD(0),
+
+$$
+\theta \leftarrow \theta + \alpha\,\big[\,c + \gamma\,\theta x' - \theta x\,\big]\,x .
+$$
+
+**Cálculo a mano.** $\gamma = 0{,}95$, $\alpha = 0{,}01$, $\theta = 5$.
+
+| Transición | Predicción | Objetivo | Error | $\theta$ nuevo |
+|:--|:-:|:----|:-:|:----|
+| 2 a 4 pacientes, costo 0 | 10 | $0{,}95 \times 20 = 19$ | 9 | $5 + 0{,}01 \times 9 \times 2 = 5{,}18$ |
+| La misma, otra vez | 10,36 | $0{,}95 \times 20{,}72 = 19{,}68$ | 9,32 | 5,37 |
+| 8 a 6 pacientes, costo 2, con $\theta = 5$ | 40 | $2 + 28{,}5 = 30{,}5$ | $-9{,}5$ | $5 - 0{,}01 \times 9{,}5 \times 8 = 4{,}24$ |
+
+::: {.caso}
+En la primera transición el error creció después de corregir. ¿Por qué?
+:::
+
+```{python}
+f1 = lambda th, x, c, x2: th + .01 * (c + .95 * th * x2 - th * x) * x
+assert abs(f1(5, 2, 0, 4) - 5.18) < 1e-9 and round(f1(5.18, 2, 0, 4), 2) == 5.37 and abs(f1(5, 8, 2, 6) - 4.24) < 1e-9
+```
+
+## Pregunta 1 de la lectura
+
+Con $\theta = 5$ y $\alpha = 0{,}01$.
+
+| Transición | Predicción | Objetivo | Error | $\theta$ nuevo |
+|:--|:-:|:----|:-:|:----|
+| 4 a 5 pacientes, costo 0 | 20 | $0{,}95 \times 25 = 23{,}75$ | 3,75 | $5 + 0{,}01 \times 3{,}75 \times 4 = 5{,}15$ |
+| 9 a 7 pacientes, costo 1 | 45 | $1 + 0{,}95 \times 35 = 34{,}25$ | $-10{,}75$ | $5 - 0{,}01 \times 10{,}75 \times 9 = 4{,}03$ |
+
+Agrupando los términos con $\theta$,
+
+$$
+\theta \leftarrow \big(1 + \alpha\,x\,(\gamma x' - x)\big)\,\theta + \alpha\,x\,c .
+$$
+
+- Si la unidad se llena, $\gamma x' - x > 0$ y el factor es mayor que 1. De 2 a 4 pacientes es 1,036.
+- Si se desocupa, el factor es menor que 1. De 8 a 6 pacientes es 0,816.
+
+```{python}
+assert abs(f1(5, 4, 0, 5) - 5.15) < 1e-9 and round(f1(5, 9, 1, 7), 2) == 4.03 and abs(1 + .01 * 2 * 1.8 - 1.036) < 1e-9 and abs(1 - .01 * 8 * 2.3 - .816) < 1e-9
+```
+
+## Promedio de muchas transiciones
+
+Sea $\mu$ la frecuencia de cada transición en los datos, $A = \operatorname{E}_\mu[x(\gamma x' - x)]$ y $b = \operatorname{E}_\mu[x\,c]$.
+
+::: {.teorema}
+**Proposición.** La corrección promedio $\theta_{k+1} = \theta_k + \alpha(b + A\theta_k)$ converge desde cualquier $\theta_0$ si y solo si $A < 0$ y $0 < \alpha < 2/|A|$. El límite es
+$\theta^* = -b/A$.
+:::
+
+**Demostración.** Si $A \neq 0$, restando $\theta^*$ queda $\theta_{k+1} - \theta^* = (1 + \alpha A)(\theta_k - \theta^*)$, que tiende a cero si y solo si $|1 + \alpha A| < 1$. Con $A > 0$ el factor es mayor que 1. Si $A = 0$, no se acerca a ningún
+límite que no dependa de $\theta_0$. $\square$
+
+| Pacientes hoy | 2 | 4 | 6 | 8 | 10 |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| Promedio mañana | 3,8 | 5,0 | 6,2 | 7,3 | 8,0 |
+| $0{,}95\,\operatorname{E}[x'] - x$ | `{python} es(.95 * man[2] - 2, 1)` | `{python} es(.95 * man[4] - 4, 1)` | `{python} es(.95 * man[6] - 6, 1)` | `{python} es(.95 * man[8] - 8, 1)` | `{python} es(.95 * man[10] - 10, 1)` |
+
+::: {.caso}
+¿Qué signo tendrá $A$ si el simulador siempre empieza con la unidad casi vacía y dura pocos días?
+:::
+
+## Resultado con dos procedencias de los datos
+
+| Datos | $A$ | $b$ | Resultado |
+|:--|:-:|:-:|:----|
+| Operación diaria con la regla | `{python} es(P["operacion"]["A"], 2)` | `{python} es(P["operacion"]["b"], 2)` | Converge a `{python} es(P["operacion"]["limite"], 2)` |
+| Estados con 6 pacientes o menos | `{python} es(P["pocos"]["A"], 2)` | `{python} es(P["pocos"]["b"], 2)` | **Diverge con cualquier paso** |
+
+- La regla es la misma y todas las transiciones son correctas. Cambia la frecuencia de los estados.
+- Con `{python} es(100 * P["fraccion"], 0)` % de días de operación mezclados, $A$ ya es negativo.
+- El límite no es exacto. En $(7,5)$ la función da $4{,}14 \times 12 = 50$, y el valor de la regla es `{python} es(d["v_regla"][82], 1)`.
+
+::: {.caso}
+Pregunta 2 de la lectura. Un hospital simula muchas veces la primera semana de un piso nuevo. ¿Qué situaciones faltan y cómo cambiaría la simulación?
+:::
+
+```{python}
+assert round(P["operacion"]["limite"], 2) == 4.14 and round(4.14 * 12) == 50
+```
+
+::: {.notes}
+Faltan los días con el piso lleno. Se simulan corridas largas y se descartan los primeros días, o se empieza en estados tomados de la operación. Si de verdad interesa la primera semana, el horizonte es finito y el problema es otro.
+:::
+
+## Datos y convergencia en vivo
+
+<div data-panel="parametro"></div>
+
+::: {.chico}
+Busque el menor porcentaje de días de operación con el que $\theta$ se estabiliza. Después use 0 % y copias cada 100.
+:::
+
+## Teorema de Tsitsiklis y Van Roy (1997)
+
+La función es lineal en los parámetros, $\hat v = \Phi\theta$, y $D = \operatorname{diag}(\mu)$.
+
+::: {.teorema}
+**Teorema.** Si $\mu > 0$ es la distribución estacionaria de la política y las columnas de $\Phi$ son independientes, $A = \Phi^\top D(\gamma P - I)\Phi$ cumple $\theta^\top A\theta < 0$ para todo $\theta \neq 0$, y la
+corrección promedio converge con $\alpha$ suficientemente pequeño.
+:::
+
+**Demostración.** Con $\|z\|_\mu^2 = \sum_s \mu(s) z(s)^2$, el cuadrado de un promedio no supera al promedio de los cuadrados, y como $\mu^\top P = \mu^\top$,
+
+$$
+\|Pz\|_\mu^2 \le \sum_{s'}\sum_s \mu(s)\,p(s' \mid s)\,z(s')^2 = \|z\|_\mu^2 .
+$$
+
+Con $z = \Phi\theta \neq 0$ y la desigualdad de Cauchy-Schwarz,
+$\;\theta^\top A\,\theta = \gamma z^\top D P z - \|z\|_\mu^2 \le -(1-\gamma)\|z\|_\mu^2 < 0$. $\square$
+
+::: {.chico}
+La frecuencia de los datos se usa en un solo paso, $\|Pz\|_\mu \le \|z\|_\mu$. Con otra frecuencia ese paso puede ser falso.
+:::
+
+## Tres condiciones de la divergencia
+
+Sutton y Barto (2018) las llaman la **tríada letal** (*deadly triad*). Se necesitan las tres.
+
+| Condición | En la unidad | Si se quita |
+|:--|:---|:----|
+| Función aproximada | $\theta$ cambia el valor de hoy y el de mañana | Con una tabla, corregir 2 pacientes no cambia el valor de 4 |
+| Objetivo con la propia estimación | El objetivo contiene $\theta x'$ | Con retornos completos se tiene una regresión |
+| Datos de otra distribución (*off-policy*) | Solo hay estados con 6 pacientes o menos | Se aplica el teorema anterior |
+
+*Q-learning* con una red reúne las tres, y no hay garantía de convergencia.
+
+::: {.caso}
+Pregunta 3 de la lectura. ¿Por qué con la tabla de la semana 2 no podía ocurrir lo que ocurrió con $\theta$?
+:::
+
+## Una red entrenada con pocos pacientes
+
+Dos capas de 32 neuronas evalúan la regla de una cama, con 20.000 pasos de TD(0). El valor exacto en $(7,5)$ es 59,6.
+
+```{python}
+rango = lambda k: f"{es(v75(k).min(), 0)} a {es(v75(k).max(), 0)}"
+assert np.median(abs(v75("pocos_sin"))) > 1e8 and v75("pocos").max() < 4
+md = "| Datos | Red | $\\hat v(7,5)$, 20 semillas | Pérdida (raíz) |\n|:---|:--|:-:|:-:|\n"
+md += f"| Operación diaria | Con sesgos | {rango('operacion')} | {es(per('operacion'), 1)} |\n"
+md += f"| Seis pacientes o menos | Con sesgos | {rango('pocos')} | {es(per('pocos'), 1)} |\n"
+md += f"| Seis pacientes o menos | Sin sesgos | Más de 100 millones, con los dos signos | {es(per('pocos_sin') / 1e6, 0)} millones |\n"
+Markdown(md)
+```
+
+- Sin sesgos la red diverge, como $\theta x$. Con sesgos da un valor casi igual a todos los estados, y en esos datos casi no hay costos.
+- La red equivocada tiene la **menor pérdida**. La pérdida mide la distancia a un objetivo que calcula la misma red.
+
+::: {.caso}
+¿Por qué en la semana 3 un error pequeño en los datos de validación sí decía algo sobre el valor correcto?
+:::
+
+# 3. Q-learning con una red
+
+## Algoritmo para la unidad
+
+```python
+memoria, s = [], (6, 2)
+for dia in range(1, 20_001):
+    # 1. Decidir, con una exploración del 10 %
+    if rng.random() < 0.1: a = int(rng.integers(min(s[1], 10 - s[0]) + 1))
+    else:                  a = int(q([s])[0].argmin())       # q descarta lo no factible
+
+    # 2. Observar y guardar
+    c, s2 = sim.paso(s, a)
+    memoria.append((s, a, c, s2)); s = s2
+
+    # 3. Entrenar con 32 transiciones al azar
+    S, A, C, S2 = zip(*[memoria[i] for i in rng.integers(len(memoria), size=32)])
+    with torch.no_grad():                                    # el objetivo no se deriva
+        y = torch.tensor(C) / escala + gamma * q(S2).min(dim=1).values
+    pred = q(S)[range(32), A]
+    optimizador.zero_grad(); ((pred - y) ** 2).mean().backward(); optimizador.step()
+```
+
+| Error frecuente | Consecuencia |
+|:---|:-----|
+| Falta `no_grad` en el objetivo | Se deriva también el objetivo y el método es otro |
+| El mínimo incluye decisiones no factibles | El objetivo usa salidas que nadie corrige |
+
+## Corrección con la transición de cada día
+
+```{python}
+def curvas(ks, alto=3.3):
+    fig, ax = plt.subplots(figsize=(11, alto)); T = np.arange(1, 61)
+    for k, col, t, y in ks:
+        J = COR[k]["costo"]; ax.plot(T, np.median(J, 1), color=col, lw=2.2); ax.fill_between(T, *np.quantile(J, [.1, .9], axis=1), color=col, alpha=.13, lw=0)
+        ax.text(60, y, t, color=col, weight="bold", ha="right")
+    ax.axhline(REG, color="#5b6b7a", ls="--", lw=1.4); ax.axhline(d["optimo"], color=VERDE, ls="--", lw=1.4)
+    ax.text(.6, REG + .03, "Regla de una cama", color="#5b6b7a", va="bottom", fontsize=10); ax.text(.6, d["optimo"] - .03, "Óptima", color=VERDE, va="top", fontsize=10)
+    ax.set_ylim(1.65, 4.1); ax.set_yticks([2, 3, 4]); ax.set_xlabel("Miles de días simulados"); ax.set_ylabel("Costo por día"); plt.tight_layout(); plt.show()
+curvas([("sin", ROJO, "Solo la transición del día", 3.7)], 2.8)
+```
+
+::: {.chico}
+Mediana de 20 semillas y banda del percentil 10 al 90. Cada 1.000 días se calcula el costo exacto de la política de la red.
+:::
+
+- A los 60.000 días ninguna semilla mejora la regla de una cama. En una misma corrida, la mejor y la peor política de los últimos 20.000 días difieren en `{python} es(fluc("sin"), 1)` por día.
+- Los días seguidos se parecen. Una semana con la unidad llena corrige siempre en la misma dirección y daña lo aprendido con la unidad vacía.
+
+```{python}
+assert (COR["sin"]["costo"][59] > REG).all()
+```
+
+## Memoria de repetición
+
+::: {.definicion}
+**Memoria de repetición** (*experience replay*, Lin, 1992). Se guardan las transiciones $(s,a,c,s')$ y cada paso usa un grupo escogido al azar.
+:::
+
+- En un grupo hay días de épocas distintas, y las correcciones no dependen de la semana que se vive.
+- Cada transición se usa muchas veces. Con un paso diario de 32, se usa en promedio 32 veces mientras está guardada.
+- *Q-learning* puede usar transiciones de políticas antiguas, porque el objetivo no depende de quién tomó la decisión.
+
+| Costo por día, mediana | 5.000 días | 20.000 días | 60.000 días |
+|:--|:-:|:-:|:-:|
+| Sin memoria | `{python} med("sin", 5)` | `{python} med("sin", 20)` | `{python} med("sin", 60)` |
+| Memoria de 500 transiciones | `{python} med("corta", 5)` | `{python} med("corta", 20)` | `{python} med("corta", 60)` |
+| Memoria completa | `{python} med("memoria", 5)` | `{python} med("memoria", 20)` | `{python} med("memoria", 60)` |
+
+## Efecto de la memoria en el entrenamiento
+
+```{python}
+curvas([("sin", ROJO, "Solo la transición del día", 3.7), ("memoria", AZUL, "Memoria completa", 2.33)], 3.9)
+```
+
+::: {.chico}
+Con memoria, la diferencia entre la mejor y la peor política de los últimos 20.000 días baja de 2,3 a 0,5. La mediana sigue por encima de la regla de una cama.
+:::
+
+::: {.caso}
+Con una memoria de 500 días la mediana queda en 2,38. ¿Por qué ayuda tan poco?
+:::
+
+::: {.notes}
+Quinientos días todavía se parecen. Además contienen casi solo los estados que visita la política reciente. La red olvida lo que pasa en los demás.
+:::
+
+```{python}
+assert (es(fluc("sin"), 1), es(fluc("memoria"), 1)) == ("2,3", "0,5") and np.median(COR["memoria"]["costo"][59]) > REG
+```
+
+## Red objetivo
+
+::: {.definicion}
+**Red objetivo** (*target network*). Copia $\theta^-$ de los parámetros que se usa solo para el objetivo, $y = c + \gamma\min_{a'}\hat q(s',a';\theta^-)$, y se reemplaza por $\theta$ cada cierto número de pasos.
+:::
+
+Entre dos copias las etiquetas están fijas, como en la semana 3. Mnih y otros (2015) la combinaron con la memoria para aprender 49 videojuegos.
+
+| Mediana | Costo, 20.000 días | Costo, 60.000 días | $\hat v(7,5)$, 20.000 días |
+|:--|:-:|:-:|:-:|
+| Memoria | `{python} med("memoria", 20)` | `{python} med("memoria", 60)` | `{python} med("memoria", 20, "v75", 0)` |
+| Memoria y copia cada 500 días | `{python} med("copia", 20)` | `{python} med("copia", 60)` | `{python} med("copia", 20, "v75", 0)` |
+
+- En la unidad **no mejora el costo** y retrasa los valores. Después de $n$ copias se llega a cerca de $1 - 0{,}95^n$ del valor. Con 40 copias es el 87 %, que en $(7,5)$ es 49.
+- Tampoco corrige los datos. Con 6 pacientes o menos y sin sesgos, la red con copia crece más despacio, y a los 20.000 pasos hay semillas en 114 y en $-180$.
+
+```{python}
+assert round(1 - .95 ** 40, 2) == .87 and round(.87 * V[7, 5]) == 49 and round(v75("pocos_sin_copia").max()) == 114 and round(v75("pocos_sin_copia").min()) == -180
+```
+
+## Entrenamiento en vivo
+
+<div data-panel="qred"></div>
+
+# 4. Entradas de la red y selección de la política
+
+## Estado después de decidir
+
+El costo del día y el estado de mañana dependen solo de las camas ocupadas después de admitir, $y = o + a$, y de los pacientes que siguen esperando, $z = w - a$.
+
+$$
+q(o, w, a) = f(o + a,\; w - a)
+$$
+
+**Ejemplo.** Admitir a 2 en $(7,5)$ y admitir a 1 en $(8,4)$ dejan la unidad en $(9,3)$. Los dos valores son `{python} es(Q[7,5,2], 1)`.
+
+- La pareja $(y,z)$ se llama **estado posdecisión** (*post-decision state*, Powell, 2022).
+- La red pasa a tener dos entradas y una salida. Lo que se aprende con una decisión sirve para todas las que llevan a la misma situación.
+- La tabla también lo puede aprovechar, con una casilla por pareja $(y,z)$.
+
+::: {.caso}
+En una bodega que pide $a$ unidades con $s$ en inventario, ¿de qué depende el costo de mañana? ¿Qué parte del costo hay que sumar aparte?
+:::
+
+```{python}
+assert abs(Q[7, 5, 2] - Q[8, 4, 1]) < 1e-9
+```
+
+::: {.notes}
+De s + a. El costo de pedir se conoce y se suma aparte, porque depende de a.
+:::
+
+## Comparación con los mismos datos
+
+```{python}
+def fila(n, k): return f"| {n} | {med(k, 20)} | {med(k, 60)} |\n"
+md = "| Función | 20.000 días | 60.000 días |\n|:-----|:-:|:-:|\n"
+md += f"| Tabla $q(s,a)$, semana 2 | {tab('tabla', 20000)} | {tab('tabla', 60000)} |\n" + fila("Red con once salidas y memoria", "memoria")
+md += f"| Tabla $f(y,z)$ | {tab('tabla_posdecision', 20000)} | {tab('tabla_posdecision', 60000)} |\n" + fila("Red $f(y,z)$ y memoria", "posdecision")
+Markdown(md)
+```
+
+::: {.chico}
+Costo por día, mediana de 20 semillas. La regla de una cama cuesta 1,92 y la óptima 1,84.
+:::
+
+- La red es mejor que la tabla en las dos versiones, porque generaliza.
+- Pasar de $(s,a)$ a $(y,z)$ con la tabla reduce el costo más que reemplazar la tabla por la red.
+
+::: {.caso}
+Las entradas se escogen al modelar el problema. Conviene revisarlas antes de aumentar los días o el tamaño de la red.
+:::
+
+## Selección de la red que se usa
+
+La última red es la que quedó cuando se acabó el tiempo, y su costo todavía cambia de una revisión a otra.
+
+1. Se guarda una copia de la red cada cierto número de días.
+2. Cada política guardada se simula sin exploración, con las mismas llegadas para todas.
+3. Se escoge la de menor costo simulado.
+4. La escogida se simula otra vez con llegadas nuevas, y **ese** costo es el que se informa.
+
+```{python}
+fil = lambda n, k: f"| {n} | {med(k, 60)} | {cu(COR[k]['costo'][59])} de 20 | {es(float(np.median(COR[k]['escogida'])), 2)} | {cu(COR[k]['escogida'])} de 20 |\n"
+Markdown("| Red | Última | Mejoran la regla | Escogida entre 20 | Mejoran la regla |\n|:---|:-:|:-:|:-:|:-:|\n" + fil("Once salidas y memoria", "memoria") + fil("$f(y,z)$ y memoria", "posdecision"))
+```
+
+::: {.caso}
+¿Por qué no se informa el costo del paso 3?
+:::
+
+::: {.notes}
+El menor de 20 costos simulados favorece a la que tuvo suerte. Es el papel de los datos de prueba en la semana 3. La semana 5 dice cuántos días hay que simular.
+:::
+
+# 5. Diagnóstico de un entrenamiento
+
+## Límites de los valores
+
+Si el costo esperado de un día está siempre entre $c_{\min}$ y $c_{\max}$, el valor de cualquier estado y de cualquier política cumple
+
+$$
+\frac{c_{\min}}{1 - \gamma} \;\le\; v_\pi(s) \;\le\; \frac{c_{\max}}{1 - \gamma} .
+$$
+
+En la unidad el mayor costo esperado es 45, con las diez camas ocupadas y la lista llena.
+
+$$
+15 \times 1 + 10 \times 1 + 10 \times 2 = 45, \qquad 0 \;\le\; v_\pi(s) \;\le\; \frac{45}{0{,}05} = 900
+$$
+
+| Red | $\hat v(7,5)$ | ¿Posible? |
+|:--|:-:|:-:|
+| Pocos pacientes, sin sesgos | Más de 100 millones | No |
+| Pocos pacientes, con sesgos | Entre $-1$ y 4 | Algunas semillas |
+
+El límite detecta la divergencia. La red con un valor falso pero posible se detecta comparándola con retornos simulados.
+
+```{python}
+R_, _, _, _, C_ = u.modelo(); assert round(R_[10] + C_[10]) == 45 and round(v75("pocos").min()) == -1
+```
+
+## Síntomas, causas y comprobaciones
+
+| Lo que se observa | Causa probable | Cómo se comprueba |
+|:---|:---|:----|
+| Los valores y la pérdida crecen cada vez más rápido | Los datos no representan los estados de la política | Comparar con el límite y contar los estados en los datos |
+| Pérdida muy pequeña y valores casi iguales | En los datos casi no hay costos | Comparar con retornos simulados |
+| El costo de la política sube y baja | Datos parecidos, o tasa alta | Agregar memoria, reducir la tasa, repetir con semillas |
+| Los valores suben muy despacio | Copias poco frecuentes | Contar las copias y calcular $1 - \gamma^n$ |
+
+Durante el entrenamiento se registran tres cosas, que son la pérdida, los valores que predice la red y el costo simulado de la política.
+
+## Ejercicio con tres entrenamientos de una bodega
+
+El costo de un día está entre 0 y 40, y $\gamma = 0{,}95$. La regla actual cuesta 21 por día.
+
+| Pasos | A: pérdida | A: valor medio | B: pérdida | B: valor medio | C: valor medio | C: costo de la política |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 1.000 | 0,4 | 210 | 0,3 | 12 | 180 | 34 |
+| 5.000 | 9,8 | 1.350 | 0,1 | 9 | 390 | 19 |
+| 10.000 | 212 | 7.900 | 0,1 | 8 | 410 | 27 |
+| 20.000 | 5.100 | 61.000 | 0,1 | 8 | 405 | 18 |
+
+En parejas, diez minutos. Para cada entrenamiento digan qué ocurre, qué comprobarían primero y qué cambiarían.
+
+::: {.notes}
+A diverge, porque el límite es 800. Se revisa de dónde salen los datos. B tiene valores posibles pero falsos. Con una regla que cuesta 21 por día el valor es cercano a 21/0,05 = 420. En C los valores son razonables y la política es inestable. Se agrega
+memoria o se reduce la tasa, y se escoge la red con simulaciones. Son datos inventados para el ejercicio.
+:::
+
+## Decisión con siete camas ocupadas y cinco pacientes en espera
+
+```{python}
+a = COR["memoria"]["a75"][59]; n = np.bincount(a, minlength=4); assert n[:3].tolist() == [1, 10, 9]
+```
+
+De las 20 redes con memoria, `{python} str(n[1])` admiten a un paciente, `{python} str(n[2])` admiten a dos y `{python} str(n[0])` no admite a ninguno.
+
+| Admitir | 0 | 1 | 2 | 3 |
+|:--|:-:|:-:|:-:|:-:|
+| Valor exacto | `{python} es(Q[7,5,0], 1)` | `{python} es(Q[7,5,1], 1)` | `{python} es(Q[7,5,2], 1)` | `{python} es(Q[7,5,3], 1)` |
+
+- Entre admitir a uno y admitir a dos la diferencia es menor que 0,1. La red no la puede distinguir, y equivocarse casi no cuesta.
+- En la unidad de 10 camas la red **no es el mejor método**. Estimar tres probabilidades con 90 días y resolver el modelo da 1,84.
+- La red se justifica cuando ni la tabla ni el modelo se pueden calcular. Entonces la referencia es una regla sencilla.
+
+::: {.caso}
+Dos redes entrenadas con semillas distintas recomiendan decisiones distintas. ¿Qué le preguntaría a quien las entrenó antes de escoger una?
+:::
+
+## Requisitos y límites de Q-learning con una red
+
+| Requiere | Entrega | Limitación |
+|:--|:--|:--|
+| Muchas transiciones, casi siempre de un simulador | Una política sin conocer las probabilidades | No hay garantía de convergencia |
+| Datos de los estados a los que lleva la política | Un valor para cualquier estado | La pérdida no dice si los valores son correctos |
+| Entradas, tasa y memoria adecuadas | Una red en cada revisión, y hay que escoger | Cada semilla da una política distinta |
+
+Los 20.000 días de esta clase son 55 años de operación. Queda pendiente decir cuántos días hay que simular para afirmar que una política es mejor que otra. Es el tema de la **semana 5**.
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con las demostraciones, el programa completo y los paneles de esta clase.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s04#modelamiento) y de [implementación](../../app/index.html?semana=s04#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- Lectura de la semana 5, sin IA, antes de la próxima clase.
+
+## Referencias
+
+La clase sigue el orden del capítulo 8 de @zhao2025. La discusión de la divergencia está en los capítulos 9 a 11 de @sutton2018. Los resultados citados son de
+@tsitsiklis1997, @lin1992, @mnih2015 y @powell2022. La historia de la lectura viene de @boyan1995 y @sutton1996.
+
+::: {#refs}
+:::

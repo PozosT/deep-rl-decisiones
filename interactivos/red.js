@@ -1,4 +1,4 @@
-// Red neuronal pequeña, programada desde cero, para los paneles de la semana 3.
+// Red neuronal pequeña, programada desde cero, para los paneles de las semanas 3 y 4.
 // Necesita unidad.js y aprendizaje.js. Funciona en el navegador (window.Red) y en Node (module.exports).
 (function (raiz) {
   "use strict";
@@ -27,9 +27,9 @@
   }
   const predecir = (red, x) => adelante(red, x).at(-1)[0];
 
-  // Suma a c.d el gradiente de peso * (salida - y)^2.
-  function atras(red, x, y, peso) {
-    const h = adelante(red, x), L = red.capas.length, e = h[L][0] - y; let delta = [2 * peso * e];
+  // Suma a c.d el gradiente de peso * (salida - y)^2. Si la red tiene varias salidas, `cual` es la que se corrige.
+  function atras(red, x, y, peso, cual) {
+    const h = adelante(red, x), L = red.capas.length, e = h[L][cual || 0] - y; let delta = new Float64Array(h[L].length); delta[cual || 0] = 2 * peso * e;
     for (let l = L - 1; l >= 0; l--) {
       const c = red.capas[l], a = h[l], n = c.e + 1, antes = new Float64Array(c.e);
       for (let i = 0; i < c.s; i++) {
@@ -44,7 +44,7 @@
   // Un paso de Adam con todos los datos [{x, y, peso}], cuyos pesos suman 1. Devuelve la pérdida antes del paso.
   function paso(red, datos, tasa) {
     red.capas.forEach(c => c.d.fill(0));
-    let perdida = 0; for (const d of datos) perdida += atras(red, d.x, d.y, d.peso);
+    let perdida = 0; for (const d of datos) perdida += atras(red, d.x, d.y, d.peso, d.cual);
     const t = ++red.t, k = tasa * Math.sqrt(1 - Math.pow(.999, t)) / (1 - Math.pow(.9, t));
     red.capas.forEach(c => { for (let i = 0; i < c.p.length; i++) { const g = c.d[i]; c.m[i] = .9 * c.m[i] + .1 * g; c.v[i] = .999 * c.v[i] + .001 * g * g; c.p[i] -= k * c.m[i] / (Math.sqrt(c.v[i]) + 1e-8); } });
     return perdida;

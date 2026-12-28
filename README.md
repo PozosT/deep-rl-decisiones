@@ -44,10 +44,10 @@ cp _impreso/semanas/s01/lectura.pdf semanas/s01/lectura.pdf
 
 ## Agregar una semana
 
-1. Copie `semanas/s01/` como `semanas/s03/` y reemplace el contenido.
+1. Copie `semanas/s01/` como `semanas/s05/` y reemplace el contenido.
 2. Agregue las páginas al menú en `_quarto.yml` y en `semanas/index.qmd`.
-3. Escriba los ejercicios en `app/semanas/s03.js` con el formato de `s01.js` y cárguelo en `app/index.html` y
-   `app/tablero.html`. La app abre la semana que indica la dirección, por ejemplo `app/index.html?semana=s03`.
+3. Escriba los ejercicios en `app/semanas/s05.js` con el formato de `s01.js` y cárguelo en `app/index.html` y
+   `app/tablero.html`. La app abre la semana que indica la dirección, por ejemplo `app/index.html?semana=s05`.
    Cada ejercicio declara la solución y los errores que se esperan, cada uno con la explicación y el tema
    que se debe repasar.
 4. Ejecute las pruebas y `quarto render`, y guarde también los cambios de `_freeze/`.
@@ -65,6 +65,9 @@ algoritmo, vuelva a generarlos con `python codigo/cifras_s02.py`, que tarda unos
 Las de la semana 3 leen `codigo/cifras_s03.json`, que se genera con `python codigo/cifras_s03.py` en menos de un minuto. Ese programa y las
 páginas de la semana 3 necesitan PyTorch (`pip install torch`). No está en `requirements.txt` porque el sitio se publica con las salidas guardadas en
 `_freeze/`. Instálelo solo si va a recalcular las cifras o a cambiar el código de esas páginas.
+
+Las de la semana 4 leen `codigo/cifras_s04.json`. Se genera con `python codigo/cifras_s04.py`, que tarda entre cinco y diez minutos con cuatro
+procesadores y también necesita PyTorch.
 
 ## Registros de los estudiantes
 

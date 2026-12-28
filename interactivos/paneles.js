@@ -312,6 +312,48 @@
     empezar();
   };
 
+  // 11. TD(0) con un solo parámetro y dos procedencias de los datos (semana 4).
+  paneles.parametro = function (caja) {
+    const op = { semilla: 1, inicio: 1, pasos: 3000, alfa: .002, propios: 0, copia: 0 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
+    caja.append(el("div", { class: "controles" }, [deslizador("Días de operación entre los datos", 0, 1, .1, op.propios, v => { op.propios = v; pintar(); }, v => num(100 * v, 0) + " %"),
+      deslizador("Paso α", .0005, .005, .0005, op.alfa, v => { op.alfa = v; pintar(); }, v => num(v, 4)),
+      deslizador("Días entre copias del parámetro", 0, 200, 20, op.copia, v => { op.copia = v; pintar(); }, v => v ? v : "sin copia"), boton("Otra semilla", () => { op.semilla++; pintar(); })]), g, lee);
+    function pintar() {
+      const r = window.QRed.parametro(op), an = 640, x0 = 60, x1 = an - 20, y0 = 12, y1 = 240, tope = 40, X = t => x0 + t / op.pasos * (x1 - x0), Y = v => y1 - v / tope * (y1 - y0), svg = lienzo(an, 280, "Parámetro durante el entrenamiento");
+      ejes(svg, { x0, x1, y0, y1, X, Y, my: [0, 10, 20, 30, 40].map(v => [v, v]), mx: [0, 1000, 2000, 3000].map(v => [v, miles(v)]), rx: "Transiciones", ry: "Parámetro θ" });
+      svg.append(s("line", { x1: x0, x2: x1, y1: Y(4.14), y2: Y(4.14), stroke: VERDE, "stroke-width": 1.8, "stroke-dasharray": "6 4" }), s("text", { x: x1 - 4, y: Y(4.14) + 16, "text-anchor": "end", "font-size": 12.5, "font-weight": 700, fill: VERDE }, "Límite con los datos de operación, 4,14"));
+      const sale = r.th.findIndex(v => v > tope), q = (sale < 0 ? r.th : r.th.slice(0, sale)).map((v, t) => [t, Math.max(v, 0)]).filter((_, t) => t % 5 === 0);
+      if (q.length) svg.append(s("path", { d: "M" + q.map(([t, v]) => X(t).toFixed(1) + "," + Y(v).toFixed(1)).join("L"), fill: "none", stroke: sale < 0 ? AZUL : ROJO, "stroke-width": 2 }));
+      g.replaceChildren(svg); const fin = r.th.at(-1);
+      lee.textContent = `Promedio de x(0,95x′ − x) en los datos: ${num(r.tendencia, 1)}. ` + (r.tendencia > 0 ? "Es positivo, y el parámetro crece sin límite. " : "Es negativo, y el parámetro se queda cerca de un valor. ") + `Después de ${miles(op.pasos)} transiciones θ = ${fin > 1000 ? miles(Math.round(fin)) : num(fin, 1)}` + (sale < 0 ? "." : `, y salió de la gráfica en la transición ${miles(sale)}.`);
+    }
+    pintar();
+  };
+
+  // 12. Q-learning con una red en la unidad (semana 4).
+  paneles.qred = function (caja) {
+    const op = U.optimo(), m = op.m, regla = U.costoDiario(m, U.reserva(m, 1)), opt = U.costoDiario(m, op.pi), TOPE = 20000, CADA = 500; let semilla = 1, memoria = false, copia = false, q, h, cola = null;
+    const izq = el("div"), der = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), idM = "m" + (++serie), idC = "c" + (++serie);
+    const medir = () => { const r = q.medir(); r.costo = U.costoDiario(m, r.pi); h.push(r); };
+    const empezar = () => { clearTimeout(cola); q = window.QRed.qRed({ semilla, memoria: memoria ? 20000 : 0, copia: copia ? 500 : 0 }); h = []; medir(); pintar(); };
+    const correr = fin => { clearTimeout(cola); const f = () => { q.avanzar(CADA); medir(); pintar(); if (h.at(-1).dias < Math.min(fin, TOPE)) cola = setTimeout(f, 20); }; if (h.at(-1).dias < TOPE) f(); };
+    const casilla = (id, texto, cambio) => { const c = el("input", { type: "checkbox", id }); c.addEventListener("change", () => { cambio(c.checked); empezar(); }); return el("div", { class: "control casilla" }, [c, el("label", { for: id, texto })]); };
+    caja.append(el("div", { class: "controles" }, [boton("500 días", () => correr(h.at(-1).dias + CADA)), boton("Hasta 20.000 días", () => correr(TOPE)), boton("Otra semilla", () => { semilla++; empezar(); }),
+      casilla(idM, "Memoria de 20.000 transiciones", v => (memoria = v)), casilla(idC, "Red objetivo, copia cada 500 días", v => (copia = v))]), el("div", { class: "dos" }, [izq, der]), lee);
+    function pintar() {
+      const u = h.at(-1), an = 470, x0 = 50, x1 = an - 20, y0 = 12, y1 = 300, X = d => x0 + d / TOPE * (x1 - x0), Y = c => y1 - (Math.min(c, 5) - 1.5) / 3.5 * (y1 - y0), svg = lienzo(an, 342, "Costo por día de la política de la red");
+      ejes(svg, { x0, x1, y0, y1, X, Y, my: [1.5, 2, 3, 4, 5].map(v => [v, num(v, 1)]), mx: [0, 5000, 1e4, 15000, 2e4].map(v => [v, miles(v)]), rx: "Días simulados", ry: "Costo por día" });
+      [[regla, OCRE, `Dejar una cama libre, ${num(regla)}`, 26], [opt, VERDE, `Óptima, ${num(opt)}`, 43]].forEach(([v, c, t, y]) => svg.append(s("line", { x1: x0, x2: x1, y1: Y(v), y2: Y(v), stroke: c, "stroke-width": 1.8, "stroke-dasharray": "6 4" }), s("text", { x: x1 - 6, y, "text-anchor": "end", "font-size": 12, "font-weight": 700, fill: c }, t)));
+      svg.append(s("path", { d: "M" + h.map(t => X(t.dias) + "," + Y(t.costo)).join("L"), fill: "none", stroke: AZUL, "stroke-width": 2 })); h.forEach(t => svg.append(s("circle", { cx: X(t.dias), cy: Y(t.costo), r: 2.6, fill: AZUL })));
+      izq.replaceChildren(el("p", { class: "rotulo", texto: "Costo por día de la política de la red" }), svg);
+      let dif = 0; const marca = (o, w) => u.pi[o][w] !== op.pi[o][w]; u.pi.forEach((f, o) => f.forEach((_, w) => (dif += marca(o, w))));
+      der.replaceChildren(el("p", { class: "rotulo", texto: "Admisiones; en rojo, distintas de la óptima" }), mapa(u.pi, { titulo: "Política de la red", max: 8, marca }));
+      const cola10 = h.slice(-10).map(t => t.costo), v = h.slice(-10).map(t => t.v[82]);
+      lee.textContent = `Semilla ${semilla}, ${miles(u.dias)} días. La política cuesta ${num(u.costo)} por día y difiere de la óptima en ${dif} estados. La red estima ${num(u.v[82], 0)} en (7, 5), donde el valor óptimo es 56.` + (h.length > 10 ? ` En los últimos 5.000 días el costo estuvo entre ${num(Math.min(...cola10))} y ${num(Math.max(...cola10))}, y la estimación, entre ${num(Math.min(...v), 0)} y ${num(Math.max(...v), 0)}.` : "");
+    }
+    empezar();
+  };
+
   function montar() {
     document.querySelectorAll("[data-panel]").forEach(c => {
       if (c.dataset.listo || !paneles[c.dataset.panel]) return;

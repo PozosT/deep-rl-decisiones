@@ -11,5 +11,6 @@ diapositivas de la clase, ejercicios en la app y un bono a mano.
 | [S01](s01/index.qmd) | Decisión secuencial y programación dinámica | [Leer](s01/lectura.qmd) | [Abrir](s01/capitulo.qmd) | [Ver](s01/diapositivas.qmd) | [Resolver](s01/bono.qmd) |
 | [S02](s02/index.qmd) | Monte Carlo y Q-learning | [Leer](s02/lectura.qmd) | [Abrir](s02/capitulo.qmd) | [Ver](s02/diapositivas.qmd) | [Resolver](s02/bono.qmd) |
 | [S03](s03/index.qmd) | Redes neuronales | [Leer](s03/lectura.qmd) | [Abrir](s03/capitulo.qmd) | [Ver](s03/diapositivas.qmd) | [Resolver](s03/bono.qmd) |
+| [S04](s04/index.qmd) | Aproximación de la función de valor con redes | [Leer](s04/lectura.qmd) | [Abrir](s04/capitulo.qmd) | [Ver](s04/diapositivas.qmd) | [Resolver](s04/bono.qmd) |
 
 Las demás semanas se publican a medida que avanza el semestre.

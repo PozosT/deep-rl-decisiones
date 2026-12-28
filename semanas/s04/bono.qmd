@@ -1,0 +1,50 @@
+---
+title: "Bono"
+subtitle: "S04 · Aproximación de la función de valor con redes"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Una mesa de ayuda aproxima el costo futuro con $\hat v(x) = \theta x$, donde $x$ es el número de solicitudes abiertas. El descuento es
+$\gamma = 0{,}9$ y el paso es $\alpha = 0{,}1$. En los datos solo hay dos clases de transiciones.
+
+| Transición | Solicitudes hoy | Costo de hoy | Solicitudes mañana |
+|:-:|:-:|:-:|:-:|
+| A | 1 | 0 | 2 |
+| B | 4 | 6 | 2 |
+
+a. Con $\theta = 2$, calcule el objetivo, el error y el nuevo $\theta$ que resulta de corregir con la transición A. Haga lo mismo con la B, empezando otra vez en $\theta = 2$.
+b. Suponga que se corrige siempre con la transición A. ¿Por cuánto se multiplica $\theta$ en cada paso? Suponga ahora que se corrige siempre con la B. ¿A qué valor converge
+   $\theta$?
+c. La mitad de los datos son de cada clase. ¿A qué valor tiende $\theta$, en promedio? ¿Qué fracción de los datos debe ser de la clase B, como mínimo, para que $\theta$ no crezca sin límite?
+d. En lugar de $\theta x$ se usa una tabla con una casilla por cada valor de $x$, y la casilla de 2 solicitudes vale 4 y no cambia. ¿A qué valor converge la casilla de 1 solicitud si se corrige
+   siempre con la transición A? Explique por qué ese proceso no puede divergir y el de la parte (b) sí.
+
+## Ejercicio 2
+
+Un taller recibe trabajos y cada mañana decide si atiende la carga $s$ con su personal (*propio*) o la envía a otro taller (*contratar*). El costo futuro se aproxima con dos parámetros,
+
+$$
+\hat q(s, \text{propio}) = \theta_1 s, \qquad \hat q(s, \text{contratar}) = \theta_2 ,
+$$
+
+con $\theta_1 = 3$, $\theta_2 = 10$, $\gamma = 0{,}9$ y $\alpha = 0{,}1$. Se observan estas dos transiciones, en este orden.
+
+| Carga hoy | Decisión | Costo | Carga mañana |
+|:-:|:--|:-:|:-:|
+| 2 | propio | 2 | 4 |
+| 4 | contratar | 5 | 2 |
+
+a. ¿Qué decisión recomienda la función con las cargas 2, 3 y 4?
+b. Haga las dos correcciones de *Q-learning*, una después de la otra. La segunda usa los parámetros que dejó la primera.
+c. Repita la parte (b) con una copia de los parámetros iniciales para calcular los dos objetivos. ¿Cuál de los dos parámetros cambia respecto de (b), y por qué el otro no?
+d. Con los parámetros de la parte (b), ¿qué decisión se recomienda con carga 3? En los datos no hay ningún día con esa carga. Diga en qué caso ese cambio es útil y en qué caso es un
+   problema, y qué dato pediría para saberlo.

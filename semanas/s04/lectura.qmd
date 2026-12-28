@@ -1,0 +1,102 @@
+---
+title: "Convergencia y divergencia al aproximar el costo futuro"
+subtitle: "S04 · Lectura"
+jupyter: python3
+toc: false
+---
+
+```{python}
+#| echo: false
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+from ayudas import *
+d = json.load(open("../../codigo/cifras_s04.json")); p = d["parametro"]; ev = d["evaluacion"]
+c20 = lambda k: float(np.median(np.array(d["corridas"][k]["costo"])[19]))
+tb = float(np.median([r["20000"] for r in d["tabla"]]))
+man = {int(k): v for k, v in p["manana"].items()}
+paso = lambda th, x, c, x2: th + .01 * (c + .95 * th * x2 - th * x) * x
+assert abs(paso(5, 2, 0, 4) - 5.18) < 1e-9 and abs(.95 * 5.18 * 4 - 19.684) < 1e-9 and round(5 * 1.036 ** 100) == 172 and abs(paso(5, 8, 2, 6) - 4.24) < 1e-9
+assert [round(man[k], 1) for k in (2, 4, 6, 8, 10)] == [3.8, 5.0, 6.2, 7.3, 8.0] and round(p["operacion"]["limite"], 1) == 4.1
+assert round(d["v_regla"][82], 1) == 59.6 and max(ev["pocos"]["v75"][-1]) < 4 and np.median(ev["pocos"]["perdida"][-1]) < .2
+```
+
+*Esta lectura se hace al comienzo de la semana, con lápiz y papel y sin IA. Las respuestas a las
+preguntas del final se llevan escritas a la clase.*
+
+::: {.content-visible when-format="html"}
+[Versión de dos páginas para imprimir](lectura.pdf)
+:::
+
+A comienzos de los años noventa, un programa de Gerald Tesauro aprendió a jugar backgammon a un nivel muy alto con una red neuronal
+que estimaba el valor de cada posición. En 1994, Justin Boyan y Andrew Moore, de la Universidad Carnegie Mellon, quisieron saber si la
+misma combinación servía para otros problemas. Uno de los que probaron era el de un carro sin fuerza suficiente para subir una colina, que tiene que
+retroceder por la ladera contraria para tomar impulso. Escogieron una muestra fija de posiciones y velocidades. En cada vuelta calculaban
+el costo de avanzar un paso más el valor que la red le daba al estado siguiente, y volvían a entrenar la red con esos
+resultados. En el problema del carro los valores nunca dejaron de cambiar, y la red no llegó a una respuesta.
+
+Un año después, Richard Sutton, de la Universidad de Massachusetts, repitió los tres problemas y obtuvo buenos resultados en todos. Hizo dos cambios.
+Usó una función en la que cada corrección afecta pocos estados, y en lugar de la muestra fija usó los estados por los que el carro iba pasando
+en cada recorrido. En 1997, John Tsitsiklis y Benjamin Van Roy, del MIT, demostraron que el segundo cambio es
+importante. Si la función es lineal y los datos vienen de los recorridos de la política que se evalúa, el método
+converge. Si los estados se escogen de otra manera, puede divergir. Para ver la causa alcanza con una función de un solo número.
+
+## Costo futuro de la unidad con un parámetro
+
+En la unidad de 10 camas, sea $x$ el número de pacientes, contando los hospitalizados y los que esperan. En lugar de la tabla se usa
+$\hat v(x) = \theta x$, es decir, se supone que cada paciente agrega $\theta$ al costo futuro. La unidad deja siempre una cama
+libre, y se quiere saber cuánto cuesta esa regla. Como en la semana 2, cada día se compara lo que se esperaba con lo
+que ocurrió, que es el costo $c$ de hoy más 0,95 veces el valor del estado de mañana, $x'$. Con un paso de 0,01 la corrección es
+
+$$
+\theta \leftarrow \theta + 0{,}01\,\big[\,c + 0{,}95\,\theta x' - \theta x\,\big]\,x .
+$$
+
+Suponga que $\theta = 5$, que hoy hay 2 pacientes, que el día no cuesta nada y que mañana amanecen 4. Se esperaba
+$5 \times 2 = 10$ y resultó $0{,}95 \times 5 \times 4 = 19$. El error es 9, y el parámetro sube a
+$5 + 0{,}01 \times 9 \times 2 = 5{,}18$. Si la misma transición se repite, se espera 10,36 y resulta 19,68. El error es ahora 9,32, más
+grande que antes, porque al subir $\theta$ el valor de mañana aumentó más que el de hoy. Cada repetición multiplica
+$\theta$ por 1,036, y después de cien repeticiones vale 172.
+
+Cuando hoy hay muchos pacientes ocurre lo contrario. Con 8 pacientes hoy, 6 mañana y un costo de 2, se esperaba 40 y resultó
+$2 + 28{,}5 = 30{,}5$. El parámetro baja a 4,24, y con esa corrección el error disminuye.
+
+## Pacientes de hoy y de mañana
+
+La tabla muestra cuántos pacientes amanecen mañana, en promedio, según los que hay hoy en cama.
+
+| Pacientes hoy | 2 | 4 | 6 | 8 | 10 |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| Pacientes mañana | 3,8 | 5,0 | 6,2 | 7,3 | 8,0 |
+
+La unidad casi vacía se llena y la unidad llena se desocupa. En la operación de todos los días hay de las dos clases, y las correcciones se compensan.
+El parámetro se estabiliza cerca de 4,1. Suponga ahora que el simulador empieza cada corrida con la unidad casi vacía y la termina a los
+pocos días, algo frecuente cuando se programa de afán. Casi todos los datos tienen 6 pacientes o menos, y $\theta$ crece sin límite, aunque
+cada transición sea correcta y el programa no tenga ningún error.
+
+## Resultados con una red
+
+Con una red el efecto de los datos puede ser menos visible. Entrenada con los días de 6 pacientes o
+menos, la red dice que con 7 camas ocupadas y 5 pacientes en espera el costo futuro es menor que 4. El valor exacto
+es 59,6. El error de entrenamiento, sin embargo, es muy pequeño, porque la red se compara con sus propias predicciones.
+
+En *Q-learning* hay otra dificultad. La unidad decide con la red que está aprendiendo, los días seguidos se parecen, y lo que se corrige
+una semana con la unidad llena puede dañar lo aprendido con la unidad vacía. Un remedio es guardar todas las transiciones y entrenar cada
+día con unas cuantas escogidas al azar. Se llama **memoria de repetición**, y fue una de las piezas del programa con que
+Mnih y sus coautores aprendieron en 2015 a jugar 49 videojuegos. En la unidad, después de 20.000 días simulados, la política de la red
+cuesta `{python} es(c20("sin"), 2)` por día sin memoria y `{python} es(c20("memoria"), 2)` con ella. Con los mismos
+días, la política de la tabla de la semana 2 cuesta `{python} es(tb, 2)`.
+
+## Preguntas para la clase
+
+1. Con $\theta = 5$, haga la corrección para una transición de 4 a 5 pacientes con costo 0, y para una de 9 a 7 con costo 1. ¿En cuál de las dos sube el parámetro?
+2. Un hospital simula muchas veces la primera semana de un piso nuevo, que abre vacío, y con esos datos aprende cuánto costará operarlo. ¿Qué situaciones faltan? ¿Cómo cambiaría usted la simulación?
+3. En la tabla de la semana 2 cada estado tenía su propia casilla. ¿Por qué ahí no podía ocurrir lo que ocurrió con $\theta$ al repetir la transición de 2 a 4 pacientes?
+
+Después de responder, haga la [comprobación de la lectura](../../app/index.html?semana=s04#lectura) en la app.
+
+::: {.referencias-lectura}
+**Fuentes.** Boyan, J. A. y Moore, A. W. (1995). Generalization in reinforcement learning: Safely approximating the value function. *Advances in
+Neural Information Processing Systems*, 7. Mnih, V. y otros (2015). Human-level control through deep reinforcement learning. *Nature*, 518, 529–533. Sutton, R. S. (1996). Generalization in reinforcement learning:
+Successful examples using sparse coarse coding. *Advances in Neural Information Processing Systems*, 8. Tsitsiklis, J. N. y Van Roy, B. (1997). An analysis of
+temporal-difference learning with function approximation. *IEEE Transactions on Automatic Control*, 42(5), 674–690.
+:::
