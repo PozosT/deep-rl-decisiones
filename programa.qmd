@@ -20,13 +20,13 @@ logística, finanzas, logística de salud y logística en desastres.
 | 7 | [Métodos basados en política y actor-crítico](semanas/s07/index.qmd) | Sustentación del taller 1 |
 | 8 | [Planeación con simulador y aprendizaje con datos históricos](semanas/s08/index.qmd) | |
 | 9 | [Uso de una política entrenada en la toma de decisiones](semanas/s09/index.qmd) | Enunciado del taller 2 y tema de la aplicación real |
-| 10 | Problemas pequeños de inventarios y producción | |
-| 11 | Problemas pequeños de logística y finanzas | Taller 2 listo para consulta |
-| 12 | Problemas pequeños de salud y desastres | Sustentación del taller 2 |
-| 13 | Problemas escalables de inventarios y producción | Presentación de artículos |
-| 14 | Problemas escalables de logística y finanzas | Presentación de artículos |
-| 15 | Problemas escalables de salud y desastres | Presentación de artículos |
-| 16 | Cierre | Presentación de la aplicación real |
+| 10 | Reposición con entrega demorada y mantenimiento de máquinas | Presentación de artículos |
+| 11 | Despacho de ambulancias y rebalanceo de un portafolio | Presentación de artículos. Taller 2 listo para consulta |
+| 12 | Programación de la producción con llegada de trabajos | Sustentación del taller 2 |
+| 13 | Ruteo de vehículos con demanda incierta | Presentación de artículos |
+| 14 | Distribución de ayuda después de un desastre | Presentación de artículos |
+| 15 | Trabajo en el proyecto durante la clase | |
+| 16 | Presentación de proyectos, sin clase | Presentación de la aplicación real |
 
 ## Trabajo semanal
 
@@ -40,8 +40,10 @@ modelamiento y de implementación, que le explican cada error y le indican qué 
 |:--|:-:|:-:|
 | Taller 1, sustentación oral | 7 | 25 % |
 | Taller 2, sustentación oral | 12 | 25 % |
-| Presentación de un artículo científico | 13 a 15 | 20 % |
+| Presentación de un artículo científico | 10, 11, 13 y 14 | 20 % |
 | Aplicación real, con IA como asistente | 16 | 30 % |
+
+La aplicación real es el proyecto del curso. En la semana 15 se trabaja en él durante la clase, y en la 16 se presenta.
 
 Los trabajos se hacen en grupos de tres. El taller se termina una semana antes de sustentarlo, para
 que el grupo pueda consultar si lo tiene bien hecho. La consulta no lleva nota.

@@ -316,7 +316,7 @@ Un informe dice: «Entrenamos el agente y lo evaluamos en 10.000 episodios. El i
 :::
 
 ::: {.notes}
-Que el método la supere. Los 10.000 episodios describen un agente. Es el error más frecuente al leer artículos y vuelve en las presentaciones de las semanas 13 a 15.
+Que el método la supere. Los 10.000 episodios describen un agente. Es el error más frecuente al leer artículos y vuelve en las presentaciones de artículos de las semanas 10 a 14.
 :::
 
 # 4. Riesgo e incertidumbre de las tasas
