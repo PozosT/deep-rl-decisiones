@@ -469,6 +469,41 @@
     resolver();
   };
 
+  // 19. Regla de pedido con entrega en dos semanas (semana 10).
+  paneles.bodega = function (caja) {
+    const P = window.Aplicaciones10, op = { S: 19, tope: 12, media: 5, alquilar: 9, semilla: 1 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }); let espera;
+    const luego = () => { clearTimeout(espera); espera = setTimeout(pintar, 60); };
+    caja.append(el("div", { class: "controles" }, [deslizador("Nivel", 12, 28, 1, op.S, v => { op.S = v; luego(); }), deslizador("Tope del pedido", 3, 12, 1, op.tope, v => { op.tope = v; luego(); }), deslizador("Fallas por semana", 4, 6, .1, op.media, v => { op.media = v; luego(); }, v => num(v, 1)),
+      deslizador("Costo de alquilar", 4, 20, 1, op.alquilar, v => { op.alquilar = v; luego(); }), boton("Otra semilla", () => { op.semilla++; pintar(); })]), g, lee);
+    function pintar() {
+      const r = P.recorrido(op), n = r.length, an = 680, x0 = 56, x1 = an - 14, paso = (x1 - x0) / n, X = t => x0 + (t + .5) * paso, svg = lienzo(an, 312, "Transformadores en la bodega, alquilados y pedidos en 40 semanas"), max = Math.max(14, ...r.map(q => q.x)), Y = v => 176 - v / max * 150, Z = v => 286 - v / 12 * 74;
+      [0, 5, 10, 15, 20].filter(v => v <= max).forEach(v => svg.append(s("line", { x1: x0, x2: x1, y1: Y(v), y2: Y(v), stroke: v ? "#e3e8ee" : "#9aa5b1" }), s("text", { x: x0 - 8, y: Y(v) + 4, "text-anchor": "end", "font-size": 12, fill: GRIS }, v)));
+      [0, 6, 12].forEach(v => svg.append(s("line", { x1: x0, x2: x1, y1: Z(v), y2: Z(v), stroke: v ? "#e3e8ee" : "#9aa5b1" }), s("text", { x: x0 - 8, y: Z(v) + 4, "text-anchor": "end", "font-size": 12, fill: GRIS }, v)));
+      r.forEach((q, t) => { svg.append(s("rect", { x: X(t) - paso * .36, width: paso * .72, y: Y(q.quedan), height: Y(0) - Y(q.quedan), fill: AZUL, opacity: .7 }), s("rect", { x: X(t) - paso * .36, width: paso * .72, y: Z(q.z), height: Z(0) - Z(q.z), fill: OCRE, opacity: .75 })); if (q.alquilados) svg.append(s("rect", { x: X(t) - paso * .36, width: paso * .72, y: Y(q.alquilados), height: Y(0) - Y(q.alquilados), fill: ROJO, opacity: .85 })); });
+      svg.append(s("text", { x: x0, y: 14, "font-size": 12.5, "font-weight": 700, fill: AZUL }, "Quedan al final de la semana"), s("text", { x: x0 + 200, y: 14, "font-size": 12.5, "font-weight": 700, fill: ROJO }, "Alquilados"), s("text", { x: x0, y: 204, "font-size": 12.5, "font-weight": 700, fill: OCRE }, "Pedido"), s("text", { x: (x0 + x1) / 2, y: 306, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933" }, "Semana, de 1 a 40"));
+      g.replaceChildren(svg); const c = P.costoRegla(op), m = P.mejorRegla(op), alq = r.reduce((a, q) => a + q.alquilados, 0);
+      lee.textContent = `En estas 40 semanas se alquilaron ${alq} equipos. En el largo plazo, pedir hasta ${op.S} sin pasar de ${op.tope} por semana cuesta ${num(c)}. Con estos supuestos, la mejor regla de este tipo es pedir hasta ${m.S} con un tope de ${m.tope}, y cuesta ${num(m.costo)}.`;
+    }
+    pintar();
+  };
+
+  // 20. Mantenimiento de la línea de envasado (semana 10).
+  paneles.linea = function (caja) {
+    const P = window.Aplicaciones10, op = { reparar: 60, preventivo: 5, faltante: 20, factor: 1 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), NOM = ["Parar", "Producir", "Mantener"], COL = ["#d9e0e8", "#5b88b5", OCRE];
+    caja.append(el("div", { class: "controles" }, [deslizador("Costo de una reparación", 10, 150, 10, op.reparar, v => { op.reparar = v; pintar(); }), deslizador("Costo del mantenimiento", 1, 30, 1, op.preventivo, v => { op.preventivo = v; pintar(); }), deslizador("Costo de un lote faltante", 2, 40, 2, op.faltante, v => { op.faltante = v; pintar(); }),
+      deslizador("Probabilidades de falla multiplicadas por", .5, 2, .1, op.factor, v => { op.factor = v; pintar(); }, v => num(v, 1))]), g, lee);
+    function pintar() {
+      const r = P.resolverLinea(op), L = 52, A = 34, an = 680, x0 = 96, y0 = 34, svg = lienzo(an, 268, "Mejor decisión según el desgaste y los lotes en el almacén");
+      for (let w = 0; w < 5; w++) { svg.append(s("text", { x: x0 - 10, y: y0 + (4 - w) * A + A / 2 + 4, "text-anchor": "end", "font-size": 13, fill: "#1f2933" }, w)); for (let i = 0; i < 9; i++) { const a = r.pi[w * 9 + i]; svg.append(s("rect", { x: x0 + i * L, y: y0 + (4 - w) * A, width: L - 2, height: A - 2, fill: COL[a] }), s("text", { x: x0 + i * L + L / 2 - 1, y: y0 + (4 - w) * A + A / 2 + 4, "text-anchor": "middle", "font-size": 12.5, fill: a ? "#fff" : "#1f2933" }, ["–", "P", "M"][a])); } }
+      for (let i = 0; i < 9; i++) svg.append(s("text", { x: x0 + i * L + L / 2 - 1, y: y0 + 5 * A + 16, "text-anchor": "middle", "font-size": 13, fill: "#1f2933" }, i));
+      NOM.forEach((t, a) => svg.append(s("rect", { x: x0 + a * 112, y: 8, width: 14, height: 14, fill: COL[a] }), s("text", { x: x0 + a * 112 + 20, y: 20, "font-size": 12.5, fill: "#1f2933" }, t)));
+      svg.append(s("text", { x: x0 + 4.5 * L, y: y0 + 5 * A + 38, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933" }, "Lotes en el almacén"), s("text", { x: 40, y: y0 + 2.5 * A, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933", transform: `rotate(-90 40 ${y0 + 2.5 * A})` }, "Desgaste"));
+      g.replaceChildren(svg); const a = P.resolverLinea(op, P.porSuma(3, 2)).costo, b = P.resolverLinea(op, P.porDesgaste(2, 2)).costo;
+      lee.textContent = `La mejor política cuesta ${num(r.costo)} por turno. Mantener cuando el desgaste y los lotes suman 3 o más cuesta ${num(a)}, y mantener desde el desgaste 2 sin mirar el almacén, ${num(b)}. En los estados con muchos lotes la decisión puede variar sin efecto, porque la línea casi nunca llega a ellos.`;
+    }
+    pintar();
+  };
+
   function montar() {
     document.querySelectorAll("[data-panel]").forEach(c => {
       if (c.dataset.listo || !paneles[c.dataset.panel]) return;

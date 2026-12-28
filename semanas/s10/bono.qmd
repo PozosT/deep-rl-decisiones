@@ -1,0 +1,30 @@
+---
+title: "Bono"
+subtitle: "S10 · Reposición con entrega demorada y mantenimiento de máquinas"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Un laboratorio guarda un repuesto que llega dos semanas después de pedirlo. Cada lunes ve cuántos hay, $x$, y cuántos llegan el próximo lunes, $y$, y decide cuántos pide, $z$. En la semana se necesitan 0, 1 o 2, con probabilidades 1/4, 1/2 y 1/4. Guardar un repuesto una semana cuesta 1. Si falta uno, se alquila por 5 y esa necesidad no queda pendiente.
+
+a. Un lunes hay 2 y llega 1 el próximo lunes. En las cuatro semanas siguientes se necesitan 2, 2, 0 y 1. Haga la tabla de $x$, $y$, $z$ y el costo con la regla de completar 4 entre la bodega y el camino. Repítala con un tope de 1 por pedido y compare los costos.
+b. Calcule el costo esperado de una semana que comienza con 0, 1, 2, 3 y 4 repuestos.
+c. Hoy hay 1 y el próximo lunes llega 1. ¿Cuántos repuestos quedarán en la bodega dentro de dos lunes, antes de recibir el pedido de hoy? Escriba las probabilidades. ¿Conviene pedir hoy 1 o 2, si solo se cuenta el costo de la semana que comienza cuando llega el pedido?
+d. ¿Desde qué costo de alquiler conviene pedir 2?
+
+## Ejercicio 2
+
+Una máquina gastada falla con probabilidad 0,2 si produce. Cuando produce sin fallar salen 2 lotes. En cada turno se despachan 0, 1 o 2 lotes, con probabilidades 1/4, 1/2 y 1/4, y cada lote que falta cuesta 20. El mantenimiento cuesta 4, ocupa el turno y deja la máquina nueva. Una máquina nueva no falla. Si la máquina falla, ese turno no sale ningún lote, y en el turno siguiente se repara, por 30, sin producir. Guardar lotes no cuesta.
+
+a. Calcule el costo esperado de los lotes que faltan en un turno sin producción que comienza con 0, 1 y 2 lotes en el almacén.
+b. Compare dos planes para hoy y mañana. En el plan M se hace mantenimiento hoy y se produce mañana. En el plan P se produce hoy y se hace mantenimiento mañana, o se repara si hubo falla. Calcule el costo esperado de los dos planes si hoy hay 0 lotes y si hay 2. ¿Qué recomienda en cada caso?
+c. Con 0 lotes, ¿desde qué costo de reparación conviene el plan M?
+d. Una red entrenada propone dejar parada la máquina gastada cuando el almacén está vacío. ¿Qué ocurre en los turnos siguientes, y cuánto cuesta cada uno? Explique cómo es posible que el costo promedio de esa red, medido en una simulación, sea bueno.

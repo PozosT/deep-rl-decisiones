@@ -1,0 +1,425 @@
+---
+title: "Reposición con entrega demorada y mantenimiento de máquinas"
+subtitle: "S10 · Capítulo"
+jupyter: python3
+number-sections: true
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/aplicaciones10.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+css: ../../interactivos/paneles.css
+---
+
+```{python}
+#| echo: false
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+from mantenimiento import DANADA, DEMANDA, FALLA, I, W, linea, por_desgaste, por_suma
+from problema import frecuencia, promedio, valores
+from reposicion import bodega, nivel, poisson
+d = json.load(open("../../codigo/cifras_s10.json")); B, L, MARCAS = d["bodega"], d["linea"], d["marcas"]; pc = lambda x, k=0: es(100 * x, k)
+PB, EB = bodega(); OB = np.array(B["optima"]); N19, T19 = nivel(EB, 19), nivel(EB, 19, 6); cb = {k: promedio(PB, x) for k, x in dict(nivel=N19, tope=T19, optima=OB).items()}
+PL = linea(); OL = np.array(L["optima"]); D2, S3 = por_desgaste(2, 2), por_suma(3, 2); cl = {k: promedio(PL, x) for k, x in dict(desgaste=D2, suma=S3, optima=OL).items()}
+```
+
+Con esta semana empiezan las aplicaciones. Se trabajan dos problemas industriales de tamaño manejable, la reposición de transformadores que tardan dos semanas en llegar y el mantenimiento de una línea de envasado. En ambos se puede calcular la política óptima. Sirven para comprobar los algoritmos donde se conoce la respuesta, antes de usarlos en problemas donde no se conoce.
+
+Los dos problemas se comparan con la regla que ya usa quien toma la decisión. Al terminar, usted puede formular un problema de reposición y uno de mantenimiento como procesos de decisión, entrenar DQN y DCL para resolverlos, explicar en qué se aparta la política aprendida de la regla usual, y escribir una recomendación con su plan de uso.
+
+## Procedimiento de una aplicación {#aplicacion}
+
+Las semanas 10 a 14 siguen los mismos cinco pasos.
+
+1. **Formular el problema y resolverlo sin aprendizaje.** Se calcula el óptimo si el tamaño lo permite, y siempre el costo de la regla actual.
+2. **Entrenar con varias semillas** y comparar con el paso 1.
+3. **Buscar en qué estados la política decide distinto** y con qué frecuencia ocurren.
+4. **Resumir la política en una regla corta** y calcular cuánto cuesta.
+5. **Responder la pregunta de quien decide**, con la sensibilidad a los supuestos, la ficha de decisión y el plan de uso.
+
+## Bodega de transformadores {#bodega}
+
+Una empresa de energía guarda transformadores para reemplazar los que fallan en la red de distribución. Fallan en promedio 5 por semana. Los pedidos se hacen los lunes y llegan dos lunes después. Si falla un transformador y la bodega está vacía, la empresa alquila un equipo, y el reemplazo definitivo se hace con un contratista que trae el suyo. Esa falla no queda pendiente. Tener un transformador guardado una semana cuesta 1, y cada alquiler cuesta 9.
+
+La pregunta de la jefatura de la bodega es cuántos pedir cada lunes. Hoy se usa una regla de nivel, que pide lo que falta para completar 19 entre los que hay y los que vienen en camino.
+
+### Formulación {#modelo-bodega}
+
+| Elemento | Definición |
+|:---|:--------|
+| Estado | $x_t$, los que hay el lunes con los recién llegados, e $y_t$, los que llegan el próximo lunes |
+| Decisión | $z_t$, los que se piden hoy, de 0 a 12 |
+| Incertidumbre | $D_t$, las fallas de la semana, de Poisson con media 5 |
+| Transición | $x_{t+1} = \max(x_t - D_t,\, 0) + y_t$ y $\;y_{t+1} = z_t$ |
+| Costo | $\max(x_t - D_t,\, 0) + 9 \max(D_t - x_t,\, 0)$ |
+
+**Ejemplo.** Un lunes hay 7 en la bodega y llegan 5 el lunes siguiente. Se piden 6. En la semana fallan 9. Se usan los 7, se alquilan 2 y el costo es $9 \times 2 = 18$. El próximo lunes hay $0 + 5 = 5$ en la bodega y vienen 6 en camino. Si hubieran fallado 4, quedarían 3, el costo sería 3, y el próximo lunes habría $3 + 5 = 8$.
+
+El pedido de hoy no cambia el costo de esta semana ni el de la siguiente. Empieza a contar dentro de dos semanas. Un algoritmo que aprende de la experiencia tiene que relacionar una decisión con un costo que aparece después de otras dos decisiones, y eso hace difícil este problema.
+
+La diferencia con otros modelos de inventario está en el máximo de la transición. Si las fallas quedaran pendientes, $x_t$ podría ser negativo, y pedir hasta un nivel fijo sería óptimo. Cuando la demanda no espera, esa regla deja de ser óptima, y @zipkin2008 encontró que funciona mal en comparación con otras reglas.
+
+### Política óptima {#optimo-bodega}
+
+Con una demora de $L$ semanas, el estado tiene $L$ números. La iteración de valor de la semana 2 resuelve el problema mientras la tabla quepa en la memoria.
+
+```{python}
+#| echo: false
+dm = {x[0]: x for x in B["demora"]}; assert [round(dm[k][2], 2) for k in (1, 2, 3, 4)] == [5.44, 6.09, 6.53, 6.84]
+Markdown("| Demora, en semanas | Estados | Óptimo | Mejor nivel | Costo | Mejor nivel con tope | Costo |\n|:-:|:-:|:-:|:-:|:-:|:-:|:-:|\n" + "".join(f"| {k} | {format(int(x[1]), ',').replace(',', '.')} | {es(x[2], 2)} | {int(x[4])} | {es(x[3], 2)} | {int(x[6])}, tope {int(x[7])} | {es(x[5], 2)} |\n" for k, x in dm.items()) + "\n: Costo promedio por semana en el largo plazo. {.striped}")
+```
+
+Los cuatro óptimos coinciden con los que publicó @zipkin2008 para la misma demanda y los mismos costos. Es una comprobación del programa que conviene hacer siempre que exista un caso publicado.
+
+Cada semana adicional de demora multiplica los estados por 13. Con seis semanas serían más de ocho millones. La tabla todavía es posible con 4 semanas, y por eso los casos con demoras largas se usan para probar algoritmos de aprendizaje [@gijsbrechts2022; @temizoz2025].
+
+```{python}
+#| echo: false
+assert 23 * 13**5 > 8e6
+```
+
+### Regla de nivel y regla con tope {#reglas-bodega}
+
+El mapa compara lo que pide la regla de nivel con lo que pide la política óptima.
+
+```{python}
+#| echo: false
+#| fig-cap: "Transformadores que se piden según los que hay y los que vienen en camino. El borde rojo marca los estados en que comienza al menos el 1 % de las semanas con la política óptima."
+F = frecuencia(PB, OB).reshape(23, 13); fig, ax = plt.subplots(1, 3, figsize=(10.8, 5.0), sharey=True)
+for x, p, t in zip(ax, (N19, T19, OB), ("Nivel 19", "Nivel 19 con tope de 6", "Óptima")):
+    m = p.reshape(23, 13)[:18, :11]; x.imshow(m, origin="lower", cmap=RAMPA, vmin=0, vmax=12, aspect="auto"); x.set_title(t, fontsize=11); x.set_xlabel("En camino"); x.set_xticks(range(0, 11, 2))
+    for (i, j), v in np.ndenumerate(m):
+        x.text(j, i, v, ha="center", va="center", fontsize=8, color="white" if v > 5 else "#1f2933")
+        if F[i, j] > .01: x.add_patch(plt.Rectangle((j - .47, i - .47), .94, .94, fill=False, ec=ROJO, lw=1.3))
+ax[0].set_ylabel("En la bodega"); plt.tight_layout(); plt.show(); assert OB.max() == 7
+```
+
+La política óptima nunca pide más de 7. La regla de nivel llega a pedir 12 cuando la bodega está vacía. Ese pedido grande no arregla la escasez de hoy, porque llega dentro de dos semanas. Cuando llega, las fallas que ocurrieron en la escasez ya se atendieron con alquileres y no hay que reponerlas, así que sobran transformadores.
+
+El mapa sugiere agregarle a la regla actual un tope por pedido.
+
+> Pida lo que falta para completar 19 entre la bodega y el camino, sin pasar de 6 en una semana.
+
+@xin2021 estudió esta familia de reglas y demostró que se acerca a la óptima cuando la demora crece.
+
+```{python}
+#| echo: false
+p0 = bodega(alquilar=0)[0]
+def partes(pi):
+    f = frecuencia(PB, pi); g = f @ p0.esperado[np.arange(PB.NE), pi]; return g, (promedio(PB, pi) - g) / 9
+pa = {k: partes(x) for k, x in dict(nivel=N19, tope=T19, optima=OB).items()}; k5 = [x[1] for x in B["constante"] if x[0] == 5][0]; g5, a5 = partes(np.full(PB.NE, 5))
+Markdown("| Regla | Guardados por semana | Alquilados por semana | Costo |\n|:---|:-:|:-:|:-:|\n" + "".join(f"| {t} | {es(g, 2)} | {es(a, 2)} | {es(c, 2)} |\n" for t, g, a, c in (("Pedir 5 siempre", g5, a5, k5), ("Nivel 19", *pa["nivel"], cb["nivel"]), ("Nivel 19 con tope de 6", *pa["tope"], cb["tope"]), ("Óptima", *pa["optima"], cb["optima"]))) + "\n: Promedios de largo plazo. {.striped}")
+```
+
+Con el tope se guardan `{python} es(pa["nivel"][0] - pa["tope"][0], 2)` transformadores menos por semana y se alquilan `{python} es(52 * (pa["tope"][1] - pa["nivel"][1]), 1)` equipos más al año. El cambio de costo es $0{,}45 - 9 \times 0{,}028 = 0{,}20$ por semana. La regla con tope queda a `{python} es(cb["tope"] - cb["optima"], 2)` del óptimo.
+
+```{python}
+#| echo: false
+assert round(pa["nivel"][0] - pa["tope"][0], 2) == .45 and round(pa["tope"][1] - pa["nivel"][1], 3) == .028 and round(cb["nivel"] - cb["tope"], 2) == .20
+```
+
+En el panel puede cambiar el nivel, el tope, la tasa de fallas y el costo de alquilar.
+
+<div data-panel="bodega"></div>
+
+### Entrenamiento de DQN y DCL {#entrenar-bodega}
+
+```{python}
+#| echo: false
+Q, C1, C2 = B["dqn"], B["dcl"], B["dcl_simple"]; med = lambda M, k: float(np.median([x[k] for x in M["costo"]]))
+```
+
+Se usan los dos algoritmos con los mismos programas de las semanas 6 y 8, y solo cambia la función que simula el problema. DQN recibe `{python} str(MARCAS[-1] // 1000)`.000 semanas de experiencia y se repite con 12 semillas. La red que se conserva en cada semilla se escoge entre las diez últimas con una simulación aparte, como en la semana 5. DCL hace tres rondas desde dos políticas iniciales, la regla de nivel y la de pedir siempre 5.
+
+```{python}
+#| echo: false
+#| fig-cap: "Costo exacto de las políticas durante el entrenamiento en la bodega. La línea gruesa es la mediana de 12 semillas."
+fig, ax = plt.subplots(1, 2, figsize=(10.4, 3.8), sharey=True, gridspec_kw=dict(width_ratios=[1.7, 1])); C = np.array(Q["costo"]); x = np.array(MARCAS) / 1000
+ax[0].plot(x, C, color=AZUL, lw=.7, alpha=.3); ax[0].plot(x, np.median(C, 1), color=AZUL, lw=2.4); ax[0].set_xlabel("Miles de semanas de experiencia"); ax[0].set_title("DQN", fontsize=11); ax[0].set_ylabel("Costo promedio por semana")
+for M, c, t in ((C1, OCRE, "Desde el nivel 19"), (C2, VERDE, "Desde pedir siempre 5")): A = np.array(M["costo"]); ax[1].plot(range(4), np.median(A, 0), "o-", color=c, lw=2, ms=5, label=t)
+ax[1].set_xticks(range(4)); ax[1].set_xlabel("Rondas"); ax[1].set_title("DCL", fontsize=11); ax[1].legend(frameon=False, fontsize=9)
+for a in ax: a.axhline(cb["nivel"], color="#5b6b7a", ls="--", lw=1.2); a.axhline(cb["optima"], color=ROJO, ls="--", lw=1.2); a.set_ylim(5.7, 10.1); a.set_yticks(range(6, 11)); a.yaxis.set_major_formatter(lambda v_, _: es(v_, 0))
+ax[1].text(3.1, cb["nivel"] + .07, "Nivel 19", ha="right", fontsize=9, color="#5b6b7a"); ax[1].text(3.1, cb["optima"] - .27, "Óptima", ha="right", fontsize=9, color=ROJO); plt.tight_layout(); plt.show()
+E = np.array(Q["escogida"]); assert cb["tope"] < E.min() and cb["tope"] < Q["iqm"] < cb["nivel"] and C1["iqm"] < 6.10 and C2["iqm"] < 6.10
+```
+
+DQN aprende casi todo en las primeras diez mil semanas y después oscila. La red escogida cuesta `{python} es(Q["iqm"], 2)` en la media intercuartílica (IC 95 %, `{python} es(Q["intervalo"][0], 2)` a `{python} es(Q["intervalo"][1], 2)`). Es un poco mejor que el nivel 19, y **ninguna de las doce redes alcanza a la regla con tope**, que tiene dos números y cuesta `{python} es(cb["tope"], 2)`.
+
+La causa está en el tamaño de las diferencias. Con 7 en la bodega y 5 en camino, pedir 5, 6 o 7 cambia el costo total en menos de 0,4, mientras que el costo de una sola semana puede pasar de 40 si fallan muchos. DQN tiene que distinguir esas opciones con muestras muy ruidosas.
+
+```{python}
+#| echo: false
+q = np.array(B["q"])[7 * 13 + 5]; h = q - q.min(); assert h[5:8].max() < .4 and q.argmin() == 6
+```
+
+DCL llega a `{python} es(C1["iqm"], 2)` desde las dos políticas iniciales, y el óptimo es `{python} es(cb["optima"], 2)`. Compara las 13 decisiones de cada estado con las mismas fallas simuladas, y así el ruido común se cancela. La ventaja tiene un precio. Cada ronda simula $1.000 \times 13 \times 256 \times 40$ semanas, unos 133 millones, contra 60.000 de DQN. DCL sirve cuando hay un simulador rápido. DQN también puede aprender de registros reales, aunque una empresa suele tener pocos.
+
+```{python}
+#| echo: false
+assert 1000 * 13 * 256 * 40 == 133_120_000
+```
+
+### Valor de un proveedor más rápido {#demora}
+
+Un segundo proveedor ofrece entregar en una semana. ¿Cuánto vale esa rapidez? Se comparan las dos situaciones con la mejor regla de cada una, como se hizo con las camas en la semana 9.
+
+```{python}
+#| echo: false
+ah = dm[2][5] - dm[1][5]; p1, E1 = bodega(1); viejo = promedio(p1, nivel(E1, 19)); assert viejo > 9 and round(ah, 2) == .64
+```
+
+Con entrega en una semana, la mejor regla completa 14 con un tope de 6 y cuesta `{python} es(dm[1][5], 2)`. El ahorro es de `{python} es(ah, 2)` por semana. Si guardar un transformador una semana cuesta 20.000 pesos, son $0{,}64 \times 52 \times 20.000$, cerca de `{python} es(ah * 52 * 20 , 0)` mil pesos al año. Es lo máximo que conviene pagar de más al proveedor rápido en total.
+
+La regla se debe cambiar junto con el proveedor. Si se conserva el nivel 19 con la entrega en una semana, el costo sube a `{python} es(viejo, 2)`, porque se guardan transformadores para una espera que ya no existe.
+
+### Tasa de fallas y costo del alquiler {#tasa}
+
+La tasa de 5 por semana se estimó con un año de registros. Con 52 semanas, la desviación de la estimación es $\sqrt{5/52} = 0{,}31$, y la tasa verdadera puede estar entre 4,4 y 5,6.
+
+```{python}
+#| echo: false
+ts = B["tasa"]; assert round((5 / 52)**.5, 2) == .31; ti = {(int(a), int(b)): c for a, b, c in B["con_tasa_incierta"]}; assert min(ti, key=ti.get) == (19, 6)
+Markdown("| Fallas por semana | Nivel 19 | Nivel 19 con tope de 6 | Mejor regla con tope | Costo | Óptimo |\n|:-:|:-:|:-:|:-:|:-:|:-:|\n" + "".join(f"| {es(x[0], 1)} | {es(x[2], 2)} | {es(x[3], 2)} | {int(x[5])}, tope {int(x[6])} | {es(x[4], 2)} | {es(x[1], 2)} |\n" for x in ts) + "\n: Costo promedio por semana si la tasa es otra. {.striped}")
+```
+
+Con 5,6 fallas por semana el tope de 6 deja de ser útil, porque queda muy cerca de lo que se gasta en promedio, y las dos reglas cuestan lo mismo. Con 6 el tope perjudica. El tope debe quedar por encima de la demanda promedio, y hay que revisarlo cuando la demanda crece.
+
+La pregunta práctica es qué regla usar sin conocer la tasa. Se promedia el costo de cada regla sobre las tasas compatibles con el año de registros. La mejor sigue siendo completar 19 con tope de 6, con un costo de `{python} es(ti[(19, 6)], 2)`.
+
+El costo de alquilar también es un supuesto. Con un alquiler de 6 la mejor regla completa 18 con tope de 6, y con uno de 14, completa 20 con tope de 6. El nivel cambia poco aunque el alquiler se duplique.
+
+```{python}
+#| echo: false
+al = {x[0]: x for x in B["alquiler"]}; assert al[6][4:] == [18, 6] and al[14][4:] == [20, 6]
+```
+
+### Recomendación para la bodega {#ficha-bodega}
+
+```{python}
+#| echo: false
+an = B["ano"]; assert an["dif"][2] < 0
+```
+
+::: {.callout-note appearance="simple" icon=false}
+## Ficha y plan de uso · Bodega de transformadores
+
+**Decisión.** Cuántos transformadores pedir cada lunes. Decide la jefatura de la bodega.
+
+**Política recomendada.** Completar 19 entre la bodega y el camino, sin pasar de 6 por pedido. Cuesta `{python} es(cb["tope"], 2)` por semana. La regla actual cuesta `{python} es(cb["nivel"], 2)` y el óptimo, `{python} es(cb["optima"], 2)`.
+
+**Evidencia.** En 4.000 años simulados con las mismas fallas, el tope reduce el costo entre `{python} es(-an["dif"][2], 2)` y `{python} es(-an["dif"][1], 2)` por semana. En el `{python} pc(an["gana"])` % de los años el tope sale mejor. El CVaR al 95 % del costo de un año baja de `{python} es(an["cvar"][0], 2)` a `{python} es(an["cvar"][1], 2)`.
+
+**Qué hace distinto.** Reparte en varias semanas los pedidos grandes que siguen a una escasez.
+
+**Condición.** Sirve mientras la tasa esté por debajo de 5,6 fallas por semana.
+
+**Vigilancia.** El promedio de fallas de las últimas 26 semanas se compara con $5 + 3\sqrt{5/26} = 6{,}3$, y cada seis meses se vuelve a estimar la tasa con todos los registros.
+
+**Margen de la jefatura.** Puede pedir más de 6 si conoce una causa que el modelo no tiene, como una tormenta anunciada, y anota la razón.
+
+**Uso de la red.** No se instala. Sirvió para comprobar que a la regla con tope le queda muy poco por mejorar.
+:::
+
+```{python}
+#| echo: false
+assert round(5 + 3 * (5 / 26)**.5, 1) == 6.3
+```
+
+## Línea de envasado {#linea}
+
+Una línea de envasado se desgasta con el uso. Al comenzar cada turno se mide el desgaste, de 0 a 4, y se cuentan los lotes en el almacén. La jefatura escoge entre producir dos lotes, hacer mantenimiento o dejar la línea parada. El mantenimiento la devuelve al desgaste 0 y ocupa el turno completo. Si la línea falla mientras produce, ese turno no sale ningún lote y el siguiente se gasta en la reparación.
+
+Hoy se hace mantenimiento desde el desgaste 2, y en los otros turnos se produce mientras haya dos lotes o menos. La pregunta es cuándo conviene parar una línea que todavía funciona.
+
+### Formulación {#modelo-linea}
+
+| Elemento | Definición |
+|:---|:--------|
+| Estado | $w_t$, el desgaste de 0 a 4 o «dañada», e $i_t$, los lotes en el almacén, de 0 a 8 |
+| Decisión | Parar, producir o mantener. Si la línea está dañada, solo se puede reparar |
+| Incertidumbre | La falla, el aumento del desgaste y los lotes que se despachan, $D_t$ |
+| Transición | Si se produce sin falla, $i_{t+1} = \max(i_t + 2 - D_t, 0)$, y el desgaste sube un nivel con probabilidad 0,3. Con falla, la línea queda dañada. Después de mantener o de reparar, $w_{t+1} = 0$ |
+| Costo | 1 por lote guardado, 20 por lote que falta, 5 por mantenimiento y 60 por reparación |
+
+La probabilidad de falla en un turno de producción es 0, 0,05, 0,12, 0,25 y 0,45 para los desgastes de 0 a 4. Se despachan 0, 1, 2 o 3 lotes por turno, con probabilidades 0,20, 0,35, 0,30 y 0,15.
+
+```{python}
+#| echo: false
+assert FALLA == (0, .05, .12, .25, .45) and DEMANDA == (.2, .35, .3, .15); falta = [20 * sum(p * max(k - i, 0) for k, p in enumerate(DEMANDA)) for i in range(4)]; assert np.allclose(falta, [28, 12, 3, 0])
+```
+
+**Ejemplo.** El mantenimiento cuesta 5 en materiales y personal. Además cuesta los lotes que faltan ese turno. Con el almacén vacío, se espera que falten $0{,}35 \times 1 + 0{,}30 \times 2 + 0{,}15 \times 3 = 1{,}4$ lotes, que cuestan $20 \times 1{,}4 = 28$. Con un lote guardado, faltan en promedio $0{,}30 \times 1 + 0{,}15 \times 2 = 0{,}6$, que cuestan 12.
+
+| Lotes en el almacén | 0 | 1 | 2 | 3 |
+|:---|:-:|:-:|:-:|:-:|
+| Costo esperado de lo que falta en el turno | 28 | 12 | 3 | 0 |
+| Costo del mantenimiento con esos lotes | 33 | 17 | 8 | 5 |
+
+El mismo mantenimiento cuesta 33 o 5 según el turno en que se haga. La regla actual solo mira el desgaste, y por eso muchas veces hace el mantenimiento en un turno costoso.
+
+### Política óptima {#optimo-linea}
+
+```{python}
+#| echo: false
+#| fig-cap: "Decisión según el desgaste y los lotes en el almacén. El borde rojo marca los estados en que comienza al menos el 1 % de los turnos con cada política."
+from matplotlib.colors import ListedColormap
+def mapa_linea(ax, pi, t):
+    f = frecuencia(PL, pi).reshape(6, 9)[:5]; m = pi.reshape(6, 9)[:5]; ax.imshow(m, origin="lower", cmap=ListedColormap(["#e3e8ee", "#5b88b5", OCRE]), vmin=0, vmax=2, aspect="auto"); ax.set_title(t, fontsize=11); ax.set_xlabel("Lotes en el almacén"); ax.set_xticks(range(9)); ax.set_yticks(range(5))
+    for (i, j), v in np.ndenumerate(m):
+        ax.text(j, i, "·PM"[v] if v else "–", ha="center", va="center", fontsize=9, color="white" if v else "#1f2933")
+        if f[i, j] > .01: ax.add_patch(plt.Rectangle((j - .47, i - .47), .94, .94, fill=False, ec=ROJO, lw=1.6))
+fig, ax = plt.subplots(1, 3, figsize=(11, 3.2), sharey=True)
+for x, p, t in zip(ax, (D2, OL, S3), ("Regla actual", "Óptima", "Regla de la suma")): mapa_linea(x, p, t)
+ax[0].set_ylabel("Desgaste"); plt.tight_layout(); plt.show()
+print("P, producir. M, mantener. –, dejar la línea parada.")
+```
+
+Con la línea en desgaste 1, la política óptima hace mantenimiento si hay dos lotes o más, y produce si hay menos. Con desgaste 2 basta un lote. Con desgaste 3 se hace mantenimiento aunque el almacén esté vacío. En la parte derecha del mapa, donde hay seis lotes o más, la línea casi nunca se encuentra, y varias decisiones cuestan lo mismo.
+
+### Regla de la suma {#regla-linea}
+
+El límite del mapa es una diagonal. Se puede escribir con una suma.
+
+> Haga mantenimiento si la línea tiene algún desgaste y el desgaste más los lotes suman 3 o más. En los otros turnos produzca mientras haya dos lotes o menos.
+
+```{python}
+#| echo: false
+fs, fd = frecuencia(PL, S3), frecuencia(PL, D2); sp = linea(faltante=0)
+def partes_l(pi):
+    f = frecuencia(PL, pi); s = np.arange(54); c = f @ PL.esperado[s, pi]; g = f @ sp.esperado[s, pi]; r, m = f[W == DANADA].sum(), f[(pi == 2) & (W < DANADA)].sum(); return m, r, c - g, g - 60 * r - 5 * m, c
+u, v = partes_l(D2), partes_l(S3); assert abs(cl["suma"] - cl["optima"]) < 1e-6
+Markdown("| | Regla actual | Regla de la suma |\n|:---|:-:|:-:|\n" + "".join(f"| {t} | {a} | {b} |\n" for t, a, b in (("Turnos de mantenimiento, de cada 100", es(100 * u[0]), es(100 * v[0])), ("Turnos de reparación, de cada 100", es(100 * u[1]), es(100 * v[1])), ("Costo de mantener", es(5 * u[0], 2), es(5 * v[0], 2)), ("Costo de reparar", es(60 * u[1], 2), es(60 * v[1], 2)), ("Costo de los lotes que faltan", es(u[2], 2), es(v[2], 2)), ("Costo de guardar", es(u[3], 2), es(v[3], 2)), ("**Costo total por turno**", f"**{es(u[4], 2)}**", f"**{es(v[4], 2)}**"))) + "\n: Promedios de largo plazo. {.striped}")
+```
+
+La regla de la suma hace más mantenimientos, y los hace cuando hay lotes para atender el despacho. Las reparaciones bajan a la mitad. Su costo es **igual al de la política óptima**. La regla actual cuesta un `{python} pc(cl["desgaste"] / cl["optima"] - 1)` % más. @vanderduyn1995 estudiaron este problema con reglas que dependen de la edad de la máquina y del contenido del almacén.
+
+La suma no tiene una justificación general. Aquí cada nivel de desgaste y cada lote pesan casi igual en la decisión. Con otros costos los pesos cambian.
+
+```{python}
+#| echo: false
+assert v[1] < .55 * u[1]; rp = L["reparar"]
+Markdown("| Costo de una reparación | Óptimo | Suma 3 | Regla actual | Mejor suma | Costo |\n|:-:|:-:|:-:|:-:|:-:|:-:|\n" + "".join(f"| {int(x[0])} | {es(x[1], 2)} | {es(x[2], 2)} | {es(x[3], 2)} | {int(x[5])} | {es(x[4], 2)} |\n" for x in rp) + "\n: Costo promedio por turno según el costo de reparar. {.striped}")
+```
+
+Entre 15 y 120 la regla de la suma con el número 3 queda siempre a menos de 5 % del óptimo, y siempre es mejor que la regla actual. Si reparar costara 30 o menos convendría esperar hasta 4.
+
+```{python}
+#| echo: false
+assert all(x[2] / x[1] < 1.05 and x[2] < x[3] for x in rp) and [int(x[5]) for x in rp] == [4, 4, 3, 3, 3]
+```
+
+El panel vuelve a calcular la política óptima con otros costos.
+
+<div data-panel="linea"></div>
+
+### Entrenamiento de DQN y DCL {#entrenar-linea}
+
+```{python}
+#| echo: false
+#| fig-cap: "Costo exacto de las políticas durante el entrenamiento en la línea de envasado. La línea gruesa es la mediana de 12 semillas."
+Q, C1, C2 = L["dqn"], L["dcl"], L["dcl_simple"]
+fig, ax = plt.subplots(1, 2, figsize=(10.4, 3.8), sharey=True, gridspec_kw=dict(width_ratios=[1.7, 1])); C = np.array(Q["costo"])
+ax[0].plot(x_ := np.array(MARCAS) / 1000, C, color=AZUL, lw=.7, alpha=.3); ax[0].plot(x_, np.median(C, 1), color=AZUL, lw=2.4); ax[0].set_xlabel("Miles de turnos de experiencia"); ax[0].set_title("DQN", fontsize=11); ax[0].set_ylabel("Costo promedio por turno")
+for M, c, t in ((C1, OCRE, "Desde la regla actual"), (C2, VERDE, "Desde reparar solo si falla")): A = np.array(M["costo"]); ax[1].plot(range(4), np.median(A, 0), "o-", color=c, lw=2, ms=5, label=t)
+ax[1].set_xticks(range(4)); ax[1].set_xlabel("Rondas"); ax[1].set_title("DCL", fontsize=11); ax[1].legend(frameon=False, fontsize=9)
+for a in ax: a.axhline(cl["desgaste"], color="#5b6b7a", ls="--", lw=1.2); a.axhline(cl["optima"], color=ROJO, ls="--", lw=1.2); a.set_ylim(3.9, 8.6); a.yaxis.set_major_formatter(lambda v_, _: es(v_, 0))
+ax[1].text(3.1, cl["desgaste"] + .07, "Regla actual", ha="right", fontsize=9, color="#5b6b7a"); ax[1].text(3.1, cl["optima"] - .27, "Óptima", ha="right", fontsize=9, color=ROJO); plt.tight_layout(); plt.show()
+E = np.array(Q["escogida"]); PQ = np.array(Q["politicas"]).reshape(12, 6, 9); tr = int((PQ[:, :5, 0] == 0).any(1).sum()); assert E.max() < cl["desgaste"] and tr == 2 and (PQ[:, 4, 0] == 0).sum() == 2 and (PQ[:, :4, 0] != 0).all()
+```
+
+DCL encuentra una política óptima desde la regla actual en una sola ronda. DQN también funciona bien aquí. Las doce redes escogidas cuestan menos que la regla actual, y la media intercuartílica es `{python} es(Q["iqm"], 2)`. Las diferencias entre decisiones son más grandes que en la bodega. Con desgaste 1 y sin lotes, por ejemplo, producir cuesta `{python} es(L["q"][9][2] - L["q"][9][1], 1)` menos que mantener.
+
+```{python}
+#| echo: false
+assert L["q"][9][2] - L["q"][9][1] > 10
+```
+
+### Decisiones en estados que no aparecen {#estados-raros}
+
+Dos de las doce redes tienen un defecto que el costo promedio no muestra. Con desgaste 4 y el almacén vacío proponen dejar la línea parada. Una línea parada no se desgasta ni produce, así que en el turno siguiente el estado es el mismo y la propuesta también. La línea no volvería a arrancar, y faltarían en promedio 1,4 lotes por turno, que cuestan 28.
+
+El defecto no aparece en la evaluación porque esas mismas redes hacen mantenimiento antes de llegar al desgaste 4. El estado casi no estuvo en los datos y la red nunca aprendió qué hacer en él. El problema aparece el día en que la línea se recibe con ese desgaste, por ejemplo después de una temporada en que se aplazaron los mantenimientos.
+
+Por eso, antes de instalar una política, se revisan sus decisiones en todos los estados posibles, o en una muestra de estados raros si son demasiados. Aquí basta una lista de 54 decisiones, y el error se corrige con una condición que obliga a mantener desde el desgaste 3.
+
+### Valor de medir el desgaste {#sensor}
+
+La línea tiene hoy una inspección al comienzo de cada turno. En otra planta no se mide el desgaste y se propone instalar un sensor. Para saber cuánto vale, se resuelve el problema sin ese dato.
+
+Sin medición, el estado es el número de turnos producidos desde el último mantenimiento. La probabilidad de falla se calcula con las del desgaste. En el primer turno el desgaste es 0 y no hay fallas. En el segundo, el desgaste es 1 con probabilidad 0,3, y la probabilidad de falla es $0{,}3 \times 0{,}05 = 0{,}015$. Se sigue así, y se tiene en cuenta que la línea no ha fallado.
+
+```{python}
+#| echo: false
+sm = L["sin_medir"]; h = sm["falla"]; assert round(h[1], 3) == .015 and sm["calendario"][1:] == [4, 3] and sm["mixta"][1:] == [8, 2, 2]
+Markdown("| Turnos producidos desde el mantenimiento | " + " | ".join(str(k) for k in range(8)) + " |\n|:---|" + ":-:|" * 8 + "\n| Probabilidad de falla, en % | " + " | ".join(pc(x, 1) for x in h[:8]) + " |\n\n: Probabilidad de falla si no se mide el desgaste.")
+```
+
+| Política | Dato que necesita | Costo por turno |
+|:---|:---|:-:|
+| Mantener cada cuatro turnos de producción | Turnos | `{python} es(sm["calendario"][0], 2)` |
+| Mantener cuando los turnos más dos veces los lotes sumen 8 | Turnos y lotes | `{python} es(sm["mixta"][0], 2)` |
+| Óptima sin medir el desgaste | Turnos y lotes | `{python} es(sm["optimo"], 2)` |
+| Mantener desde el desgaste 2 | Desgaste | `{python} es(cl["desgaste"], 2)` |
+| Regla de la suma | Desgaste y lotes | `{python} es(cl["suma"], 2)` |
+
+Contar los lotes, que no cuesta nada, reduce el costo en `{python} es(sm["calendario"][0] - sm["mixta"][0], 2)` por turno. El sensor lo reduce en `{python} es(sm["optimo"] - cl["optima"], 2)` más. Con dos turnos al día y 300 días al año, el sensor ahorra $0{,}74 \times 600 = 444$ unidades al año, lo mismo que cerca de siete reparaciones. Vale la pena si cuesta menos que eso en cada año de vida útil.
+
+```{python}
+#| echo: false
+assert 90 * v[1] < 1 and round(sm["optimo"] - cl["optima"], 2) == .74 and 7 < .74 * 600 / 60 < 7.5; me = L["mes"]
+```
+
+La segunda fila y la cuarta cuestan casi lo mismo. Una planta que mide el desgaste y no mira el almacén obtiene muy poco del sensor que compró.
+
+### Recomendación para la línea {#ficha-linea}
+
+::: {.callout-note appearance="simple" icon=false}
+## Ficha y plan de uso · Línea de envasado
+
+**Decisión.** Producir, mantener o parar al comienzo de cada turno. Decide la jefatura de producción, junto con la de mantenimiento.
+
+**Política recomendada.** Hacer mantenimiento si hay algún desgaste y el desgaste más los lotes suman 3 o más. Producir en los otros turnos si hay dos lotes o menos. Cuesta `{python} es(cl["suma"], 2)` por turno, igual que la óptima. La regla actual cuesta `{python} es(cl["desgaste"], 2)`.
+
+**Evidencia.** En 4.000 períodos simulados de 90 turnos, el costo baja entre `{python} es(-me["dif"][2], 2)` y `{python} es(-me["dif"][1], 2)` por turno. La regla nueva sale mejor en el `{python} pc(me["gana"])` % de los períodos. El CVaR al 95 % pasa de `{python} es(me["cvar"][0], 2)` a `{python} es(me["cvar"][1], 2)`.
+
+**Qué hace distinto.** Adelanta el mantenimiento cuando hay lotes para atender el despacho, y lo aplaza un turno cuando no los hay y el desgaste es de 2 o menos.
+
+**Condición.** El costo de una reparación está entre 60 y 120 veces el de guardar un lote. Con menos de 30 se usa la suma 4.
+
+**Etapas.** Un mes en paralelo y 90 turnos de piloto. En el piloto se compara el número de mantenimientos con el que predice el modelo, cerca de `{python} es(90 * v[0], 0)`, y también los lotes que faltaron. Las fallas no sirven para comparar, porque se espera menos de una en 90 turnos.
+
+**Vigilancia.** Se registra el desgaste en que ocurre cada falla. Con esos datos se vuelven a estimar cada año las cinco probabilidades.
+
+**Respaldo.** Si no hay medición del desgaste, se cuentan los turnos desde el último mantenimiento más dos veces los lotes, y se hace mantenimiento desde 8.
+:::
+
+## Comparación de los dos problemas {#comparar}
+
+```{python}
+#| echo: false
+Markdown("| Política | Bodega, por semana | Línea, por turno |\n|:---|:-:|:-:|\n" + "".join(f"| {t} | {es(a, 2)} | {es(b, 2)} |\n" for t, a, b in (("Regla actual", cb["nivel"], cl["desgaste"]), ("DQN, 12 semillas", B["dqn"]["iqm"], L["dqn"]["iqm"]), ("DCL desde la regla actual", B["dcl"]["iqm"], L["dcl"]["iqm"]), ("Regla corta corregida", cb["tope"], cl["suma"]), ("Óptima", cb["optima"], cl["optima"]))) + "\n: Costo promedio de largo plazo. En los algoritmos es la media intercuartílica. {.striped}")
+```
+
+De la tabla salen tres conclusiones que sirven para las semanas siguientes.
+
+- Los dos problemas tienen 299 y 54 estados y se resuelven de forma exacta en segundos. En la práctica no hace falta una red para ninguno. Se entrenó para saber cuánto confiar en el método cuando no se pueda comprobar.
+- La ganancia grande vino de agregar un dato a la regla. En la línea fue el contenido del almacén. En la bodega fue el tope, y el dato de los pedidos en camino ya estaba.
+- DQN y DCL no fallan en los mismos lugares. DQN pierde precisión cuando las opciones se parecen y hay mucho ruido, y sus decisiones en estados poco vistos no son confiables. DCL evita lo primero con muchas simulaciones, y necesita un simulador rápido y una política inicial.
+
+## Requisitos y límites {#limites}
+
+**El modelo de la bodega supone que las fallas son independientes.** Una tormenta daña muchos transformadores en la misma semana. Con esa posibilidad se necesitan más en la bodega, y el modelo tendría que incluirla.
+
+**La entrega siempre toma dos semanas.** Si el proveedor se retrasa, el estado debe incluir cuándo se hizo cada pedido, y la regla con tope se vuelve a calibrar.
+
+**Las probabilidades de falla de la línea se suponen conocidas.** Con la política recomendada hay muy pocas fallas, y por eso se tarda años en estimarlas bien. Mientras mejor funciona la política, menos datos produce sobre las fallas que evita.
+
+**Las reglas cortas salieron de un mapa de dos variables.** Con cuatro o más no se puede dibujar, y hay que buscar la regla de otra manera, por ejemplo con un árbol de decisión que imite a la red. En la próxima semana los problemas tienen más variables.
+
+## Referencias {.unnumbered}
+
+::: {#refs}
+:::

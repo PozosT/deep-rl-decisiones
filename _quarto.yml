@@ -165,6 +165,20 @@ website:
               href: semanas/s09/bono.qmd
             - text: "Diapositivas"
               href: semanas/s09/diapositivas.qmd
+        - section: "S10 · Reposición y mantenimiento"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s10/index.qmd
+            - text: "Lectura"
+              href: semanas/s10/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s10/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s10/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s10/diapositivas.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

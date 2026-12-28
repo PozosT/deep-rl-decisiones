@@ -1,0 +1,31 @@
+---
+title: "S10 · Reposición con entrega demorada y mantenimiento de máquinas"
+toc: false
+---
+
+Comienzan las aplicaciones. Se resuelven dos problemas en los que se puede calcular el óptimo, la reposición de transformadores que tardan dos semanas en llegar y el mantenimiento de una línea de envasado que tiene un almacén. En los dos se entrenan DQN y DCL, se compara la política aprendida con la regla que se usa hoy y se busca una regla corta que la mejore. El producto de la semana es la ficha de decisión y el plan de uso de cada problema.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s10#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los estudiantes que indique la profesora. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s10#modelamiento) y de [implementación](../../app/index.html?semana=s10#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 11 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Artículos propuestos para la presentación
+
+- Gijsbrechts, Boute, Van Mieghem y Zhang (2022), [*Can deep reinforcement learning improve inventory management?*](https://doi.org/10.1287/msom.2021.1064) Usa un algoritmo de actor y crítico en tres problemas de inventario, entre ellos el de la semana.
+- Temizöz, Imdahl, Dijkman, Lamghari-Idrissi y van Jaarsveld (2025), [*Deep controlled learning for inventory control*](https://arxiv.org/abs/2011.15122). Es el artículo de DCL, y resuelve la bodega con demoras más largas.
+
+## Al terminar la semana
+
+- Formular un problema con pedidos en camino y decir qué datos forman el estado.
+- Formular un problema de mantenimiento que incluya el contenido del almacén.
+- Comparar DQN y DCL con el óptimo y explicar por qué se diferencian.
+- Obtener una regla corta de un mapa de decisiones y calcular cuánto cuesta.
+- Calcular cuánto vale un proveedor más rápido o un sensor.
+- Revisar las decisiones de una red en los estados que no aparecen en la evaluación.
