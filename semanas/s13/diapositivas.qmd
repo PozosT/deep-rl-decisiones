@@ -1,0 +1,421 @@
+---
+title: "Ruteo de vehículos con demanda incierta"
+subtitle: "Deep RL para la toma de decisiones · Semana 13"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 13 · Ruteo de vehículos con demanda incierta"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/red13.js"></script>
+    <script src="../../interactivos/aplicaciones13.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+import rutas as ru
+plt.rcParams.update({"font.size": 12})
+d = json.load(open("../../codigo/cifras_s13.json")); B, O8, G = d["base"], d["ocho"], d["regiones"]; pc = lambda x, k=0: es(100 * x, k); km = lambda c, n: c[n]["km"]; F, V = B["fijo"], B["volver"]
+C0, A0 = (min(d[k], key=lambda x: x[1])[0] for k in ("margen_cercana", "margen_ruta"))
+```
+
+## Plan de la sesión
+
+Al terminar, usted formula un problema de rutas en el que la información llega durante el recorrido, explica cómo decide un modelo de atención y dice si hace falta para este problema.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Recolección de leche. Formulación y costo de planear con promedios | 35 |
+| 2 | Cuándo volver a la planta. Comparación en una parada y tabla | 35 |
+| 3 | Modelo de atención y REINFORCE con referencia compartida | 40 |
+| 4 | Resultados y recomendación para la empresa | 30 |
+| 5 | Presentación de dos artículos | 30 |
+
+La pregunta de la clase es **qué parte de la ruta se debe decidir en el camino**.
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2. Si el tiempo no alcanza, se recorta la lámina de otras condiciones.
+:::
+
+# 1. Recolección de leche
+
+## Dos fincas y un camión
+
+La A está a 4 kilómetros de la planta, la B a 10 y entre las dos hay 9. El camión carga 10.000 litros. Cada finca entrega 3.000 o 7.000 con la misma probabilidad.
+
+| Leche en A | Leche en B | Primero A y después B | Primero B y después A |
+|:-:|:-:|:-:|:-:|
+| 3.000 | 3.000 | 23 | 23 |
+| 3.000 | 7.000 | 23 | 23 |
+| 7.000 | 3.000 | 23 | 23 |
+| 7.000 | 7.000 | $23 + 20 = 43$ | $23 + 8 = 31$ |
+| **Promedio** | | **28** | **25** |
+
+Con los promedios, los dos sentidos parecían iguales y el recorrido era de 23.
+
+::: {.caso}
+Pregunta 1 de la lectura. La A entregó 7.000 litros. ¿Desde qué probabilidad de que la B entregue 7.000 conviene volver antes a la planta?
+:::
+
+::: {.notes}
+Seguir cuesta 19 + 20p y volver cuesta 24. Conviene volver si p es mayor que 0,25. En la pregunta 2, seguir cuesta 13 + 8 × 0,5 = 17 y volver 10 + 4 + 4 = 18, y conviene seguir.
+:::
+
+## Veinte fincas en una región de 40 kilómetros
+
+- La cantidad media de una finca está entre el 6 % y el 30 % del camión.
+- La cantidad de hoy se conoce al llegar. Su desviación es el 35 % de la media.
+- En promedio hay que recoger 3,6 camiones de leche.
+
+| Elemento | Definición |
+|:---|:--------|
+| Estado | El lugar del camión, el espacio que le queda y las fincas que faltan, con la leche que quedó si ya se visitaron |
+| Decisión | La próxima finca, o volver a la planta a descargar |
+| Incertidumbre | La cantidad de cada finca |
+| Transición | El camión carga lo que cabe. En la planta queda vacío |
+| Costo | Los kilómetros hasta el siguiente lugar |
+
+::: {.caso}
+Al camión le queda 0,15 y llega a una finca con 0,20. ¿Cuál es el nuevo estado? ¿Qué decisiones son posibles?
+:::
+
+::: {.notes}
+Espacio 0 y 0,05 pendientes en esa finca. Solo puede volver a la planta.
+:::
+
+## Rutas con las cantidades promedio
+
+El método de los **ahorros** comienza con un viaje por finca y une los que más ahorran, mientras quepan.
+
+$$
+s_{ij} = d_{i0} + d_{0j} - d_{ij}
+$$
+
+En la lectura son $4 + 10 - 9 = 5$ kilómetros, de 28 a 23.
+
+```{python}
+Mg = d["margen_ruta"]
+Markdown(f"""| Rutas de OR-Tools | Kilómetros |
+|:---|:-:|
+| Lo que promete el programa | {es(B["prometidos"], 0)} |
+| Lo que recorren los camiones | **{es(km(B, "ruta"), 0)}** |
+| Planear con el {pc(A0)} % del camión | {es(km(B, "margen"), 0)} |""")
+```
+
+- En cada recorrido hay `{python} es(B["ruta"]["fallas"], 1)` fincas cuya leche no cupo.
+- El margen reduce las sorpresas y agrega viajes con el camión medio vacío.
+
+::: {.caso}
+¿Por qué el error del programa siempre va en la misma dirección?
+:::
+
+::: {.notes}
+Los viajes adicionales solo pueden agregar kilómetros. Una finca con menos leche no acorta la ruta.
+:::
+
+# 2. Cuándo volver a la planta
+
+## Comparación en una parada
+
+El camión está en la finca $i$ con espacio $c$, y sigue la $j$. Conviene volver antes si
+
+$$
+P(q_j > c) \times 2 d_{j0} \;>\; d_{i0} + d_{0j} - d_{ij}.
+$$
+
+A la izquierda están los kilómetros que se arriesgan. A la derecha, el desvío que se hace con seguridad.
+
+**Ejemplo.** En la A con espacio para 3.000 litros son $0{,}5 \times 20 = 10$ contra 5. Conviene volver.
+
+::: {.caso}
+Una finca está a 15 kilómetros de la planta, la siguiente también, y entre las dos hay 3. La probabilidad de que no quepa es 0,8. ¿Vuelve?
+:::
+
+::: {.notes}
+0,8 × 30 = 24 contra 15 + 15 − 3 = 27. Sigue. Aun con una probabilidad alta, el desvío es muy largo.
+:::
+
+## Lo que la comparación olvida
+
+Después de volver, el camión está **vacío**. Eso ayuda en las fincas que siguen.
+
+Se fija el orden $1, \ldots, n$. $V_i(c)$ es la distancia esperada que falta después de atender la finca $i$ con espacio $c$.
+
+$$
+V_i(c) = \min\{\, d_{i,i+1} + W_{i+1}(c),\;\; d_{i0} + d_{0,i+1} + W_{i+1}(1) \,\}
+$$
+
+$W_{i+1}(c)$ es lo que falta al llegar a la siguiente finca. Se calcula desde el final, como en la semana 1.
+
+| Espacio después de la A | Seguir | Volver antes | $V_A$ |
+|:-:|:--:|:--:|:-:|
+| 3.000 | $9 + 0{,}5 \times 10 + 0{,}5 \times 30 = 29$ | $4 + 10 + 10 = 24$ | 24 |
+| 7.000 | $9 + 10 = 19$ | $4 + 10 + 10 = 24$ | 19 |
+
+El recorrido cuesta $4 + 0{,}5 \times 24 + 0{,}5 \times 19 = 25{,}5$.
+
+## Tabla de una región
+
+```{python}
+xy1, m1 = ru.regiones(1, 1); D1 = ru.distancias(xy1)[0]; T1 = ru.retorno(D1, m1[0]); o1, v1 = T1[1], T1[2]; lim = [(np.nonzero(v1[i])[0].max() / 100 if v1[i].any() else 0) for i in range(19)]; quedan = [m1[0][o1[i + 1]] for i in range(19)]
+fig, ax = plt.subplots(figsize=(11, 3.4)); x = np.arange(1, 20); ax.bar(x, 100 * np.array(lim), color=AZUL, alpha=.75, width=.65, label="Se vuelve si queda menos que esto"); ax.plot(x, 100 * np.array(quedan), "o", color=OCRE, ms=7, label="Cantidad media de la finca siguiente"); ax.set_xticks(x); ax.set_xlabel("Fincas visitadas"); ax.set_ylabel("Espacio, en % del camión"); ax.legend(frameon=False, fontsize=11); ax.set_ylim(0, 118); plt.tight_layout(); plt.show()
+```
+
+La tabla se calcula en menos de un segundo y cabe en una hoja. El conductor mira una sola línea en cada parada.
+
+::: {.caso}
+Hay paradas en las que se vuelve aunque es casi seguro que la leche siguiente cabe. ¿Por qué puede convenir?
+:::
+
+::: {.notes}
+Porque el camión pasa cerca de la planta y en las paradas siguientes estaría lejos. Vaciarlo ahora cuesta poco.
+:::
+
+# 3. Modelo de atención
+
+## Consulta, llaves y pesos
+
+La situación del camión es una **consulta** $q$, y cada finca tiene una **llave** $k_j$.
+
+$$
+u_j = \frac{q \cdot k_j}{\sqrt{D}}, \qquad a_j = \frac{e^{u_j}}{\sum_l e^{u_l}}
+$$
+
+En el ejemplo la primera componente indica cercanía, y la segunda si la leche cabe con seguridad.
+
+```{python}
+K_ = np.array([[.5, 1], [1, -1], [-.5, 1]]); at = lambda q: (lambda e: e / e.sum())(np.exp(K_ @ np.array(q) / 2**.5)); a1, a2 = at([1, 2]), at([2, 0]); assert a1.argmax() == 0 and a2.argmax() == 1
+Markdown("| Finca | Llave | Poco espacio, $q = (1, 2)$ | Camión vacío, $q = (2, 0)$ |\n|:-:|:-:|:-:|:-:|\n" + "".join(f"| {n} | ({es(k[0], 1)}; {es(k[1], 0)}) | {es(x, 2)} | {es(y, 2)} |\n" for n, k, x, y in zip("ABC", K_, a1, a2)))
+```
+
+Para la A con poco espacio, $u = (0{,}5 + 2)/\sqrt{2} = 1{,}77$. La región no cambió. Cambió el camión.
+
+::: {.caso}
+¿Qué finca escogería el modelo con $q = (0, 2)$? ¿Qué situación representa?
+:::
+
+::: {.notes}
+A y C empatan, con u = 1,41, y B tiene −1,41. Solo le importa que la leche quepa, sin mirar la distancia.
+:::
+
+## Las dos partes del modelo
+
+| Parte | Cuándo se calcula | Qué hace |
+|:---|:---|:------|
+| Representar la región | Una vez, antes de salir | Cada finca se compara con todas las demás, y su vector pasa a tener información de sus vecinas |
+| Escoger el próximo lugar | En cada parada | Compara la situación del camión con las fincas pendientes y con la planta |
+
+A la compatibilidad se le suma un término con los kilómetros hasta la finca, la leche que se espera y si cabe. En el modelo de @kool2019 todo se conoce antes de salir, y ese término no hace falta.
+
+```{python}
+from atencion import Atencion; npar = sum(p.numel() for p in Atencion().parameters())
+```
+
+Son `{python} es(npar / 1000, 0)` mil parámetros, con 64 componentes por vector. Sirven para cualquier número de fincas.
+
+::: {.caso}
+¿Qué datos de la consulta cambian después de cada parada, y cuáles no?
+:::
+
+## REINFORCE con referencia compartida
+
+El recorrido tiene un solo resultado, $L_r$ kilómetros. Se aumentan las probabilidades de los recorridos más cortos que su referencia $b_r$.
+
+$$
+\nabla J \approx \frac{1}{M}\sum_{r} (L_r - b_r) \sum_t \nabla \log \pi(a_t^r \mid s_t^r)
+$$
+
+Cada región se recorre doce veces, con **las mismas cantidades** y otra primera finca. La referencia es el promedio de los otros recorridos [@kwon2020].
+
+| Recorrido | Kilómetros | Promedio de los otros | Diferencia |
+|:-:|:-:|:-:|:-:|
+| 1 | 260 | 305 | −45 |
+| 2 | 300 | 285 | 15 |
+| 3 | 310 | 280 | 30 |
+
+::: {.caso}
+¿Qué ocurriría si la referencia fuera el promedio de todas las regiones?
+:::
+
+::: {.notes}
+En una región grande casi todos los recorridos parecerían malos, aunque algunos fueran excelentes. El gradiente tendría mucha más varianza.
+:::
+
+# 4. Resultados y recomendación
+
+## Entrenamiento del modelo
+
+```{python}
+C = np.array([d["curvas"][f"fijo_{i}"] for i in range(8)]); fig, ax = plt.subplots(figsize=(11, 3.5)); ax.plot(d["marcas"], C.T, color=AZUL, lw=.7, alpha=.4); ax.plot(d["marcas"], np.median(C, 0), color=AZUL, lw=2.4); ax.set_ylim(265, 345); ax.set_xlabel("Rondas, cada una con 48 regiones y 12 recorridos por región"); ax.set_ylabel("Kilómetros"); plt.tight_layout(); plt.show()
+```
+
+Ocho semillas y 1,7 millones de recorridos cada una, unos diez minutos en un procesador. Las ocho terminan muy cerca.
+
+## Kilómetros en 200 regiones
+
+```{python}
+filas = [("Rutas fijas con los promedios", km(B, "ruta")), ("Rutas fijas con margen", km(B, "margen")), ("Orden fijo, comparación en cada parada", km(B, "cuenta")), ("Orden fijo, límites de la tabla", km(B, "retorno")), ("Modelo de atención, 8 semillas", F["iqm"]), ("Si las cantidades se conocieran antes de salir", B["sabiendo"])]
+Markdown("| Manera de decidir | Kilómetros |\n|:---|:-:|\n" + "".join(f"| {a} | {es(b, 1)} |\n" for a, b in filas))
+```
+
+```{python}
+df = F["dif"]; mr = km(B, "margen") - F["iqm"]; mt = km(B, "margen") - km(B, "retorno"); assert df["retorno"][1] < 0 < df["retorno"][2] and df["margen"][2] < 0
+```
+
+- La red recorre `{python} es(mr, 0)` kilómetros menos que las rutas con margen, un `{python} pc(mr / km(B, "margen"))` %.
+- **La tabla recorre lo mismo que la red.** La diferencia es `{python} es(df["retorno"][0], 1, True)` (IC 95 %, `{python} es(df["retorno"][1], 1, True)` a `{python} es(df["retorno"][2], 1, True)`).
+
+::: {.caso}
+Un artículo compara una red con rutas fijas y concluye que el aprendizaje reduce el recorrido. ¿Qué comparación falta?
+:::
+
+::: {.notes}
+Falta un método clásico que también pueda decidir en el camino. La mejora viene de usar la información que llega, y no del aprendizaje.
+:::
+
+## Paradas y probabilidades en una región
+
+<div data-panel="ruta"></div>
+
+## Óptimo con ocho fincas
+
+```{python}
+ex = km(O8, "exacta"); f8 = [("Rutas fijas con margen", km(O8, "margen")), ("Orden fijo, límites de la tabla", km(O8, "retorno")), ("Red entrenada con 20 fincas", O8["fijo"]["iqm"]), ("Red entrenada con 6 a 24 fincas", O8["varios"]["iqm"]), ("Óptimo", ex)]
+Markdown("| Manera de decidir | Kilómetros | Por encima del óptimo, en % |\n|:---|:-:|:-:|\n" + "".join(f"| {a} | {es(b, 1)} | {es(100 * (b / ex - 1), 1) if b > ex else '—'} |\n" for a, b in f8))
+```
+
+```{python}
+assert O8["fijo"]["iqm"] > km(O8, "margen") and km(O8, "retorno") / ex < 1.025
+```
+
+- Cambiar el orden en el camino vale, como mucho, un `{python} es(100 * (km(O8, "retorno") / ex - 1), 1)` %.
+- La red entrenada con 20 fincas es **peor que las rutas fijas** cuando hay 8. Admite el tamaño, y no aprendió a decidir en él.
+
+::: {.caso}
+¿Por qué no se calcula el óptimo con veinte fincas?
+:::
+
+::: {.notes}
+Hay más de un millón de conjuntos de fincas pendientes, por 21 lugares y 51 niveles de espacio. Son más de mil millones de estados por región.
+:::
+
+## Momento en que se vuelve a la planta
+
+```{python}
+vn = dict(margen="Rutas fijas con margen", cuenta="Comparación en cada parada", retorno="Límites de la tabla", red="Modelo de atención")
+Markdown("| Manera de decidir | Regresos porque no cupo, en % | Espacio al volver por decisión, mediana, en % |\n|:---|:-:|:-:|\n" + "".join(f"| {b} | {pc(V[a]['por_falta'])} | {pc(V[a]['cuantiles'][1])} |\n" for a, b in vn.items()))
+```
+
+```{python}
+assert V["red"]["por_falta"] > .5 and V["margen"]["por_falta"] < .15; assert 2**20 * 21 * 51 > 1e9
+```
+
+- Las rutas con margen desaprovechan una cuarta parte del camión.
+- La comparación en cada parada espera demasiado.
+- **La mitad de los regresos de la red ocurren porque la leche no cupo.** Llena el camión, y muchas veces recoge el resto cuando le queda en el camino.
+
+::: {.caso}
+¿Qué pensaría de esa estrategia el dueño de la finca? ¿Dónde tendría que aparecer ese costo?
+:::
+
+::: {.notes}
+Recibe dos visitas, y la segunda puede ser horas más tarde. Habría que agregar al costo un valor por cada visita adicional o por el tiempo de espera.
+:::
+
+## Otras condiciones, sin entrenar de nuevo
+
+```{python}
+cn = dict(base="Como en el entrenamiento", menos="Cantidades menos variables, 15 %", mas="Cantidades más variables, 60 %", pequenas="Fincas con la mitad de la leche", cuarenta="40 fincas")
+Markdown("| Condición | Rutas con margen | Límites de la tabla | Red de 20 fincas | Red de 6 a 24 fincas |\n|:---|:-:|:-:|:-:|:-:|\n" + "".join(f"| {b} | {es(km(d[a], 'margen'), 0)} | {es(km(d[a], 'retorno'), 0)} | {es(d[a]['fijo']['iqm'], 0)} | {es(d[a]['varios']['iqm'], 0)} |\n" for a, b in cn.items()))
+```
+
+- Con fincas pequeñas bastan dos o tres viajes, y **las rutas con margen son las mejores**.
+- Con 40 fincas la tabla es mejor que las redes.
+- Si la tabla se calcula con una variación equivocada, casi no empeora.
+
+```{python}
+z = lambda k, n: d[k][n]["km"] if n in ("retorno", "margen", "retorno_sin_actualizar") else d[k][n]["iqm"]
+assert z("cuarenta", "retorno") < z("cuarenta", "fijo") and z("pequenas", "margen") < z("pequenas", "retorno") and z("mas", "retorno_sin_actualizar") - z("mas", "retorno") < 1.5
+```
+
+::: {.caso}
+¿Qué condición de la empresa revisaría primero antes de recomendar la tabla?
+:::
+
+## Recomendación para la empresa
+
+```{python}
+Markdown(f"""| | |
+|:---|:--------|
+| **Política** | Orden fijo, y una hoja con el límite de espacio de cada parada. Si queda menos, se vuelve a la planta |
+| **Evidencia** | De {es(km(B, "margen"), 0)} a {es(km(B, "retorno"), 0)} kilómetros, un {pc(mt / km(B, "margen"))} %. La red recorre lo mismo |
+| **Qué empeora** | {es(B["retorno"]["fallas"], 1)} fincas por recorrido reciben dos visitas. Con margen son {es(B["margen"]["fallas"], 1)} |
+| **Condición** | Con dos o tres viajes por recorrido se conservan las rutas con margen |
+| **Etapas** | Dos semanas de registro de cantidades, y un camión durante un mes |
+| **Margen** | El conductor vuelve antes por el estado de la vía o por el tiempo de la leche, y anota la razón |
+| **Vigilancia** | Kilómetros, fincas con dos visitas y cantidad media de cada finca, cada mes |""")
+```
+
+::: {.caso}
+¿En qué cambio de la operación volvería a considerar la red?
+:::
+
+::: {.notes}
+Varios camiones que se reparten las fincas en el camino, fincas que se agregan durante el día o tiempos de viaje inciertos. La tabla deja de ser posible.
+:::
+
+## Requisitos y límites
+
+- La tabla necesita la distribución de la cantidad en cada finca. Se obtiene con unas semanas de registros.
+- Las cantidades se supusieron independientes. Una sequía las baja todas a la vez.
+- Hay un solo camión. Con varios también hay que repartir las fincas entre ellos.
+- No hay horarios ni límite de tiempo, y la leche se daña si espera mucho.
+- La distancia es en línea recta. En una región montañosa se usan los tiempos de las vías.
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con la ficha completa y el plan de uso.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s13#modelamiento) y de [implementación](../../app/index.html?semana=s13#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- Para la semana 14, [lectura](../s14/lectura.qmd) sin IA.
+
+# 5. Presentación de artículos
+
+## Guía para la presentación
+
+Quince minutos por artículo, con las preguntas incluidas.
+
+- ¿Qué se conoce antes de salir y qué se conoce en el camino?
+- ¿El método clásico con el que se compara también puede decidir en el camino?
+- ¿Cuánto tiempo de cálculo tuvo cada uno?
+- ¿Con cuántos clientes se entrenó y con cuántos se probó?
+- ¿Usted recomendaría la política? ¿Qué le falta al estudio para decidirlo?
+
+::: {.chico}
+Artículos propuestos. Kool, van Hoof y Welling (2019), e Iklassov, Sobirov, Solozabal y Takáč (2023).
+:::
+
+## Referencias
+
+El problema se formula como en @dror1989, y @secomandi2001 lo resuelve con simulación en cada parada. El modelo de atención es de @kool2019, la referencia compartida de @kwon2020, y @iklassov2023 lo usan con demandas inciertas.
+
+::: {#refs}
+:::

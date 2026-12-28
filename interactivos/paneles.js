@@ -4,7 +4,7 @@
   "use strict";
   const U = window.Unidad, NS = "http://www.w3.org/2000/svg";
   const AZUL = "#1f4e79", ROJO = "#c0392b", VERDE = "#2f855a", OCRE = "#b7791f", GRIS = "#6b7785";
-  const num = (x, d) => x.toFixed(d === undefined ? 2 : d).replace(/^-(0(\.0+)?)$/, "$1").replace("-", "−").replace(".", ",");
+  const num = (x, d) => x.toFixed(d === undefined ? 2 : d).replace(/^-(0(\.0+)?)$/, "$1").replace("-", "−").replace(".", ",").replace(/^(\D*\d+)/, a => a.replace(/\B(?=(\d{3})+$)/g, "."));
 
   function el(tipo, atr, hijos) {
     const n = document.createElement(tipo);
@@ -584,19 +584,19 @@
     calcula();
   };
 
-  // 25. Días sin ayuda de ocho municipios con cinco políticas (semana 14).
+  // 25. Días sin ayuda de ocho municipios con seis políticas (semana 14).
   paneles.ayuda = function (caja) {
-    const P = window.Aplicaciones14, op = { modo: "peor", semilla: 2, factor: 1 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), modos = { proporcional: ["Según la población", P.reglas.proporcional], peor: ["El que lleva más días", P.reglas.peor], reserva: ["Reserva según la vía", P.reglas.reserva(1, 6)], valor: ["Aproximación del valor", P.valor], ppo: ["PPO", P.ppo] }, botones = {}; let R, espera;
+    const P = window.Aplicaciones14, op = { modo: "peor", semilla: 2, factor: 1 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), modos = { proporcional: ["Según la población", P.reglas.proporcional], peor: ["El que lleva más días", P.reglas.peor], reserva: ["Reserva según la vía", P.reglas.reserva(.5, 6)], fondo: ["Reserva y fondo de bodega", P.reglas.fondo(1.5, 10, 3)], valor: ["Aproximación del valor", P.valor], ppo: ["PPO", P.ppo] }, botones = {}; let R, espera;
     Object.entries(modos).forEach(([k, m]) => { botones[k] = boton(m[0], () => { op.modo = k; pintar(); }); });
     caja.append(el("div", { class: "controles" }, [...Object.values(botones), deslizador("Cierres de vías, frente a lo normal", 0, 2, .25, op.factor, v => { op.factor = v; clearTimeout(espera); espera = setTimeout(calcula, 60); }, v => num(v) + " veces"), boton("Otra emergencia", () => { op.semilla++; calcula(); })]), g, lee);
     function calcula() { const E = P.emergencia(op.semilla, op.factor); R = Object.fromEntries(Object.entries(modos).map(([k, m]) => [k, P.simular(E, m[1])])); pintar(); }
     function pintar() {
-      const r = R[op.modo], an = 760, x0 = 104, L = 17.6, F = 26, x1 = x0 + 30 * L + 8, svg = lienzo(an, 392, "Días sin ayuda de cada municipio en treinta días"); Object.entries(botones).forEach(([k, b]) => b.setAttribute("aria-pressed", k === op.modo));
+      const r = R[op.modo], an = 760, x0 = 112, L = 17.3, F = 26, x1 = x0 + 30 * L + 8, svg = lienzo(an, 420, "Días sin ayuda de cada municipio en treinta días"); Object.entries(botones).forEach(([k, b]) => b.setAttribute("aria-pressed", k === op.modo));
       const peor = Math.max(...Object.values(R).flatMap(q => q.costo.map((c, i) => c / P.GENTE[i])), 1); svg.append(s("text", { x: x1 + 4, y: 14, "font-size": 11.5, fill: "#1f2933" }, "Costo por mil"));
       P.MUNICIPIOS.forEach((m, i) => { const y = 22 + i * F; svg.append(s("text", { x: x0 - 8, y: y + 16, "text-anchor": "end", "font-size": 12.5, fill: "#1f2933" }, `${m}, ${P.GENTE[i]}`)); r.dias.forEach((d, t) => { const k = Math.min(d.sin[i] / 6, 1), c = [[238, 243, 248], [192, 57, 43]].reduce((a, b) => a.map((z, j) => Math.round(z + (b[j] - z) * k))), q = s("rect", { x: x0 + t * L, y, width: L - 1.5, height: F - 3, fill: `rgb(${c})` }); q.append(s("title", {}, `${m}, día ${t + 1}. ${d.x[i]} cargas, ${num(d.sin[i], 1)} días sin ayuda, vía ${d.via[i] ? "abierta" : "cerrada"}`)); svg.append(q); if (!d.via[i]) svg.append(s("line", { x1: x0 + t * L, x2: x0 + (t + 1) * L - 1.5, y1: y + F - 5, y2: y + F - 5, stroke: "#1f2933", "stroke-width": 3 })); if (d.x[i]) { const n = s("text", { x: x0 + (t + .5) * L - 1, y: y + 15, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: AZUL }, d.x[i]); n.style.pointerEvents = "none"; svg.append(n); } }); const v = r.costo[i] / P.GENTE[i]; svg.append(s("rect", { x: x1 + 4, y: y + 3, width: Math.max(62 * v / peor, 1), height: F - 9, fill: ROJO, opacity: .75 }), s("text", { x: x1 + 9 + 62 * v / peor, y: y + 16, "font-size": 11.5, fill: "#1f2933" }, num(v, 0))); });
-      svg.append(s("text", { x: x0, y: 14, "font-size": 11.5, fill: "#1f2933" }, "Treinta días. El número son las cargas entregadas, el rojo los días sin ayuda y la línea negra una vía cerrada"));
+      svg.append(s("text", { x: x0, y: 14, "font-size": 11.5, fill: "#1f2933" }, "Número, cargas entregadas. Rojo, días sin ayuda. Línea negra, vía cerrada"));
       const mx = Math.max(...Object.values(R).map(q => q.total), 1); Object.entries(modos).forEach(([k, m], i) => { const y = 246 + i * 28, w = 420 * R[k].total / mx; svg.append(s("text", { x: 174, y: y + 14, "text-anchor": "end", "font-size": 12.5, "font-weight": k === op.modo ? 700 : 400, fill: "#1f2933" }, m[0]), s("rect", { x: 182, y, width: Math.max(w, 1), height: 19, fill: k === op.modo ? OCRE : "#9fb3c8" }), s("text", { x: 188 + w, y: y + 14, "font-size": 12.5, fill: "#1f2933" }, num(R[k].total, 0))); });
-      const c = r.costo.map((v, i) => v / P.GENTE[i]), j = c.indexOf(Math.max(...c)); g.replaceChildren(svg); lee.textContent = `Con «${modos[op.modo][0].toLowerCase().replace("ppo", "PPO")}» el costo de esta emergencia es ${num(r.total, 0)}. El municipio que queda peor, por habitante, es ${P.MUNICIPIOS[j]}. Las barras de abajo comparan las cinco políticas con el mismo azar.`;
+      const c = r.costo.map((v, i) => v / P.GENTE[i]), j = c.indexOf(Math.max(...c)); g.replaceChildren(svg); lee.textContent = `Con «${modos[op.modo][0].toLowerCase().replace("ppo", "PPO")}» el costo de esta emergencia es ${num(r.total, 0)}. El municipio que queda peor, por habitante, es ${P.MUNICIPIOS[j]}. Las barras de abajo comparan las seis políticas con el mismo azar.`;
     }
     calcula();
   };

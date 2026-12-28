@@ -9,16 +9,24 @@ finanzas, logística de salud y logística en desastres. Se calculan políticas 
 profundo (*deep reinforcement learning*), se mide la incertidumbre de sus resultados y se usan para
 recomendar una decisión.
 
-## Esta semana
+## Semanas del curso
 
-[**Semana 12. Programación de la producción con llegada de trabajos**](semanas/s12/index.qmd). Empiece por la
-[lectura](semanas/s12/lectura.qmd), de dos páginas, que se hace sin IA. Las semanas [1](semanas/s01/index.qmd), [2](semanas/s02/index.qmd), [3](semanas/s03/index.qmd), [4](semanas/s04/index.qmd), [5](semanas/s05/index.qmd), [6](semanas/s06/index.qmd), [7](semanas/s07/index.qmd), [8](semanas/s08/index.qmd), [9](semanas/s09/index.qmd), [10](semanas/s10/index.qmd)
-y [11](semanas/s11/index.qmd) siguen disponibles en el libro.
+El curso comienza en la [**semana 1**](semanas/s01/index.qmd). Cada semana empieza con una lectura de dos páginas que se hace sin IA.
+
+| Parte | Semanas |
+|:----|:----------|
+| Nivelación | [1. Programación dinámica](semanas/s01/index.qmd) · [2. Monte Carlo y Q-learning](semanas/s02/index.qmd) · [3. Redes neuronales](semanas/s03/index.qmd) · [4. Aproximación del valor](semanas/s04/index.qmd) |
+| Algoritmos y evaluación | [5. Evaluación e incertidumbre](semanas/s05/index.qmd) · [6. Métodos basados en valor](semanas/s06/index.qmd) · [7. Métodos basados en política](semanas/s07/index.qmd) · [8. Planeación y datos históricos](semanas/s08/index.qmd) · [9. Uso en la toma de decisiones](semanas/s09/index.qmd) |
+| Aplicaciones de tamaño manejable | [10. Reposición y mantenimiento](semanas/s10/index.qmd) · [11. Ambulancias y portafolio](semanas/s11/index.qmd) |
+| Aplicaciones con mayor componente computacional | [12. Programación de la producción](semanas/s12/index.qmd) · [13. Ruteo con demanda incierta](semanas/s13/index.qmd) · [14. Distribución de ayuda](semanas/s14/index.qmd) |
+| Proyecto | [15. Trabajo en clase](semanas/s15/index.qmd) · [16. Presentación](semanas/s16/index.qmd) |
 
 ## Material
 
 | Pieza | Contenido |
-|:---|:----------|
+|:----|:----------|
 | [Libro](semanas/index.qmd) | La lectura, el capítulo interactivo, las diapositivas y el bono de cada semana |
 | [Ejercicios](ejercicios.qmd) | Ejercicios de modelamiento y de implementación, con registro de intentos y explicación de los errores |
 | [Programa](programa.qmd) | Calendario, evaluación, bonos y reglas para usar la IA |
+
+: {tbl-colwidths="[18,82]"}

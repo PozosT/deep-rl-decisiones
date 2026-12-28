@@ -1,0 +1,36 @@
+---
+title: "Bono"
+subtitle: "S14 · Distribución de ayuda después de un desastre"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Dos municipios dependen de una bodega que recibe una carga por día. La carga alcanza para uno de los dos durante un día. El Llano tiene 20.000 personas y el Páramo tiene 10.000. El día número $k$ sin ayuda cuesta $k(k+1)/2$ por cada mil personas. Los dos recibieron ayer.
+
+a. Las vías están siempre abiertas. Calcule el costo de cuatro días si la carga va siempre al Llano y si los municipios se turnan, comenzando por el Llano.
+b. Con las vías abiertas, compare los turnos de la parte a con dar al Llano dos días seguidos y uno al Páramo. Calcule el costo promedio por día de cada ciclo cuando se repite muchas veces.
+c. Hoy la vía del Páramo está abierta. Esta noche se cierra con probabilidad $p$ y no se abre en los dos días siguientes. Si no se cierra, a partir de mañana hay ayuda para los dos. La vía del Llano no se cierra. Calcule el costo de los tres días si hoy recibe el Llano y si hoy recibe el Páramo. ¿Desde qué valor de $p$ conviene el Páramo?
+d. La alcaldesa del Llano dice que su municipio tiene el doble de gente y por eso debe recibir hoy. Responda con la cuenta de la parte c para $p = 1/2$.
+
+## Ejercicio 2
+
+Una red estima el costo futuro de tres municipios según las cargas que reciban hoy.
+
+| Cargas | 0 | 1 | 2 | 3 |
+|:--|:-:|:-:|:-:|:-:|
+| A | 90 | 50 | 30 | 25 |
+| B | 60 | 36 | 24 | 20 |
+| C | 40 | 10 | 4 | 3 |
+
+a. Hay cuatro cargas y cuatro camiones. Reparta una por una según la reducción del costo futuro. ¿Cuánto suma el costo futuro al final?
+b. Explique por qué en este caso repartir una por una da el mejor reparto posible. Dé un ejemplo de tres números para un municipio en el que podría fallar.
+c. Después de la entrega de hoy, el municipio A quedó con una carga y el día cuesta 8. Mañana, después de la entrega, la red estima 60. Con un descuento de 0,9, calcule el objetivo y el error de la estimación 50. ¿La red era optimista o pesimista?
+d. La red estima cada municipio por separado y no sabe cuántas cargas hay en la bodega. Describa una situación en la que esa simplificación lleva a una mala decisión.

@@ -1,0 +1,381 @@
+---
+title: "Distribución de ayuda después de un desastre"
+subtitle: "Deep RL para la toma de decisiones · Semana 14"
+author: "Alejandra Tabares Pozos"
+format:
+  revealjs:
+    theme: [default, ../../estilos/diapositivas.scss]
+    css: ../../interactivos/paneles.css
+    slide-number: c/t
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+    include-in-header: ../../estilos/fuentes.html
+    footer: "Semana 14 · Distribución de ayuda después de un desastre"
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/red14.js"></script>
+    <script src="../../interactivos/aplicaciones14.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+import ayuda as ay
+plt.rcParams.update({"font.size": 12})
+d = json.load(open("../../codigo/cifras_s14.json")); PR, PE, RE, PL, PP, VA = d["proporcional"], d["peor"], d["reserva"], d["plan"], d["ppo"], d["valor"]; Ep, Ev = PP["elegida"], VA["elegida"]; b0, c0 = d["ajustada"]; pc = lambda x, k=0: es(100 * x, k); M = ay.MUNICIPIOS
+assert d["ajustado_fondo"] == [1.5, 10, 3]; nom = dict(proporcional="Proporcional a la población", peor="El que lleva más días sin ayuda", reserva="Reserva según la vía"); B = {n: d[n]["base"] for n in nom}
+```
+
+## Plan de la sesión
+
+Al terminar, usted formula un reparto con escasez, entrena una aproximación del valor separada por municipio y presenta una recomendación que muestra a quién perjudica.
+
+| Parte | Contenido | Minutos |
+|:-:|:------------|:-:|
+| 1 | Reparto de ayuda. Formulación y costo de privación | 35 |
+| 2 | Reglas de reparto y plan diario | 25 |
+| 3 | Aproximación del valor y PPO carga por carga | 45 |
+| 4 | Resultados por municipio y recomendación | 35 |
+| 5 | Presentación de dos artículos | 30 |
+
+La pregunta de la clase es doble. **¿Cuánto baja el costo total, y quién queda peor?**
+
+::: {.notes}
+Pausa de diez minutos después de la parte 2. Si el tiempo no alcanza, se recorta la lámina de otras condiciones.
+:::
+
+# 1. Reparto de ayuda
+
+## Dos municipios y una vía que se puede cerrar
+
+La Vega lleva un día sin ayuda y la Sierra recibió ayer. Llega una carga por día. La vía de la Sierra se cierra esta noche con probabilidad 0,6.
+
+| Hoy recibe | Si la vía se cierra | Si sigue abierta | Costo esperado |
+|:--|:-:|:-:|:-:|
+| La Vega | $10 + 30 + 60 = 100$ | $10 + 10 + 10 = 30$ | $0{,}6 \times 100 + 0{,}4 \times 30 = 72$ |
+| La Sierra | $30 + 10 + 30 = 70$ | $30 + 10 + 10 = 50$ | $0{,}6 \times 70 + 0{,}4 \times 50 = 62$ |
+
+Conviene enviar la carga a la Sierra. Es la última oportunidad segura de llegar.
+
+::: {.caso}
+Pregunta 1 de la lectura. ¿Desde qué probabilidad de cierre conviene la Sierra? ¿Qué le diría a la Vega?
+:::
+
+::: {.notes}
+La Vega cuesta 30 + 70p y la Sierra 50 + 20p. Son iguales con p = 0,4.
+:::
+
+## Ocho municipios y una bodega
+
+```{python}
+Markdown("| Municipio | Miles de personas | Cierre de la vía en un día, en % | Duración media, en días |\n|:---|:-:|:-:|:-:|\n" + "".join(f"| {n} | {es(g, 0)} | {pc(c)} | {es(1 / a, 1)} |\n" for n, g, c, a in zip(M, ay.GENTE, ay.CIERRA, ay.ABRE)))
+```
+
+- Una carga alcanza para 10.000 personas durante un día. Se necesitan 5,2 por día.
+- A la bodega llegan en promedio `{python} es(d["llegan"], 1)`, entre 0 y 14.
+- Hay 8 camiones, y en cada municipio caben 4 cargas.
+
+Los municipios más pequeños se quedan aislados con más frecuencia.
+
+## Formulación
+
+| Elemento | Definición |
+|:---|:--------|
+| Estado | Las cargas en la bodega y, para cada municipio, las reservas, los días sin ayuda y si la vía está abierta |
+| Decisión | Cuántas cargas se envían hoy a cada municipio. Se pueden guardar |
+| Incertidumbre | Las cargas que llegan a la bodega, las vías de mañana y el consumo |
+| Transición | Los días sin ayuda aumentan si no alcanza y vuelven a cero si alcanza |
+| Costo | La privación de todos los municipios |
+
+Hay 6.435 maneras de repartir ocho cargas entre ocho municipios.
+
+::: {.caso}
+¿Cuándo puede convenir guardar cargas en la bodega, si hay gente sin ayuda?
+:::
+
+::: {.notes}
+Cuando el municipio que lleva más días tiene la vía cerrada y es probable que se abra mañana.
+:::
+
+## Costo de privación
+
+El día número $k$ sin ayuda cuesta, por cada mil personas,
+
+$$
+c(k) = \frac{k(k+1)}{2}, \qquad 1,\; 3,\; 6,\; 10,\; \ldots
+$$
+
+**Ejemplo.** El Carmen tiene 6.000 personas y lleva dos días sin ayuda. Si hoy no recibe es su tercer día, y cuesta $6 \times 6 = 36$. Si recibe una carga no cuesta nada, y quedan 0,4 para mañana.
+
+Con otros objetivos, el modelo puede recomendar que siempre reciban los mismos [@holguin2013].
+
+::: {.caso}
+Compare diez municipios que pierden un día con uno que pierde diez. ¿Qué cambia si todos los días cuestan 1?
+:::
+
+::: {.notes}
+Diez municipios un día, 10. Uno durante diez días, 1 + 3 + 6 + ... + 55 = 220. Si todos cuestan 1, las dos situaciones cuestan 10.
+:::
+
+```{python}
+assert sum(k * (k + 1) // 2 for k in range(1, 11)) == 220
+```
+
+# 2. Reglas de reparto
+
+## Tres reglas y sus resultados
+
+- **Proporcional** a la población.
+- **El que lleva más días** sin ayuda.
+- **Reserva según la vía.** Cada municipio tiene una meta de días de reserva, más alta donde la vía se cierra más. El puesto en la fila sube con los días sin ayuda.
+
+```{python}
+Markdown("| Regla | Costo de la emergencia | Emergencias más graves | Por mil personas en La Ribera | En El Alto |\n|:---|:-:|:-:|:-:|:-:|\n" + "".join(f"| {t} | {es(B[n]['costo'], 0)} | {es(B[n]['cvar'], 0)} | {es(B[n]['persona'][0], 0)} | {es(B[n]['persona'][7], 0)} |\n" for n, t in nom.items()))
+```
+
+El reparto proporcional no tiene en cuenta que un municipio lleva una semana aislado. Le da su parte de siempre.
+
+::: {.caso}
+¿Con cuál de las tres reglas quisiera vivir en La Ribera? ¿Y en El Alto?
+:::
+
+## Plan que se calcula cada mañana
+
+Un problema de optimización reparte la ayuda de los próximos cuatro días. Supone la demanda y las cargas promedio, y las vías como están hoy.
+
+```{python}
+mm = PL["mismas"]; assert PL["costo"] > mm["peor"] > mm["reserva"] and PL["dif"]["peor"][1] > 0
+Markdown("| Política, en las mismas 100 emergencias | Costo |\n|:---|:-:|\n" + "".join(f"| {a} | {es(b, 0)} |\n" for a, b in (("El que lleva más días sin ayuda", mm["peor"]), ("Reserva según la vía", mm["reserva"]), ("Plan calculado cada mañana", PL["costo"]))))
+```
+
+El plan supone que la vía de El Alto seguirá abierta, y no adelanta ayuda. Cuando la vía se cierra ya es tarde.
+
+Tuvo 0,3 segundos por día y encontró el óptimo en el `{python} pc(PL["optimo"])` % de los casos.
+
+# 3. Dos métodos que aprenden
+
+## Valor separado por municipio
+
+Una red aprende el costo futuro de **un municipio**, según sus reservas después de la entrega, sus días sin ayuda, su vía y su población. El valor total es la suma.
+
+$$
+V(s) \approx \sum_{i} v(s_i), \qquad \Delta_i(x) = v(s_i \text{ con } x) - v(s_i \text{ con } x+1)
+$$
+
+Cada carga va al municipio con mayor $\Delta_i$. Hay tres cargas.
+
+| Cargas | Municipio 1 | Municipio 2 | Municipio 3 |
+|:-:|:-:|:-:|:-:|
+| 0 | 70 | 45 | 30 |
+| 1 | 40 | 25 | 6 |
+| 2 | 26 | 15 | 3 |
+
+La primera reduce 30, 20 o 24 y va al 1. La segunda, 14, 20 o 24 y va al 3. La tercera, 14, 20 o 3 y va al 2.
+
+::: {.caso}
+Llega una cuarta carga. ¿A dónde va?
+:::
+
+::: {.notes}
+Al 1, que reduce 14. El 2 reduce 10 y el 3 reduce 3.
+:::
+
+## Entrenamiento del valor
+
+1. Se simulan 64 emergencias con el reparto que da la red actual. El 10 % de los días el reparto es al azar.
+2. Se calcula un objetivo para cada municipio y cada día.
+3. Se ajusta la red, y se repite 150 veces.
+
+**Ejemplo.** El día cuesta 12 y mañana, después de la entrega, la red estima 40.
+
+$$
+12 + 0{,}95 \times 40 = 50
+$$
+
+Si hoy estimaba 56, era pesimista en 6.
+
+::: {.caso}
+La red de un municipio no sabe cuántas cargas hay en la bodega. Dé un ejemplo en el que eso lleve a una mala decisión.
+:::
+
+::: {.notes}
+Queda una carga, y El Alto se abre mañana con probabilidad alta después de cinco días. La red la envía hoy a un municipio que ya tiene reservas, porque reduce un poco su costo.
+:::
+
+## Reducción que aprende la red
+
+```{python}
+mg = np.array(d["marginal"])
+Markdown("| Municipio | " + " | ".join(f"{k} días sin ayuda" if k != 1 else "1 día sin ayuda" for k in range(4)) + " |\n|:---|" + ":-:|" * 4 + "\n" + "".join(f"| {M[i]} | " + " | ".join(es(mg[k, i, 0], 0) for k in range(4)) + " |\n" for i in range(8)))
+```
+
+Reducción del costo futuro con la primera carga, si el municipio no tiene reservas y la vía está abierta.
+
+```{python}
+assert mg[0, 7, 0] > 3 * mg[0, 0, 0] and mg[3, 1, 0] == mg[3, :, 0].max()
+```
+
+Sin días acumulados, la primera carga vale más en El Alto, con 3.000 personas, que en La Ribera, con 14.000. En El Alto dura tres días y la vía se puede cerrar mañana.
+
+## PPO carga por carga
+
+La decisión del día se divide en pasos. En cada paso se escoge un municipio o **guardar** lo que queda.
+
+| Opción | Puntaje | Probabilidad |
+|:---|:-:|:-:|
+| El Alto | 2 | 0,67 |
+| San Roque | 1 | 0,24 |
+| Guardar | 0 | 0,09 |
+
+- Los otros municipios tienen la vía cerrada y se descartan.
+- La red ve los ocho municipios, las cargas que quedan y el día de la emergencia.
+- Los pasos de un mismo día no tienen costo ni descuento. El costo aparece después del último.
+
+```{python}
+p_ = np.exp([2, 1, 0]); assert [round(v, 2) for v in p_ / p_.sum()] == [.67, .24, .09]
+```
+
+::: {.caso}
+¿Cuántas salidas tendría la red si escogiera el reparto completo en un solo paso?
+:::
+
+::: {.notes}
+Más de 6.435. Con los pasos tiene nueve.
+:::
+
+# 4. Resultados y recomendación
+
+## Costo de cada política
+
+```{python}
+rg = lambda r: f"{es(min(r['semillas']), 0)} a {es(max(r['semillas']), 0)}"
+filas = [("El que lleva más días sin ayuda", B["peor"]["costo"], B["peor"]["cvar"], "—"), ("Reserva según la vía", B["reserva"]["costo"], B["reserva"]["cvar"], "—"), ("Aproximación del valor", VA["iqm"], np.median(VA["cvar"]), rg(VA)), ("PPO", PP["iqm"], np.median(PP["cvar"]), rg(PP))]
+Markdown("| Política | Costo de la emergencia | Emergencias más graves | Entre semillas |\n|:---|:-:|:-:|:-:|\n" + "".join(f"| {a} | {es(b, 0)} | {es(c, 0)} | {s} |\n" for a, b, c, s in filas))
+```
+
+```{python}
+dp, dv = PP["dif"], VA["dif"]; assert max(PP["semillas"]) < B["reserva"]["costo"] and dp["reserva"][2] < 0 and dv["reserva"][1] < 0 < dv["reserva"][2]
+```
+
+- PPO cuesta un `{python} pc(1 - PP["iqm"] / B["reserva"]["costo"])` % menos que la reserva. La diferencia es `{python} es(dp["reserva"][0], 0, True)` (IC 95 %, `{python} es(dp["reserva"][1], 0, True)` a `{python} es(dp["reserva"][2], 0, True)`).
+- La aproximación del valor cuesta lo mismo que la reserva, y no mejora después de unas 20 rondas. No sabe cuántas cargas quedan en la bodega.
+
+## Treinta días de una emergencia
+
+<div data-panel="ayuda"></div>
+
+## Costo por cada mil personas
+
+```{python}
+fm = [(M[i], *(es(v[i], 0) for v in (B["peor"]["persona"], B["reserva"]["persona"], Ep["persona"])), *(pc(v[i]) for v in (B["peor"]["sin"], Ep["sin"]))) for i in range(8)]
+Markdown("| Municipio | El que lleva más días | Reserva | PPO | Días con falta, el que lleva más días, en % | Con PPO, en % |\n|:---|:-:|:-:|:-:|:-:|:-:|\n" + "".join(f"| {' | '.join(x)} |\n" for x in fm))
+```
+
+```{python}
+q1, q2 = np.array(B["peor"]["persona"]), np.array(Ep["persona"]); assert [M[i] for i in range(8) if Ep["dif_municipio"]["peor"][i][1] > 0] == ["La Ribera", "San Roque", "Santa Rita"]
+```
+
+La mayor diferencia entre municipios baja de `{python} es(q1.max() / q1.min(), 0)` a `{python} es(q2.max() / q2.min(), 1)` veces. La Ribera, San Roque y Santa Rita quedan peor.
+
+::: {.caso}
+En La Ribera falta ayuda el `{python} pc(Ep["sin"][0])` % de los días. ¿Qué cambia si son siempre las mismas familias?
+:::
+
+::: {.notes}
+El modelo supone que la falta se turna. Si son siempre las mismas, a ellas se les acumulan los días y el costo real es mucho mayor. El modelo no puede responder cómo se reparte la ayuda dentro del municipio.
+:::
+
+## Decisiones en que PPO se aparta de la regla
+
+```{python}
+DM = np.array(PP["decisiones"]["municipios"]); u = DM / DM[:, :1]; sb = PP["decisiones"]["sobra"]; assert sb > 2 and PP["decisiones"]["sobra_peor"] == 0
+Markdown("| Municipio | Cargas por día, PPO | El que lleva más días | Reservas con PPO, en días |\n|:---|:-:|:-:|:-:|\n" + "".join(f"| {M[i]} | {es(u[i, 1], 1)} | {es(u[i, 2], 1)} | {es(u[i, 5], 1)} |\n" for i in range(8)))
+```
+
+1. Mantiene más reservas donde la vía se cierra más.
+2. Deja en la bodega `{python} es(sb, 1)` cargas en promedio, aunque hay camiones y espacio. Las reglas envían todo lo que pueden.
+
+## Regla que se obtiene de esas decisiones
+
+**Reserva con fondo de bodega.** Se reparte según las metas de reserva. Las últimas $g$ cargas solo se entregan a un municipio que no tiene ni para medio día.
+
+```{python}
+FO = d["fondo"]["base"]; bf, cf, gf = d["ajustado_fondo"]; fr = (B["reserva"]["costo"] - FO["costo"]) / (B["reserva"]["costo"] - PP["iqm"]); assert d["dif_fondo"][2] < 0 and FO["costo"] > PP["iqm"]
+Markdown(f"""| El que lleva más días | Reserva según la vía | **Reserva con fondo de bodega** | PPO |
+|:-:|:-:|:-:|:-:|
+| {es(B["peor"]["costo"], 0)} | {es(B["reserva"]["costo"], 0)} | **{es(FO["costo"], 0)}** | {es(PP["iqm"], 0)} |
+
+Se ajustó con otras emergencias, y el fondo quedó en {es(gf, 0)} cargas. Obtiene el {pc(fr)} % de lo que mejora PPO.""")
+```
+
+Una carga en la bodega puede ir mañana a cualquier municipio. Una carga entregada ya no se mueve.
+
+## Otras condiciones, sin entrenar de nuevo
+
+```{python}
+cn = dict(base="Como en el entrenamiento", menos_ayuda="Menos ayuda", mas_cierres="Las vías se cierran 1,5 veces más", menos_camiones="Cinco camiones", otra_region="Otra región, con 11 municipios")
+co = lambda n, k: d[n][k]["costo"]; mo = lambda r, k: float(np.median(r["otras"][k]))
+Markdown("| Condición | El que lleva más días | Reserva | Reserva con fondo | Valor | PPO |\n|:---|:-:|:-:|:-:|:-:|:-:|\n" + "".join(f"| {b} | {es(co('peor', a), 0)} | {es(co('reserva', a), 0)} | {es(co('fondo', a), 0)} | {es(mo(VA, a), 0)} | {es(mo(PP, a), 0)} |\n" for a, b in cn.items()))
+```
+
+La reserva con fondo es la mejor en la otra región. PPO tiene la mayor ventaja cuando llega menos ayuda.
+
+## Recomendación para la coordinación
+
+::: {.caso}
+**Usar la reserva con fondo de bodega**, y calcular PPO al lado para revisar los días en que los repartos son distintos.
+:::
+
+- El costo baja de `{python} es(B["peor"]["costo"], 0)` a `{python} es(FO["costo"], 0)`.
+- En El Alto baja de `{python} es(q1[7], 0)` a `{python} es(FO["persona"][7], 0)` por cada mil personas. En La Ribera sube de `{python} es(q1[0], 0)` a `{python} es(FO["persona"][0], 0)`.
+- Cada mañana se publica cuánto recibió cada municipio y por qué. Un alcalde puede repetir la cuenta.
+- La forma del costo y un posible mínimo por municipio los decide la coordinación.
+
+## Requisitos y límites
+
+- El costo de privación es un supuesto, y lo debe aprobar quien coordina la ayuda.
+- Se supone que se conocen las reservas de cada municipio. En los primeros días casi nunca se sabe.
+- Las vías se cierran de manera independiente. Una lluvia fuerte cierra varias a la vez.
+- Una carga es igual a otra. En la realidad se reparten agua, alimentos y medicinas.
+- No hay helicópteros ni ayuda que llegue por otro camino.
+
+## Trabajo de la semana
+
+- [Capítulo](capitulo.qmd), con la ficha completa y el plan de uso.
+- App: ejercicios de [modelamiento](../../app/index.html?semana=s14#modelamiento) y de [implementación](../../app/index.html?semana=s14#implementacion).
+- [Bono](bono.qmd), opcional, a mano y ante el monitor.
+- Para la semana 15, lo que pide la [guía de trabajo en el proyecto](../s15/index.qmd).
+
+# 5. Presentación de artículos
+
+## Guía para la presentación
+
+Quince minutos por artículo, con las preguntas incluidas.
+
+- ¿Qué se decide, quién lo decide hoy y con qué información?
+- ¿Cómo se mide el sufrimiento, y de dónde sale esa medida?
+- ¿Se informa el resultado de cada grupo o solo el total?
+- ¿Con qué se compara el método, y qué ocurrió con el que funcionó peor?
+- ¿Usted recomendaría la política? ¿Qué le falta al estudio para decidirlo?
+
+::: {.chico}
+Artículos propuestos. Van Steenbergen, van Heeswijk y Mes (2023), y Holguín-Veras, Pérez, Jaller, Van Wassenhove y Aros-Vera (2013).
+:::
+
+## Referencias
+
+El costo de privación en modelos de ayuda es de @holguin2013. La aproximación separada por distrito y la comparación con un plan se estudian en @steenbergen2023.
+
+::: {#refs}
+:::

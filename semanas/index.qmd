@@ -20,5 +20,7 @@ diapositivas de la clase, ejercicios en la app y un bono a mano.
 | [S10](s10/index.qmd) | Reposición con entrega demorada y mantenimiento de máquinas | [Leer](s10/lectura.qmd) | [Abrir](s10/capitulo.qmd) | [Ver](s10/diapositivas.qmd) | [Resolver](s10/bono.qmd) |
 | [S11](s11/index.qmd) | Despacho de ambulancias y rebalanceo de un portafolio | [Leer](s11/lectura.qmd) | [Abrir](s11/capitulo.qmd) | [Ver](s11/diapositivas.qmd) | [Resolver](s11/bono.qmd) |
 | [S12](s12/index.qmd) | Programación de la producción con llegada de trabajos | [Leer](s12/lectura.qmd) | [Abrir](s12/capitulo.qmd) | [Ver](s12/diapositivas.qmd) | [Resolver](s12/bono.qmd) |
+| [S13](s13/index.qmd) | Ruteo de vehículos con demanda incierta | [Leer](s13/lectura.qmd) | [Abrir](s13/capitulo.qmd) | [Ver](s13/diapositivas.qmd) | [Resolver](s13/bono.qmd) |
+| [S14](s14/index.qmd) | Distribución de ayuda después de un desastre | [Leer](s14/lectura.qmd) | [Abrir](s14/capitulo.qmd) | [Ver](s14/diapositivas.qmd) | [Resolver](s14/bono.qmd) |
 
-Las demás semanas se publican a medida que avanza el semestre.
+Las dos últimas semanas son para el proyecto. En la [S15](s15/index.qmd) se trabaja en él durante la clase, con una [hoja de trabajo](s15/hoja.pdf) por grupo, y en la [S16](s16/index.qmd) se presenta.

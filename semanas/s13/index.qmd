@@ -1,0 +1,31 @@
+---
+title: "S13 · Ruteo de vehículos con demanda incierta"
+toc: false
+---
+
+Un camión recoge la leche de veinte fincas y solo conoce la cantidad de cada una cuando llega. En cada parada se decide a qué finca sigue o si vuelve a la planta a descargar. Se entrena un modelo de atención con REINFORCE y se compara con rutas calculadas antes de salir, con una tabla que dice cuándo volver y, en casos pequeños, con el óptimo. El producto de la semana es una recomendación para la empresa sobre qué parte de la decisión vale la pena automatizar.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s13#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los estudiantes que indique la profesora. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s13#modelamiento) y de [implementación](../../app/index.html?semana=s13#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 14 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Artículos propuestos para la presentación
+
+- Kool, van Hoof y Welling (2019), [*Attention, learn to solve routing problems!*](https://arxiv.org/abs/1803.08475) Es el modelo de atención que se usa en la clase, para problemas en los que todo se conoce antes de salir.
+- Iklassov, Sobirov, Solozabal y Takáč (2023), [*Reinforcement learning for solving stochastic vehicle routing problem*](https://arxiv.org/abs/2311.07708). Agrega demandas y costos de viaje inciertos, y compara con una metaheurística.
+
+## Al terminar la semana
+
+- Calcular el recorrido esperado de una ruta fija cuando las cantidades son inciertas.
+- Decidir a mano si conviene seguir o volver a descargar.
+- Calcular a mano los pesos de atención y explicar por qué el modelo admite cualquier número de fincas.
+- Entrenar una política con REINFORCE y una referencia compartida entre recorridos de la misma región.
+- Construir una comparación justa, en la que el método clásico también puede decidir en el camino.
+- Decir en qué condiciones una red entrenada deja de servir y cómo se descubre.

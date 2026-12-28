@@ -9,12 +9,12 @@ plt.rcParams.update({"figure.dpi": 110, "axes.spines.top": False, "axes.spines.r
 
 
 def es(x, d=1, signo=False, pct=False):
-    """Número para el texto: coma decimal y signo menos tipográfico."""
+    """Número para el texto: coma decimal, punto de miles y signo menos tipográfico."""
     v = 100 * x if pct else x
-    s = f"{v:+.{d}f}" if signo else f"{v:.{d}f}"
-    if float(s) == 0:
+    s = f"{v:+,.{d}f}" if signo else f"{v:,.{d}f}"
+    if float(s.replace(",", "")) == 0:
         s = f"{0:.{d}f}"
-    return s.replace("-", "−").replace(".", ",") + (" %" if pct else "")
+    return s.replace("-", "−").translate(str.maketrans(",.", ".,")) + (" %" if pct else "")
 
 
 def coma(ax):

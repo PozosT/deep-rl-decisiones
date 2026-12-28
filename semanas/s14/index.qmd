@@ -1,0 +1,31 @@
+---
+title: "S14 · Distribución de ayuda después de un desastre"
+toc: false
+---
+
+Ocho municipios dependen de una bodega que recibe menos ayuda de la que se necesita, y algunas vías se cierran. Cada mañana se decide cuántas cargas se envían a cada uno. Se entrenan dos métodos. La aproximación del valor aprende cuánto reduce cada carga el costo futuro de un municipio, y PPO aprende a quién darle la siguiente. Se comparan con dos reglas que se usan en la práctica y con un plan que se calcula de nuevo cada día. El producto de la semana es una recomendación que muestra el costo total y también lo que le ocurre a cada municipio.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s14#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los estudiantes que indique la profesora. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s14#modelamiento) y de [implementación](../../app/index.html?semana=s14#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 15 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. Prepare lo que pide la [guía de trabajo en el proyecto](../s15/index.qmd). |
+
+## Artículos propuestos para la presentación
+
+- Van Steenbergen, van Heeswijk y Mes (2023), [*The stochastic dynamic post-disaster inventory allocation problem with trucks and UAVs*](https://arxiv.org/abs/2312.00140). Es el estudio de la lectura. Compara dos aproximaciones del valor, un plan que se recalcula y PPO en el terremoto de Nepal.
+- Holguín-Veras, Pérez, Jaller, Van Wassenhove y Aros-Vera (2013), [*On the appropriate objective function for post-disaster humanitarian logistics models*](https://doi.org/10.1016/j.jom.2013.06.002). Explica por qué el objetivo debe incluir el costo de privación y qué ocurre con otros objetivos.
+
+## Al terminar la semana
+
+- Formular un reparto con costo de privación y explicar qué efecto tiene que crezca con los días.
+- Separar un valor por municipio y usarlo para repartir carga por carga.
+- Entrenar PPO en una decisión que se divide en pasos.
+- Decir qué información pierde la aproximación separada y cuándo importa.
+- Presentar el costo total junto con el de cada grupo, y reconocer quién queda peor.
+- Distinguir lo que calcula el modelo de lo que debe decidir quien coordina la emergencia.

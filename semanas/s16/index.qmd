@@ -1,0 +1,75 @@
+---
+title: "S16 · Presentación de proyectos"
+toc: true
+---
+
+Esta semana no hay clase. Cada grupo presenta su aplicación real en el turno que asigne la profesora, con la herramienta funcionando. Vale el 30 % de la nota definitiva.
+
+El proyecto es de ustedes. Todos los integrantes deben conocer la metodología de principio a fin, y la presentación lo tiene que demostrar. La profesora decide quién responde cada pregunta.
+
+## Formato {#formato}
+
+Son **12 minutos de presentación y 8 de preguntas**. Los tres integrantes hablan. La demostración se hace en vivo, en su computador.
+
+| Minutos | Contenido | Lo que se muestra |
+|:-:|:------|:------|
+| 2 | La decisión, quién la toma y qué quedó por fuera del modelo | Un caso concreto de un día en que hay que decidir |
+| 2 | Los datos y el simulador, con la forma en que se validaron | Una comparación con un dato real o con una cuenta a mano |
+| 2 | El algoritmo, por qué se eligió ese y cómo se entrenó | La curva de entrenamiento con todas las semillas |
+| 3 | La comparación con la mejor regla sencilla y su incertidumbre | La tabla de costos y el intervalo de la diferencia |
+| 1 | La recomendación y las condiciones que la harían cambiar | La ficha de decisión |
+| 2 | Demostración | La herramienta con un estado escogido por ustedes |
+
+En los 8 minutos de preguntas la profesora **cambia un supuesto** y pide que la herramienta responda con él. También le pide a cualquier integrante que explique cualquier parte del método.
+
+## Entrega {#entrega}
+
+Se entrega un día antes de la presentación, donde indique la profesora.
+
+1. El **código**, con instrucciones para correrlo en otro computador. Incluye las redes entrenadas, para que la demostración no dependa de entrenar de nuevo.
+2. La **ficha de decisión y el plan de uso**, en dos páginas. El modelo son las fichas de las semanas [10](../s10/capitulo.qmd#ficha-bodega) a [14](../s14/capitulo.qmd#ficha), y el plan de uso de la [semana 9](../s09/capitulo.qmd#plan).
+3. El **registro completo de la conversación con la IA**, en su orden original.
+4. La **página de intervenciones críticas**, con el [modelo de la semana 15](../s15/index.qmd#registro). Si el grupo no usó IA, lo declara por escrito.
+
+Si el registro falta o está incompleto, o si no hay intervenciones críticas, la nota del trabajo es cero.
+
+## La herramienta {#herramienta}
+
+No tiene que ser una aplicación elegante. Un cuaderno o una página sencilla son suficientes si permiten hacer tres cosas.
+
+- **Escribir un estado** y obtener la decisión que se recomienda.
+- **Ver por qué**, por ejemplo con el costo estimado de cada opción o la decisión de la regla de comparación en el mismo estado.
+- **Cambiar un supuesto**, como un costo o una demanda, y ver qué ocurre. Si la red no se puede usar con ese supuesto, la herramienta debe advertirlo.
+
+## Lo que se observa {#observa}
+
+| Aspecto | Un trabajo bien hecho |
+|:---|:---------|
+| Formulación | El estado tiene solo lo que se sabe al decidir. El costo tiene unidades y el grupo explica de dónde salió. |
+| Simulador | Hay una validación. El grupo dice en qué se diferencia de la realidad. |
+| Algoritmo | La elección se explica con el problema, y el grupo sabe qué intentó sin éxito. |
+| Comparación | El rival es bueno, los sucesos son los mismos y la diferencia tiene un intervalo. |
+| Uso para decidir | La recomendación dice qué hacer, a quién perjudica y cuándo dejaría de servir. |
+| Dominio del método | Cualquiera de los tres explica cualquier parte sin leer. |
+| Uso de la IA | Las intervenciones cambiaron el trabajo, y el grupo muestra dónde. |
+
+Un resultado en el que la red pierde frente a la regla puede tener la nota máxima, si está bien medido y bien explicado.
+
+## Preguntas para ensayar {#ensayo}
+
+- ¿Qué decide su política en este estado? ¿Y si se duplica este costo? Respondan antes de correr la herramienta.
+- ¿Por qué ese algoritmo y no otro de los que se vieron en el curso?
+- Expliquen con un estado concreto cómo se calcula el objetivo con el que aprende la red.
+- ¿Cuál fue la peor semilla y qué hizo distinto?
+- ¿Cuánto tendría que cambiar la demanda para que convenga la regla de hoy?
+- Si el intervalo de la diferencia incluyera el cero, ¿qué recomendarían?
+- ¿Qué propuso la IA que estaba mal, y cómo se dieron cuenta?
+- ¿Qué harían con dos semanas más?
+
+## Lista de comprobación
+
+- La demostración se ensayó sin conexión a internet y en el computador que se va a usar.
+- La presentación completa se cronometró por lo menos una vez.
+- Cada integrante explicó una parte que hizo otro.
+- Todas las cifras de la presentación salen del código que se entrega.
+- El registro de la IA está completo y la página de intervenciones tiene los lugares exactos.

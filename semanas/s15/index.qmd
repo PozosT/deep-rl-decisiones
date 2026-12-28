@@ -1,0 +1,100 @@
+---
+title: "S15 · Trabajo en el proyecto durante la clase"
+toc: true
+---
+
+Esta semana no hay tema nuevo, lectura ni ejercicios. La clase completa es para el proyecto, es decir, la aplicación real que su grupo presenta en la semana 16. La profesora y el monitor pasan por cada grupo y revisan lo que ya funciona.
+
+Al terminar la clase, su grupo debe tener una comparación válida entre su política y la manera actual de decidir. También debe haber escrito el borrador de la recomendación. Después de la clase solo debe faltar mejorar la herramienta y ensayar.
+
+## Lo que se trae a la clase {#traer}
+
+- El **simulador** corriendo, aunque sea una versión pequeña del problema.
+- La **regla de comparación** programada, que es la manera en que hoy se decide o la mejor regla sencilla que encontraron.
+- El primer entrenamiento, aunque el resultado sea malo. En la clase no alcanza el tiempo para comenzar uno desde cero.
+- El **registro completo de la conversación con la IA** hasta hoy, y la lista de sus intervenciones críticas.
+- La [hoja de trabajo](hoja.pdf) impresa, una por grupo. Son dos páginas que se diligencian a mano. Traiga diligenciada la primera parte.
+
+Si el simulador todavía no funciona, escriba a la profesora antes de la clase. En la semana 15 ya no conviene cambiar de tema, y casi siempre se puede reducir el problema.
+
+## Plan de la clase {#plan}
+
+| Minutos | Qué se hace | Qué queda escrito en la hoja |
+|:-:|:-----|:-----|
+| 0 a 10 | Cada grupo dice en una frase qué decisión toma, quién la toma y qué le falta | La meta del día |
+| 10 a 50 | Revisión del simulador y de la regla de comparación | Resultado de las comprobaciones y un período calculado a mano |
+| 50 a 100 | Comparación con las mismas semillas y su intervalo | La tabla de resultados |
+| 100 a 110 | Pausa | |
+| 110 a 145 | Prueba con otro grupo | Dos preguntas que no se pudieron responder |
+| 145 a 170 | Borrador de la recomendación | La ficha de decisión |
+| 170 a 180 | Tareas hasta la presentación | Quién hace qué y para cuándo |
+
+La profesora pasa por cada grupo una vez en el segundo bloque y otra en el tercero. Cada visita dura unos cinco minutos y le pregunta a un integrante distinto. No lleva nota.
+
+## Revisión del simulador {#simulador}
+
+Un error en el simulador invalida todo lo demás. Una red encuentra esos errores y los aprovecha, y el resultado parece excelente. Estas comprobaciones toman menos de media hora.
+
+1. **Un período a mano.** Escriba en papel los estados, las decisiones y los costos de un período corto, y compárelos con los que produce el código.
+2. **La misma semilla da el mismo resultado.** Si no ocurre, hay azar que no depende de la semilla y las políticas no se pueden comparar.
+3. **El estado solo tiene lo que se sabe al decidir.** Revise cada dato. La demanda de mañana, el promedio de todo el año o la duración real de un servicio suelen entrar por accidente.
+4. **Los casos extremos dan lo esperado.** Con demanda cero el costo debe ser el que se calcula a mano. Si se duplica un costo, el total debe subir.
+5. **Los resultados se parecen a la realidad.** Compare con un dato que no usó para construirlo, por ejemplo cuántas veces al mes se agotó un producto. Si no tiene ninguno, pregúntele a alguien que conozca la operación.
+
+El archivo [`proyecto.py`](https://github.com/PozosT/deep-rl-decisiones/blob/main/codigo/proyecto.py) hace las comprobaciones que se pueden automatizar. Tiene un ejemplo completo, la carga nocturna de un carro eléctrico, y solo necesita NumPy.
+
+```python
+from proyecto import revisar, comparar
+
+revisar(MiProblema(), opciones)      # una lista vacía si no hay errores
+comparar(MiProblema(), mi_politica, regla_actual, range(1000, 2000))
+```
+
+## Revisión de la comparación {#comparacion}
+
+| Lo que se revisa | Dónde está en el libro |
+|:-----|:----|
+| La regla de comparación es la mejor regla sencilla que encontraron, con sus números ajustados | [Semana 10](../s10/capitulo.qmd#aplicacion) y [semana 13](../s13/capitulo.qmd#fijas) |
+| Las dos políticas enfrentan los mismos sucesos | [Semana 5](../s05/capitulo.qmd#numeros-comunes) |
+| Las semillas de la comparación no se usaron para entrenar ni para escoger la red | [Semana 5](../s05/capitulo.qmd#seleccion) |
+| Se entrenó con varias semillas (diez, si el tiempo alcanza) y se informan todas | [Semana 5](../s05/capitulo.qmd#semillas) |
+| La diferencia tiene un intervalo | [Semana 5](../s05/capitulo.qmd#costo-simulado) |
+| Se miró en qué estados decide distinto | [Semana 9](../s09/capitulo.qmd#regla) |
+
+**Una red que no mejora la regla no arruina el proyecto.** Es un resultado, y a veces la recomendación correcta es usar la regla. Lo que se debe poder explicar es por qué ocurrió y qué se probó.
+
+Si la red es mucho peor que la regla, revise en este orden la escala de los costos, el descuento, el número de pasos y la [función de pérdida](../s11/capitulo.qmd#perdida). Si es muchísimo mejor de lo que parece posible, vuelva a revisar el simulador.
+
+## Prueba con otro grupo {#prueba}
+
+Dos grupos se intercambian los puestos. Uno presenta durante cinco minutos y el otro pregunta durante diez. Después se cambian. El grupo que pregunta escoge por lo menos tres de estas preguntas, y decide quién las responde.
+
+- ¿Quién toma esta decisión hoy y cada cuánto?
+- ¿Qué dato del estado no se conocería en la práctica?
+- Muéstrenme un estado en que su política y la regla deciden distinto. ¿Por qué?
+- Si este costo se duplica, ¿qué cambia primero?
+- ¿Qué parte del código o del texto propuso la IA, y cómo comprobaron que estaba bien?
+- ¿Qué pasaría el primer día en que alguien use la herramienta?
+
+Las dos preguntas que peor respondió el grupo son la primera tarea para la semana 16.
+
+## Registro del uso de la IA {#registro}
+
+La conversación se entrega completa y en su orden original. El grupo agrega una página con sus intervenciones críticas. Esta tabla sirve de modelo.
+
+| Fecha y lugar en el registro | Qué propuso la IA | Qué hizo el grupo y por qué | Cómo lo comprobó |
+|:--|:----|:----|:---|
+| 12 de mayo, mensaje 14 | Incluir en el estado la demanda del día | La quitó, porque se conoce después de decidir | El costo de la red subió 9 % y quedó cerca del de la regla |
+| 14 de mayo, mensaje 31 | Comparar con una política al azar | La reemplazó por la regla que usa hoy la empresa, con sus números ajustados | La mejora pasó de 60 % a 7 % |
+
+Una intervención es crítica si rechaza o corrige una respuesta con una explicación, comprueba un resultado por otro camino, cambia un supuesto con un argumento propio o aporta algo que la IA no sabía. Aceptar una respuesta o pedir que la repita no cuenta. **Sin intervenciones críticas, la nota del trabajo es cero.** Las condiciones completas están en el [programa](../../programa.qmd#uso-de-la-inteligencia-artificial).
+
+## Al terminar la clase
+
+- La lista de `revisar` está vacía y hay un período comprobado a mano.
+- Hay una tabla con el costo de las dos políticas y el intervalo de la diferencia.
+- La ficha de decisión tiene un borrador, con el límite más importante del modelo.
+- Cada integrante puede explicar cualquier parte del trabajo.
+- Las tareas que faltan tienen nombre y fecha.
+
+La [guía de la semana 16](../s16/index.qmd) dice cómo se hace la presentación.

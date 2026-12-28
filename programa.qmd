@@ -23,10 +23,10 @@ logística, finanzas, logística de salud y logística en desastres.
 | 10 | [Reposición con entrega demorada y mantenimiento de máquinas](semanas/s10/index.qmd) | Presentación de artículos |
 | 11 | [Despacho de ambulancias y rebalanceo de un portafolio](semanas/s11/index.qmd) | Presentación de artículos. Taller 2 listo para consulta |
 | 12 | [Programación de la producción con llegada de trabajos](semanas/s12/index.qmd) | Sustentación del taller 2 |
-| 13 | Ruteo de vehículos con demanda incierta | Presentación de artículos |
-| 14 | Distribución de ayuda después de un desastre | Presentación de artículos |
-| 15 | Trabajo en el proyecto durante la clase | |
-| 16 | Presentación de proyectos, sin clase | Presentación de la aplicación real |
+| 13 | [Ruteo de vehículos con demanda incierta](semanas/s13/index.qmd) | Presentación de artículos |
+| 14 | [Distribución de ayuda después de un desastre](semanas/s14/index.qmd) | Presentación de artículos |
+| 15 | [Trabajo en el proyecto durante la clase](semanas/s15/index.qmd) | |
+| 16 | [Presentación de proyectos](semanas/s16/index.qmd), sin clase | Presentación de la aplicación real |
 
 ## Trabajo semanal
 
@@ -43,7 +43,7 @@ modelamiento y de implementación, que le explican cada error y le indican qué 
 | Presentación de un artículo científico | 10, 11, 13 y 14 | 20 % |
 | Aplicación real, con IA como asistente | 16 | 30 % |
 
-La aplicación real es el proyecto del curso. En la semana 15 se trabaja en él durante la clase, y en la 16 se presenta.
+La aplicación real es el proyecto del curso. En la [semana 15](semanas/s15/index.qmd) se trabaja en él durante la clase, y en la [16](semanas/s16/index.qmd) se presenta.
 
 Los trabajos se hacen en grupos de tres. El taller se termina una semana antes de sustentarlo, para
 que el grupo pueda consultar si lo tiene bien hecho. La consulta no lleva nota.

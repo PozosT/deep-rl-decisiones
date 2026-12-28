@@ -3,7 +3,7 @@
 Material del curso de aprendizaje por refuerzo profundo aplicado. Departamento de Ingeniería
 Industrial, Universidad de los Andes.
 
-Las semanas 1 a 12 están completas. La semana 1 sirve de modelo para las demás.
+Las semanas 1 a 14 están completas, y las semanas 15 y 16 tienen las guías del proyecto. La semana 1 sirve de modelo para las demás.
 
 | Pieza | Dónde está |
 |---|---|
@@ -82,6 +82,12 @@ Las de la semana 10 leen `codigo/cifras_s10.json`, que se genera con `python cod
 Las de la semana 11 leen `codigo/cifras_s11.json`, que se genera con `python codigo/cifras_s11.py` en unos veinte minutos con cuatro procesadores. `codigo/ambulancias.py` y `codigo/cartera.py` definen los dos problemas, `codigo/distribucion.py` tiene DQN distribucional y `codigo/problema.py`, PPO.
 
 Las de la semana 12 leen `codigo/cifras_s12.json`, que se genera con `python codigo/cifras_s12.py`. Entrenar las dieciséis redes toma cerca de una hora con cuatro procesadores, y evaluarlas unos veinte minutos. `codigo/planta.py` simula la planta y tiene las reglas, `codigo/reprogramar.py` el programa que calcula un plan en cada llegada, `codigo/grafo.py` la red de grafos con PPO y `codigo/fisher_thompson.py` el problema de la lectura.
+
+Las de la semana 13 leen `codigo/cifras_s13.json`, que se genera con `python codigo/cifras_s13.py`. Entrenar las doce redes toma una media hora con cuatro procesadores. `codigo/rutas.py` tiene el recorrido, las rutas fijas, la tabla que dice cuándo volver y el óptimo con ocho fincas, y `codigo/atencion.py` el modelo de atención con REINFORCE.
+
+Las de la semana 14 leen `codigo/cifras_s14.json`, que se genera con `python codigo/cifras_s14.py`. Entrenar las dieciséis redes toma unos veinte minutos con cuatro procesadores. `codigo/ayuda.py` simula la emergencia y tiene las reglas, `codigo/planear.py` el plan que se calcula cada mañana y `codigo/valor.py` la aproximación del valor y PPO.
+
+`codigo/proyecto.py` revisa el simulador de un proyecto y compara dos políticas con las mismas semillas. Lo usan los estudiantes en la semana 15.
 
 ## Registros de los estudiantes
 

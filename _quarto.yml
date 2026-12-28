@@ -207,6 +207,40 @@ website:
               href: semanas/s12/bono.qmd
             - text: "Diapositivas"
               href: semanas/s12/diapositivas.qmd
+        - section: "S13 · Ruteo con demanda incierta"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s13/index.qmd
+            - text: "Lectura"
+              href: semanas/s13/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s13/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s13/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s13/diapositivas.qmd
+        - section: "S14 · Distribución de ayuda"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s14/index.qmd
+            - text: "Lectura"
+              href: semanas/s14/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s14/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s14/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s14/diapositivas.qmd
+        - section: "S15 y S16 · Proyecto"
+          contents:
+            - text: "S15 · Trabajo en clase"
+              href: semanas/s15/index.qmd
+            - text: "S16 · Presentación"
+              href: semanas/s16/index.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

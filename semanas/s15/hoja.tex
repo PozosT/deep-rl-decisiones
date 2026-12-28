@@ -1,0 +1,47 @@
+% Hoja de trabajo de la semana 15. Se compila con pdflatex hoja.tex
+\documentclass[11pt,letterpaper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[spanish,es-noshorthands]{babel}\usepackage{lmodern}
+\usepackage[margin=1.9cm]{geometry}\usepackage{array,amssymb,titlesec}
+\titleformat*{\section}{\normalfont\large\bfseries}\titlespacing*{\section}{0pt}{2.2ex}{.9ex}
+\pagestyle{empty}\setlength{\parindent}{0pt}\renewcommand{\arraystretch}{1}
+\newcommand{\linea}{\leavevmode\hrulefill}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\fila}[2]{\rule{0pt}{3ex}#1 & \\[#2]\rule{0pt}{1.2ex}&\\\hline}
+\newcommand{\ficha}[1]{\begin{tabular}{|L{5cm}|L{11.5cm}|}\hline #1\end{tabular}}
+\begin{document}
+{\Large Hoja de trabajo del proyecto}\hfill Semana 15, una por grupo\\[2.2ex]
+Integrantes: \linea
+
+\section*{1. El problema (se trae diligenciado)}
+\ficha{\fila{Decisión, quién la toma y cada cuánto}{4ex}\fila{Estado, solo lo que se sabe al decidir}{5ex}\fila{Decisiones posibles}{3.5ex}\fila{Incertidumbre y origen de los datos}{4.5ex}\fila{Costo, con sus unidades}{3.5ex}\fila{Cómo se decide hoy}{3.5ex}\fila{Qué quedó por fuera del modelo}{4.5ex}}\\[2ex]
+Meta de la clase: \linea
+
+\section*{2. El simulador}
+Un período corto, calculado a mano y comparado con el código.\\[1ex]
+\newcommand{\paso}[1]{\rule{0pt}{5.5ex}#1 &&&&&\\\hline}
+\begin{tabular}{|c|L{4.2cm}|L{2.3cm}|L{3.9cm}|L{1.9cm}|L{1.9cm}|}\hline
+Paso & Estado & Decisión & Qué ocurrió & Costo a mano & Costo del código\\\hline \paso{1}\paso{2}\paso{3}\end{tabular}\\[1.6ex]
+$\square$ La misma semilla da el mismo resultado.\\[.7ex]
+$\square$ Ningún dato del estado se conoce después de decidir.\\[.7ex]
+$\square$ Los casos extremos dan lo esperado. El que se probó fue \linea\\[.7ex]
+$\square$ El resultado se comparó con un dato real, que es \linea
+
+\newpage
+\section*{3. La comparación}
+\newcommand{\politica}[2]{\rule{0pt}{4.4ex}#1 &&& #2\\\hline}
+\begin{tabular}{|L{5.6cm}|L{3.3cm}|L{3.3cm}|L{3.6cm}|}\hline
+Política & Costo promedio & Peores casos & Semillas de entrenamiento\\\hline
+\politica{Como se decide hoy}{no aplica}\politica{Mejor regla sencilla}{no aplica}\politica{Algoritmo:}{}\end{tabular}\\[2ex]
+Diferencia con la mejor regla: \rule{2.6cm}{.4pt}\quad Intervalo del 95\,\%: de \rule{2cm}{.4pt} a \rule{2cm}{.4pt}\quad \\[1.6ex]Períodos simulados: \rule{3cm}{.4pt}\\[1.6ex]
+Un estado en que las dos deciden distinto, y la razón: \linea\\[2ex]\mbox{}\linea
+
+\section*{4. Preguntas del otro grupo que no se pudieron responder}
+1. \linea\\[1.8ex]2. \linea
+
+\section*{5. Ficha de decisión}
+\ficha{\fila{Recomendación, en una frase}{.8ex}\fila{Evidencia, con su intervalo}{.2ex}\fila{Qué empeora y para quién}{.2ex}\fila{Condición que la haría cambiar}{.8ex}\fila{Quién puede apartarse y cuándo}{.2ex}\fila{Qué se vigila y con qué límite}{.2ex}}
+
+\section*{6. Tareas hasta la semana 16}
+\newcommand{\tarea}{\rule{0pt}{4ex}&&\\\hline}
+\begin{tabular}{|L{10cm}|L{3.7cm}|L{2.5cm}|}\hline Tarea & Responsable & Fecha\\\hline\tarea\tarea\tarea\end{tabular}
+\end{document}

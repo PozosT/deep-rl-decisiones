@@ -1,0 +1,72 @@
+---
+title: "Ruta de un camión cuando no se conoce la cantidad"
+subtitle: "S13 · Lectura"
+jupyter: python3
+toc: false
+---
+
+```{python}
+#| echo: false
+D = {("P", "A"): 4, ("A", "B"): 9, ("P", "B"): 10}; km = lambda a, b: D.get((a, b), D.get((b, a)))
+def ruta(x, y, qx, qy): return km("P", x) + km(x, y) + km(y, "P") + (2 * km("P", y) if qx + qy > 10 else 0)
+f = {(x, y): [ruta(x, y, a, b) for a in (3, 7) for b in (3, 7)] for x, y in (("A", "B"), ("B", "A"))}
+assert f["A", "B"] == [23, 23, 23, 43] and f["B", "A"] == [23, 23, 23, 31] and sum(f["A", "B"]) / 4 == 28 and sum(f["B", "A"]) / 4 == 25
+seguir, volver = 9 + 10 + .5 * 20, 4 + 10 + 10; assert (seguir, volver) == (29, 24) and 4 + .5 * (9 + 10) + .5 * volver == 25.5
+assert round(100 * (1 - 235 / 254)) == 7
+```
+
+*Esta lectura se hace al comienzo de la semana, con lápiz y papel y sin IA. Las respuestas a las
+preguntas del final se llevan escritas a la clase.*
+
+::: {.content-visible when-format="html"}
+[Versión de dos páginas para imprimir](lectura.pdf)
+:::
+
+Una empresa del norte de Italia recoge dos veces al día la leche de 36 proveedores para hacer queso Parmigiano Reggiano. En 2020, un grupo de investigadores calculó de nuevo el orden de las visitas. Los recorridos de la mañana pasaron de 254 a 235 kilómetros, un 7 % menos. Las rutas se calcularon con la cantidad de leche que cada proveedor entrega en promedio en el año, y los autores dicen que esa es una limitación del estudio.
+
+Una vaca no da la misma leche todos los días. Si un día las primeras fincas entregan más que el promedio, el camión se llena antes de terminar. Debe volver a la planta a descargar y regresar a la finca que quedó pendiente. Ese viaje no aparece en el plan.
+
+## Dos fincas y un camión
+
+Un camión carga hasta 10.000 litros. Debe recoger la leche de dos fincas y terminar en la planta. La finca A está a 4 kilómetros de la planta, la B está a 10 y entre las dos hay 9. Cada una entrega 3.000 o 7.000 litros con la misma probabilidad, y la cantidad se conoce cuando el camión llega.
+
+En promedio cada finca entrega 5.000 litros. Con los promedios todo cabe en un viaje, y el recorrido es de $4 + 9 + 10 = 23$ kilómetros en cualquiera de los dos sentidos. Con las cantidades reales hay cuatro casos.
+
+| Leche en A | Leche en B | Primero A y después B | Primero B y después A |
+|:-:|:-:|:-:|:-:|
+| 3.000 | 3.000 | 23 | 23 |
+| 3.000 | 7.000 | 23 | 23 |
+| 7.000 | 3.000 | 23 | 23 |
+| 7.000 | 7.000 | $23 + 20 = 43$ | $23 + 8 = 31$ |
+| **Promedio** | | **28** | **25** |
+
+En el último caso no cabe la leche de la segunda finca. El camión carga lo que puede, va a la planta, vuelve a esa finca y regresa. Si la segunda es la B, eso agrega 20 kilómetros. Si es la A, agrega 8.
+
+El plan con los promedios decía que los dos sentidos eran iguales y que el recorrido era de 23 kilómetros. Ninguna de las dos cosas es cierta. Conviene ir primero a la finca lejana, porque si algo falla, falla cerca de la planta.
+
+## La decisión que se toma en el camino
+
+Suponga que el camión ya está en la A, que hoy entregó 7.000 litros. Le queda espacio para 3.000. El conductor puede escoger.
+
+- **Seguir a la B.** Recorre $9 + 10 = 19$ kilómetros. Con probabilidad 1/2 la leche no cabe y debe hacer 20 más. En promedio son 29.
+- **Volver a la planta antes de ir a la B.** Recorre $4 + 10 + 10 = 24$ kilómetros, y la leche de la B siempre cabe.
+
+Conviene volver, aunque el camión tiene espacio y la B está pendiente. Si la A hubiera entregado 3.000 litros convendría seguir. La mejor decisión depende de lo que ya se recogió, y una ruta escrita en la mañana no puede tenerlo en cuenta.
+
+## Lo que se hace en la clase
+
+El camión de la clase visita veinte fincas. En cada parada se decide a cuál sigue o si vuelve a la planta. Se compara la ruta calculada con los promedios, la misma ruta con un margen de espacio, y una red que decide en cada parada.
+
+La red es un **modelo de atención**. Para escoger la siguiente finca compara la situación del camión con cada una de las que faltan, y les da más peso a las que mejor se ajustan. Se entrena con REINFORCE, que se vio en la semana 7. Se simulan muchos recorridos, se comparan sus kilómetros y se aumentan las probabilidades de las decisiones de los más cortos.
+
+## Preguntas para la clase
+
+1. El camión está en la A, que entregó 7.000 litros. ¿Desde qué probabilidad de que la B entregue 7.000 conviene volver antes a la planta?
+2. Si se va primero a la B y entrega 7.000 litros, ¿conviene seguir a la A o volver antes a la planta?
+3. ¿Qué dato le pediría a la empresa para saber si vale la pena que el conductor decida en el camino?
+
+Después de responder, haga la [comprobación de la lectura](../../app/index.html?semana=s13#lectura) en la app.
+
+::: {.referencias-lectura}
+**Fuente.** Rinaldi, M., Bottani, E., Solari, F. y Montanari, R. (2020). The milk collection problem with time constraint: an optimization study integrating simulation. *Proceedings of the 6th International Food Operations & Processing Simulation Workshop*, 7–13.
+:::
