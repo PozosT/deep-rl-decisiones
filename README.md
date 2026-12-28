@@ -3,7 +3,7 @@
 Material del curso de aprendizaje por refuerzo profundo aplicado. Departamento de Ingeniería
 Industrial, Universidad de los Andes.
 
-Las semanas 1 y 2 están completas. La semana 1 sirve de modelo para las demás.
+Las semanas 1 a 6 están completas. La semana 1 sirve de modelo para las demás.
 
 | Pieza | Dónde está |
 |---|---|
@@ -69,6 +69,9 @@ páginas de la semana 3 necesitan PyTorch (`pip install torch`). No está en `re
 Las de la semana 4 leen `codigo/cifras_s04.json`. Se genera con `python codigo/cifras_s04.py`, que tarda entre cinco y diez minutos con cuatro
 procesadores y también necesita PyTorch.
 Las de la semana 5 leen `codigo/cifras_s05.json`, que se genera con `python codigo/cifras_s05.py` a partir de las redes de la semana 4 en menos de un minuto.
+
+Las de la semana 6 leen `codigo/cifras_s06.json`, que se genera con `python codigo/cifras_s06.py`. Entrena catorce variantes de DQN con doce
+semillas y tarda cerca de una hora. Si el archivo ya existe, solo entrena las variantes que faltan. Para repetir todo, bórrelo antes.
 
 ## Registros de los estudiantes
 

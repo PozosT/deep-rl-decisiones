@@ -4,7 +4,7 @@
   "use strict";
   const U = window.Unidad, NS = "http://www.w3.org/2000/svg";
   const AZUL = "#1f4e79", ROJO = "#c0392b", VERDE = "#2f855a", OCRE = "#b7791f", GRIS = "#6b7785";
-  const num = (x, d) => x.toFixed(d === undefined ? 2 : d).replace("-", "−").replace(".", ",");
+  const num = (x, d) => x.toFixed(d === undefined ? 2 : d).replace(/^-(0(\.0+)?)$/, "$1").replace("-", "−").replace(".", ",");
 
   function el(tipo, atr, hijos) {
     const n = document.createElement(tipo);
@@ -391,6 +391,43 @@
       [0, 50, 100, 150, 200, 250, 300].forEach(v => svg.append(s("text", { x: X(v), y: 287, "text-anchor": "middle", "font-size": 12, fill: GRIS }, v))); svg.append(s("text", { x: (x0 + x1) / 2, y: 307, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933" }, "Costo de un mes de 30 días"));
       g.replaceChildren(svg); const a = r.regla, b = r[op.otra], p = num(100 * (1 - op.nivel), 0);
       lee.textContent = `Con ${miles(MESES)} meses simulados, el costo medio de un mes es ${num(a.media, 1)} con la regla y ${num(b.media, 1)} con la otra política. En el ${p} % de los meses más costosos los promedios son ${num(a.cvar, 1)} y ${num(b.cvar, 1)}.`;
+    }
+    pintar();
+  };
+
+  // 15. Menor de varias estimaciones y dos estimaciones independientes (semana 6).
+  paneles.minimo = function (caja) {
+    const S = window.Sesgo, op = { n: 10, sd: 3, paso: 0, semilla: 1 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
+    caja.append(el("div", { class: "controles" }, [deslizador("Decisiones", 1, 21, 1, op.n, v => { op.n = v; pintar(); }), deslizador("Desviación del error", 0, 6, .5, op.sd, v => { op.sd = v; pintar(); }, v => num(v, 1)),
+      deslizador("Diferencia de costo entre decisiones seguidas", 0, 5, .5, op.paso, v => { op.paso = v; pintar(); }, v => num(v, 1)), boton("Otra semilla", () => { op.semilla++; pintar(); })]), g, lee);
+    function pintar() {
+      const r = S.simular(op), VECES = r.simple.length, an = 680, x0 = 30, x1 = an - 20, L = 18, X = v => x0 + (Math.max(-L, Math.min(L, v)) + L) / (2 * L) * (x1 - x0), svg = lienzo(an, 316, "Distribución del valor asignado a la decisión escogida");
+      [["simple", "La misma estimación escoge y valora", ROJO, 130, r.mediaSimple], ["doble", "Una estimación escoge y otra valora", AZUL, 262, r.mediaDoble]].forEach(([k, t, c, base, m]) => {
+        const h = new Array(2 * L).fill(0); r[k].forEach(v => h[Math.max(0, Math.min(2 * L - 1, Math.floor(v + L)))]++); const alto = 78 / Math.max(...h);
+        h.forEach((q, i) => svg.append(s("rect", { x: X(i - L) + .5, width: X(1) - X(0) - 1, y: base - q * alto, height: q * alto, fill: c, opacity: .45 })));
+        svg.append(s("line", { x1: x0, x2: x1, y1: base, y2: base, stroke: "#9aa5b1" }), s("line", { x1: X(m), x2: X(m), y1: base - 88, y2: base, stroke: c, "stroke-width": 2.4 }), s("text", { x: x0, y: base - 92, "font-size": 13, "font-weight": 700, fill: c }, `${t}. Promedio ${num(m, 1)}`));
+      });
+      svg.append(s("line", { x1: X(0), x2: X(0), y1: 34, y2: 262, stroke: VERDE, "stroke-width": 2, "stroke-dasharray": "6 4" }), s("text", { x: x1, y: 30, "text-anchor": "end", "font-size": 12.5, "font-weight": 700, fill: VERDE }, "Menor costo verdadero, 0"));
+      [-15, -10, -5, 0, 5, 10, 15].forEach(v => svg.append(s("text", { x: X(v), y: 279, "text-anchor": "middle", "font-size": 12, fill: GRIS }, num(v, 0)))); svg.append(s("text", { x: (x0 + x1) / 2, y: 301, "text-anchor": "middle", "font-size": 12.5, fill: "#1f2933" }, "Valor asignado a la decisión escogida"));
+      g.replaceChildren(svg); const b = Math.max(-r.mediaSimple, 0);
+      lee.textContent = `En ${miles(VECES)} repeticiones, la menor estimación queda en promedio ${num(b, 1)} por debajo del menor costo. La decisión que se escoge cuesta en promedio ${num(r.costoEscogida, 1)}, igual en los dos casos. Si ese mínimo se usa en cada objetivo con γ = 0,95, el valor de un estado queda ${num(S.acumulado(b, .95), 0)} por debajo.`;
+    }
+    pintar();
+  };
+
+  // 16. Gradiente de política con un parámetro (semana 7).
+  paneles.gradiente = function (caja) {
+    const P = window.Politica, op = { pasos: 120, grupo: 5, referencia: false, alfa: .1, semilla: 1, inicio: 7, sigma: 1 }, g = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" }), idR = "r" + (++serie), chk = el("input", { type: "checkbox", id: idR });
+    chk.addEventListener("change", () => { op.referencia = chk.checked; pintar(); });
+    caja.append(el("div", { class: "controles" }, [deslizador("Meses por paso", 1, 40, 1, op.grupo, v => { op.grupo = v; pintar(); }), deslizador("Paso α", .02, .3, .02, op.alfa, v => { op.alfa = v; pintar(); }, v => num(v)),
+      el("div", { class: "control casilla" }, [chk, el("label", { for: idR, texto: "Restar el costo de referencia" })]), boton("Otra semilla", () => { op.semilla++; pintar(); })]), g, lee);
+    function pintar() {
+      const r = P.entrenar(op), an = 680, x0 = 56, x1 = an - 20, y0 = 12, y1 = 250, X = k => x0 + k / op.pasos * (x1 - x0), Y = v => y1 - Math.max(0, Math.min(10, v)) / 10 * (y1 - y0), svg = lienzo(an, 292, "Camas libres durante el entrenamiento");
+      ejes(svg, { x0, x1, y0, y1, X, Y, my: [0, 2, 4, 6, 8, 10].map(v => [v, v]), mx: [0, 30, 60, 90, 120].map(v => [v, v]), rx: "Pasos", ry: "Camas que se dejan libres" });
+      const cada = Math.ceil(r.meses.length / 1200); r.meses.filter((_, i) => i % cada === 0).forEach(m => svg.append(s("circle", { cx: X(m.paso), cy: Y(m.r), r: 2.2, fill: m.c > 6 ? ROJO : AZUL, opacity: .35 })));
+      svg.append(s("line", { x1: x0, x2: x1, y1: Y(3), y2: Y(3), stroke: VERDE, "stroke-width": 1.8, "stroke-dasharray": "6 4" }), s("path", { d: "M" + r.mu.map((v, k) => X(k) + "," + Y(v)).join("L"), fill: "none", stroke: "#1f2933", "stroke-width": 2.4 }), s("text", { x: x1 - 6, y: 28, "text-anchor": "end", "font-size": 12.5, "font-weight": 700, fill: ROJO }, "Meses de más de 6 por día"), s("text", { x: x1 - 6, y: 45, "text-anchor": "end", "font-size": 12.5, "font-weight": 700, fill: AZUL }, "Meses de 6 por día o menos"), s("text", { x: x1 - 6, y: 62, "text-anchor": "end", "font-size": 12.5, "font-weight": 700, fill: "#1f2933" }, "Centro de la política"));
+      g.replaceChildren(svg); const u = r.mu.slice(-60), m = u.reduce((a, b) => a + b, 0) / u.length, sd = Math.sqrt(u.reduce((a, b) => a + (b - m) ** 2, 0) / u.length), D = P.dispersion({ mu: 7, referencia: op.referencia, veces: 800 });
+      lee.textContent = `Se operaron ${miles(op.pasos * op.grupo)} meses. En los últimos 60 pasos el centro estuvo en promedio en ${num(m, 1)} camas, con una desviación de ${num(sd)}. La mejor regla fija deja 3. Al comenzar, el gradiente que se calcula con un solo mes tiene una desviación de ${num(D.sd, 0)}, ${op.referencia ? "con" : "sin"} referencia.`;
     }
     pintar();
   };

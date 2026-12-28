@@ -109,6 +109,20 @@ website:
               href: semanas/s05/bono.qmd
             - text: "Diapositivas"
               href: semanas/s05/diapositivas.qmd
+        - section: "S06 · Métodos basados en valor"
+          contents:
+            - text: "Plan de la semana"
+              href: semanas/s06/index.qmd
+            - text: "Lectura"
+              href: semanas/s06/lectura.qmd
+            - text: "Capítulo"
+              href: semanas/s06/capitulo.qmd
+            - text: "Ejercicios"
+              href: ejercicios.qmd
+            - text: "Bono"
+              href: semanas/s06/bono.qmd
+            - text: "Diapositivas"
+              href: semanas/s06/diapositivas.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

@@ -1,0 +1,25 @@
+---
+title: "S06 · Métodos basados en valor"
+toc: false
+---
+
+La unidad del curso crece a 20 camas y a una lista de hasta 30 pacientes. El método de la semana 4, que se conoce como DQN, se entrena en esa unidad y se compara con una regla de un parámetro y con la política óptima. La red
+predice costos más bajos que los que después produce su política. Se estudia de dónde viene esa diferencia, qué variantes la corrigen y cuáles de ellas mejoran la decisión.
+
+## Plan de la semana
+
+| Cuándo | Qué hacer |
+|:--|:-----------|
+| Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s06#lectura) de tres preguntas en la app. |
+| En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
+| Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s06#modelamiento) y de [implementación](../../app/index.html?semana=s06#implementacion) en la app. |
+| Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Antes de la semana 7 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
+
+## Al terminar la semana
+
+- Calcular el sesgo que produce tomar la menor de varias estimaciones y explicar cómo se acumula en el valor de los estados.
+- Escribir y programar los objetivos de DQN, de DQN doble y de varios pasos.
+- Explicar para qué sirven una red con valor y diferencias y una memoria con prioridades.
+- Comparar variantes con varias semillas y separar las que mejoran la predicción de las que mejoran la decisión.
+- Decidir cuándo conviene un método basado en valor y con qué regla sencilla se debe comparar.

@@ -11,9 +11,9 @@ recomendar una decisión.
 
 ## Esta semana
 
-[**Semana 5. Evaluación de políticas e incertidumbre**](semanas/s05/index.qmd). Empiece por la
-[lectura](semanas/s05/lectura.qmd), de dos páginas, que se hace sin IA. Las semanas [1](semanas/s01/index.qmd),
-[2](semanas/s02/index.qmd), [3](semanas/s03/index.qmd) y [4](semanas/s04/index.qmd) siguen disponibles en el libro.
+[**Semana 6. Métodos basados en valor**](semanas/s06/index.qmd). Empiece por la
+[lectura](semanas/s06/lectura.qmd), de dos páginas, que se hace sin IA. Las semanas [1](semanas/s01/index.qmd), [2](semanas/s02/index.qmd), [3](semanas/s03/index.qmd), [4](semanas/s04/index.qmd)
+y [5](semanas/s05/index.qmd) siguen disponibles en el libro.
 
 ## Material
 

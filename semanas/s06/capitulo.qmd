@@ -1,0 +1,365 @@
+---
+title: "Métodos basados en valor"
+subtitle: "S06 · Capítulo"
+jupyter: python3
+number-sections: true
+include-after-body:
+  text: |
+    <script src="../../interactivos/unidad.js"></script>
+    <script src="../../interactivos/sesgo.js"></script>
+    <script src="../../interactivos/paneles.js"></script>
+css: ../../interactivos/paneles.css
+---
+
+```{python}
+#| echo: false
+import sys, json; sys.path.insert(0, "../../codigo")
+import numpy as np
+import matplotlib.pyplot as plt
+from IPython.display import Markdown
+from ayudas import *
+from unidad20 import CAMAS, MAXIMO, O, W, costo, costo_diario, frecuencia, optimo, reserva
+d = json.load(open("../../codigo/cifras_s06.json")); K = d["corridas"]; OPT, REG, MARCAS = d["optimo"], d["reglas"][3], np.array(d["marcas"])
+v, pi, Q = optimo(); F = np.array(d["frecuencia"])
+fin = lambda k, m: float(np.mean(np.array(K[k][m])[-10:]))              # promedio de las semillas en las 10 últimas revisiones
+sesgo = lambda k: fin(k, "predicho") - fin(k, "propio")
+iq = lambda k: es(K[k]["iqm"], 2); iv = lambda k: f"{es(K[k]['intervalo'][0], 2)} a {es(K[k]['intervalo'][1], 2)}"
+gana = lambda k, m="escogida": int((np.array(K[k][m]) < REG - 1e-9).sum()); prom = lambda k: es(float(np.median(K[k]["promedio"])), 2)
+_, PRO, _ = optimo(gamma=1); OPTP = float(costo_diario(PRO)[0])         # óptima para el promedio de largo plazo
+```
+
+En la semana 4 una red aprendió a decidir en la unidad de 10 camas con *Q-learning*, una memoria de transiciones y una red objetivo. Esa combinación se llama **DQN** (*deep Q-network*) [@mnih2015], y es el método basado en valor más conocido. Este capítulo la lleva a una unidad más grande y estudia
+un defecto que ya estaba en *Q-learning*. La red predice costos menores que los que después produce su política.
+
+El orden es el siguiente. Primero se presenta la unidad de 20 camas y se calcula cuánto se puede ganar en ella. Después se entrena DQN y se mide el defecto. Las secciones siguientes explican la causa y cuatro cambios que se han propuesto, cada uno con un cálculo a mano. Al final se comparan todos con doce semillas y se decide si alguno debe reemplazar la regla.
+
+## Unidad de 20 camas {#unidad-20}
+
+Las reglas son las mismas. Cada mañana se decide cuántos pacientes programados admitir, después llegan las urgencias, y al final del día salen las altas y llegan los programados nuevos. Cambian los tamaños y las tasas.
+
+| | Semanas 1 a 5 | Semanas 6 a 8 |
+|:--|:-:|:-:|
+| Camas | 10 | 20 |
+| Lista de espera | hasta 10 | hasta 30 |
+| Urgencias por día | 1 | 2,5 |
+| Programados por día | 2 | 4,5 |
+| Estados | 121 | 651 |
+| Decisiones | 0 a 10 | 0 a 20 |
+
+Los costos no cambian. Son 1 por cada paciente que sigue en lista un día, 15 por cada urgencia remitida y 10 por cada programado que no cabe en la lista. La probabilidad de alta sigue siendo 0,4. Con 651 estados todavía se puede calcular la política óptima, y por eso se usa esta unidad para comparar algoritmos. En las aplicaciones de las semanas siguientes ya no se podrá.
+
+### Dos medidas del costo {#medida}
+
+Los algoritmos de este módulo minimizan el costo descontado con $\gamma = 0{,}95$. Un costo de dentro de un mes pesa $0{,}95^{30} = 0{,}21$. A la dirección de la unidad le interesa más bien el costo promedio de operar varios años. Las dos medidas no siempre ordenan igual las políticas, y desde esta semana se informan las dos.
+
+La primera es el costo descontado, expresado por día,
+
+$$
+J(\pi) = (1-\gamma)\sum_s d(s)\, v_\pi(s),
+$$ {#eq-medida}
+
+donde $d(s)$ es la fracción de los días en que la unidad amanece en el estado $s$ cuando opera con la regla actual. Es lo que el algoritmo intenta reducir. Ninguna política tiene un $J$ menor que el de la óptima descontada, así que sirve para saber qué tan bien aprendió. La segunda es el promedio de largo plazo, que se usó en las semanas anteriores y que es el que se lleva a la recomendación.
+
+### Reglas de comparación {#regla-20}
+
+```{python}
+#| echo: false
+R, RP = d["reglas"], d["reglas_promedio"]; DP = d["optimo_promedio"]; JP = float(costo(PRO)[0])
+assert min(range(6), key=lambda r: R[r]) == 3 and abs(R[3] - RP[3]) < 1e-3 and round(OPT, 2) == 4.90 and round(DP, 2) == 4.88 and round(OPTP, 2) == 4.76 and round(.95**30, 2) == .21
+fl = [(f"Dejar {r} camas libres" if r != 1 else "Dejar 1 cama libre", R[r], RP[r]) for r in range(6)] + [("Óptima para $J$", OPT, DP), ("Óptima para el promedio", JP, OPTP)]
+Markdown("| Política | Costo $J$ por día | Promedio de largo plazo |\n|:----|:-:|:-:|\n" + "".join(f"| {n} | {es(a, 2)} | {es(b, 2)} |\n" for n, a, b in fl))
+```
+
+La mejor regla de este tipo deja tres camas libres y cuesta `{python} es(REG, 2)` con las dos medidas. La óptima para $J$ cuesta un `{python} es(100 * (1 - OPT / REG), 1)` % menos. La óptima para el promedio cuesta un `{python} es(100 * (1 - OPTP / REG), 1)` % menos. **Eso es todo lo que un algoritmo puede ganar aquí.** Conviene hacer esta cuenta antes de entrenar. Cuando no se puede calcular el óptimo, se busca al menos la mejor regla sencilla, probando sus valores en el simulador.
+
+```{python}
+#| echo: false
+#| fig-cap: "Camas que quedan libres después de admitir con la óptima para $J$. En blanco, los estados en que se admite a toda la lista."
+L = (CAMAS - O - pi).astype(float); L[(pi == W)] = np.nan; dif = pi != reserva(3)
+fig, ax = plt.subplots(figsize=(8.4, 4.2)); im = ax.imshow(L.reshape(21, 31), origin="lower", cmap=RAMPA, vmin=0, vmax=4); cb = plt.colorbar(im, ax=ax, ticks=range(5), shrink=.85); cb.outline.set_visible(False); cb.set_label("Camas libres"); ax.set_xlabel("Pacientes en espera"); ax.set_ylabel("Camas ocupadas"); ax.set_yticks(range(0, 21, 5)); plt.tight_layout(); plt.show()
+con = pi < W; por = {l: F[con & (CAMAS - O - pi == l)].sum() for l in range(5)}; assert por[3] > por[4] > por[2] > .03 and por[0] + por[1] < .001; ndif, fdif = int(dif.sum()), F[dif].sum()
+```
+
+La óptima no deja siempre el mismo número. Deja cuatro cuando casi toda la lista cabe y dos cuando la lista es larga. Difiere de la regla en `{python} str(ndif)` estados, donde la unidad pasa el `{python} es(100 * fdif, 0)` % de los días.
+
+## DQN en la unidad de 20 camas {#dqn}
+
+La red recibe las camas ocupadas y la lista, tiene dos capas de 64 neuronas y da 21 salidas, una por cada número de admisiones. Cada día se toma la decisión de menor valor, con una exploración del 10 %. La transición se guarda en la memoria, y se da un paso de entrenamiento con un grupo de 64 transiciones. El objetivo de cada una es
+
+$$
+y = c + \gamma \min_{a' \in \mathcal A(s')} \hat q(s', a'; \theta^-),
+$$ {#eq-dqn}
+
+donde $\theta^-$ son los parámetros de la red objetivo, que se copian cada 500 días. El mínimo se busca solo entre las decisiones factibles $\mathcal A(s')$. Se simulan 60.000 días con doce semillas, y cada 2.000 días se revisan tres cantidades.
+
+- El costo $J$ de la política de la red, calculado con las probabilidades de la unidad.
+- El costo que la red **predice** para su política, $(1-\gamma)\sum_s d(s) \min_a \hat q(s,a)$.
+- La diferencia entre los dos, que es el **sesgo**.
+
+```{python}
+#| echo: false
+#| fig-cap: "Costo por día de la política de DQN y costo que predice la misma red. La línea es la mediana de 12 semillas y la banda va del percentil 10 al 90."
+fig, ax = plt.subplots(figsize=(8.6, 3.9)); T = MARCAS / 1000
+for m, col, t in (("propio", AZUL, "Costo de la\npolítica"), ("predicho", ROJO, "Costo que\npredice la red")):
+    J = np.array(K["dqn"][m]); ax.plot(T, np.median(J, 1), color=col, lw=2); ax.fill_between(T, *np.quantile(J, [.1, .9], axis=1), color=col, alpha=.13, lw=0); ax.text(61, np.median(J[-5:]), t, color=col, weight="bold", va="center", linespacing=1.05)
+ax.axhline(REG, color="#5b6b7a", ls="--", lw=1.4); ax.text(3, REG - .08, "Dejar tres camas libres, 4,97", color="#5b6b7a", va="top", fontsize=9)
+ax.set_xlim(0, 60.5); ax.set_ylim(0, 8); ax.set_xlabel("Miles de días simulados"); ax.set_ylabel("Costo por día"); plt.tight_layout(); plt.show()
+```
+
+En las últimas diez revisiones la red predice en promedio `{python} es(fin("dqn", "predicho"), 2)` por día, y su política cuesta `{python} es(fin("dqn", "propio"), 2)`. Quien solo mira la red cree que la política es mejor que la óptima, lo que no puede ocurrir. La política tampoco alcanza a la regla de tres camas.
+
+```{python}
+#| echo: false
+assert fin("dqn", "predicho") < OPT < REG < fin("dqn", "propio")
+g = np.sort(np.where(np.isfinite(Q), Q, np.inf), 1); hay = MAXIMO > 0; margen = float(((g[:, 1] - g[:, 0])[hay] * F[hay]).sum() / F[hay].sum()); vm = float(F @ v); assert 1 < margen < 1.4 and 95 < vm < 101
+```
+
+El problema es exigente. El valor óptimo de un estado es en promedio `{python} es(vm, 0)`, y la diferencia entre la mejor decisión y la segunda es en promedio `{python} es(margen, 1)`. Una red que se equivoca en un 2 % del valor ya no distingue la mejor decisión de la siguiente.
+
+## Sesgo del mínimo {#sesgo}
+
+La [lectura](lectura.qmd) mostró el efecto con dos rutas. En general, si $\hat q(s,a) = q(s,a) + \varepsilon_a$, con errores de media cero, se cumple
+
+$$
+\operatorname{E}\Big[\min_a \hat q(s,a)\Big] \;\le\; \min_a \operatorname{E}\big[\hat q(s,a)\big] = \min_a q(s,a).
+$$ {#eq-jensen}
+
+::: {.proof}
+Para cualquier decisión $b$ se tiene $\min_a \hat q(s,a) \le \hat q(s,b)$. Al tomar el valor esperado de los dos lados, $\operatorname{E}[\min_a \hat q(s,a)] \le q(s,b)$. Como vale para toda $b$, vale para la de menor costo.
+:::
+
+La desigualdad es estricta cuando hay posibilidad de que el error cambie la decisión escogida. Si las $n$ decisiones cuestan lo mismo y los errores son normales con desviación $\sigma$, el sesgo solo depende de $n$.
+
+```{python}
+#| echo: false
+rng = np.random.default_rng(6); m = {n: -rng.standard_normal((400_000, n)).min(1).mean() for n in (2, 4, 10, 21)}
+assert [round(m[n], 2) for n in (2, 4, 10)] == [.56, 1.03, 1.54] and round(m[21], 1) == 1.9
+```
+
+| Decisiones que cuestan lo mismo | 2 | 4 | 10 | 21 |
+|:--|:-:|:-:|:-:|:-:|
+| Sesgo del mínimo | $0{,}56\sigma$ | $1{,}03\sigma$ | $1{,}54\sigma$ | $1{,}9\sigma$ |
+
+@smith2006 llaman a este efecto la maldición del optimizador (*optimizer's curse*), y muestran que aparece en cualquier análisis en que se escoge la alternativa con la mejor estimación. En la semana 5 apareció al escoger la mejor de 20 redes con pocos años simulados.
+
+### Acumulación {#acumulacion}
+
+En *Q-learning* el mínimo entra en el objetivo, y el objetivo corrige los valores con que se calculará el próximo mínimo. Sea $b$ lo que el mínimo de mañana queda por debajo en cada paso, y $B$ lo que queda por debajo el valor de un estado en el largo plazo. El valor de mañana ya tiene el error $B$, y tomar el mínimo agrega $b$,
+
+$$
+B = \gamma\,(B + b) \quad\Longrightarrow\quad B = \frac{\gamma\, b}{1-\gamma}.
+$$ {#eq-acumulado}
+
+Con $\gamma = 0{,}95$, un sesgo de 1 en cada paso se convierte en 19 en el valor de los estados, y al expresarlo por día, $(1-\gamma)B = 0{,}95\,b$. En la unidad el sesgo de DQN es de `{python} es(-sesgo("dqn"), 2)` por día. Equivale a que cada mínimo quede cerca de `{python} es(-sesgo("dqn") / .95, 1)` por debajo, en valores de `{python} es(vm, 0)`. Un error pequeño en cada paso produce un error grande en la predicción.
+
+En el panel, la línea verde es el menor costo verdadero. Aumente el número de decisiones y observe el primer promedio. Después separe los costos de las decisiones.
+
+<div data-panel="minimo"></div>
+
+Si todos los valores quedaran por debajo en la misma cantidad, la decisión no cambiaría, porque solo importan las diferencias. El sesgo daña la política cuando es distinto entre estados. Es mayor donde hay muchas decisiones con costos parecidos y donde hay pocos datos, y hace que la red prefiera llevar la unidad hacia esos estados.
+
+## DQN doble {#doble}
+
+@vanhasselt2010 propuso separar las dos funciones del mínimo, que son escoger la decisión y asignarle un valor. Si una estimación escoge y otra, independiente, valora, el error de la segunda no influyó en la elección y su promedio es cero. En DQN ya hay dos redes. @vanhasselt2016 las aprovechan sin agregar nada más. La red que se entrena escoge y la red objetivo valora,
+
+$$
+y = c + \gamma\, \hat q\big(s',\, a^*;\, \theta^-\big), \qquad a^* = \arg\min_{a' \in \mathcal A(s')} \hat q(s', a'; \theta).
+$$ {#eq-doble}
+
+**Ejemplo.** Hoy costó 5 y mañana se pueden admitir 0, 1 o 2 pacientes.
+
+| Admisiones | 0 | 1 | 2 |
+|:--|:-:|:-:|:-:|
+| Red que se entrena, $\theta$ | 62 | 58 | 60 |
+| Red objetivo, $\theta^-$ | 61 | 59 | 55 |
+
+DQN usa el menor valor de la segunda fila y obtiene $5 + 0{,}95 \times 55 = 57{,}25$. DQN doble busca en la primera fila, encuentra que la mejor decisión es admitir a uno, y toma su valor en la segunda, $5 + 0{,}95 \times 59 = 61{,}05$. El valor de 55 puede ser correcto o puede ser un error de la red objetivo. DQN lo usa siempre, precisamente porque es el menor. DQN doble solo lo usa si la otra red también prefiere esa decisión.
+
+```{python}
+#| echo: false
+assert abs(5 + .95 * 55 - 57.25) < 1e-9 and abs(5 + .95 * 59 - 61.05) < 1e-9
+```
+
+En el programa de la semana 4 cambia una línea.
+
+```python
+with torch.no_grad():
+    # DQN
+    y = c + gamma * q(luego, objetivo).min(dim=1).values
+    # DQN doble
+    mejor = q(luego, red).argmin(dim=1, keepdim=True)
+    y = c + gamma * q(luego, objetivo).gather(1, mejor).squeeze(1)
+```
+
+La red objetivo es una copia antigua de la que se entrena, así que las dos estimaciones no son independientes y el sesgo no desaparece por completo. En la unidad pasa de `{python} es(sesgo("dqn"), 2)` a `{python} es(sesgo("doble"), 2)` por día. Como el valor viene de una decisión escogida por otra red, el objetivo nunca es menor que el de DQN con las mismas redes.
+
+## Objetivo de varios pasos {#varios-pasos}
+
+El objetivo de un paso usa un solo costo observado y deja el resto a la estimación. Con $n$ pasos se usan $n$ costos observados,
+
+$$
+y = \sum_{k=0}^{n-1} \gamma^k c_{t+k} \;+\; \gamma^n \min_{a'} \hat q(s_{t+n}, a'; \theta^-).
+$$ {#eq-pasos}
+
+La semana 2 estudió los dos extremos. Con $n = 1$ es *Q-learning*, y con $n$ muy grande es Monte Carlo. Los valores intermedios tienen dos ventajas. La estimación se multiplica por $\gamma^n$, así que su error pesa menos. Además, un costo observado llega en una sola corrección a los estados de $n$ días antes.
+
+**Ejemplo.** Con $\gamma = 0{,}95$, los costos de tres días son 4, 0 y 20, y el menor valor de la red en el estado del cuarto día es 90. El objetivo de tres pasos es
+
+$$
+4 + 0{,}95 \times 0 + 0{,}9025 \times 20 + 0{,}8574 \times 90 = 99{,}2 .
+$$
+
+```{python}
+#| echo: false
+assert round(4 + .9025 * 20 + .95**3 * 90, 1) == 99.2
+```
+
+Hay un problema. Los costos del segundo y el tercer día dependen de las decisiones que se tomaron esos días. Si alguna fue de exploración, o la tomó una red antigua que ya no se usa, el objetivo incluye las consecuencias de una decisión que la política actual no tomaría. Con un paso eso no ocurre, porque el objetivo solo usa la decisión $a$ que se está valorando. Por eso $n$ se deja pequeño, entre 2 y 5, y se reduce la exploración. Con $n = 3$ y una exploración del 10 %, en
+`{python} es(100 * (1 - .9**2), 0)` % de los objetivos hay al menos un día de exploración después del primero.
+
+## Red con valor y diferencias {#duelo}
+
+En muchos estados la decisión casi no importa. Con la unidad vacía y tres pacientes en lista, admitirlos a todos es lo mejor y lo demás cuesta algo más, pero el valor depende sobre todo de cuántos pacientes hay. @wang2016 separan las dos cosas dentro de la red. La última capa calcula un número $v(s)$ y una diferencia $d(s,a)$ por decisión, y las combina en
+
+$$
+\hat q(s,a) = v(s) + d(s,a) - \frac{1}{|\mathcal A|}\sum_{a'} d(s,a').
+$$ {#eq-duelo}
+
+El promedio se resta para que la separación sea única. Sin esa resta se podría sumar 10 a $v$ y quitar 10 a todas las diferencias, y $\hat q$ no cambiaría. El nombre original es *dueling network*.
+
+**Ejemplo.** Si $v = 50$ y las diferencias son 3, $-1$ y 4, el promedio es 2 y los valores son $51$, $47$ y $52$.
+
+La ventaja está en el aprendizaje. Una transición corrige $v(s)$, y con eso se mueven los valores de las 21 decisiones de ese estado. En la red original solo se mueve la salida de la decisión que se tomó, y las demás cambian por el efecto indirecto de las capas compartidas.
+
+## Memoria con prioridades {#prioridades}
+
+La memoria de la semana 4 escoge las transiciones con la misma probabilidad. @schaul2016 proponen escoger más a menudo aquellas en que la red se equivoca más. Si $\delta_i$ es el último error de la transición $i$, su probabilidad es
+
+$$
+P(i) = \frac{(|\delta_i| + \epsilon)^\alpha}{\sum_j (|\delta_j| + \epsilon)^\alpha}.
+$$ {#eq-prioridad}
+
+El número $\epsilon$ es pequeño y evita que una transición con error cero no se vuelva a usar. El exponente $\alpha$ está entre 0, que da la memoria de siempre, y 1. Los autores usan 0,6.
+
+**Ejemplo.** Tres transiciones tienen errores de 4, $-1$ y 0. Con $\epsilon = 0{,}01$ y $\alpha = 0{,}5$, las prioridades son 2,00, 1,00 y 0,10, y las probabilidades, 0,64, 0,32 y 0,03.
+
+```{python}
+#| echo: false
+p = (np.abs([4, -1, 0]) + .01)**.5; assert [round(x, 2) for x in p] == [2.0, 1.0, .1] and [round(x, 2) for x in p / p.sum()] == [.65, .32, .03] or [round(x, 2) for x in p / p.sum()] == [.64, .32, .03]
+```
+
+Escoger así cambia la frecuencia de los datos, y con ella el promedio que la red aprende. Una urgencia remitida, que cuesta 15 y ocurre pocas veces, aparecería más de lo que ocurre, y los valores quedarían demasiado altos. Se corrige con un peso menor en la pérdida para las transiciones que se escogen más, $w_i = (N\,P(i))^{-\beta}$, con $\beta$ que aumenta hasta 1 al final del entrenamiento.
+
+La memoria con prioridades ayuda cuando los datos importantes son muy pocos. En una unidad donde todos los días hay costos, la ventaja debe ser menor.
+
+## Comparación de las variantes {#comparacion}
+
+@hessel2018 reunieron en una sola red seis mejoras de DQN, que son las cuatro anteriores, la exploración con ruido en los parámetros y la **versión distribucional** de @bellemare2017, en la que la red aprende la distribución del costo futuro en lugar de su promedio. La llamaron *Rainbow*. En 57 videojuegos, quitar la memoria con prioridades o los varios pasos fue lo que más empeoró el resultado. La versión distribucional se retoma en las aplicaciones financieras, donde interesa el riesgo.
+
+Lo que ayuda en un videojuego puede no ayudar en otro problema. En la unidad se entrenaron las variantes con las mismas doce semillas y los mismos 60.000 días. De cada entrenamiento se escogió, entre las diez últimas revisiones, la política de menor costo en diez años simulados. La tabla tiene su costo exacto con las dos medidas.
+
+```{python}
+#| echo: false
+L20 = [float(frecuencia(p)[W >= 20].sum()) for p in [reserva(3)] + [np.array(x) for x in K["posdecision"]["politicas"]]]
+NOM = [("dqn", "DQN"), ("doble", "DQN doble"), ("pasos", "Tres pasos"), ("duelo", "Valor y diferencias"), ("doble_duelo", "Doble, con valor y diferencias"), ("prioridad", "Doble, con prioridades"), ("combinada", "Las cuatro juntas"), ("posdecision", "DQN con $f(y,z)$"), ("posdecision_doble", "Doble con $f(y,z)$")]
+md = "| Variante | Costo $J$ | Intervalo del 95 % | Promedio de largo plazo | Mejoran la regla, $J$ y promedio | Sesgo |\n|:----|:-:|:--:|:-:|:-:|:-:|\n" + "".join(f"| {n} | {iq(k)} | {iv(k)} | {prom(k)} | {gana(k)} y {gana(k, 'promedio')} de 12 | {es(sesgo(k), 2)} |\n" for k, n in NOM)
+Markdown(md + f"\n: Doce semillas. La regla de tres camas cuesta {es(REG, 2)} con las dos medidas. $J$ es la media intercuartílica y el promedio de largo plazo es la mediana. El sesgo es lo que predice la red menos lo que cuesta su política, por día. {{.striped}}")
+```
+
+```{python}
+#| echo: false
+#| fig-cap: "Costo $J$ por día de la política escogida en cada semilla. La barra es la media intercuartílica con su intervalo del 95 %."
+fig, ax = plt.subplots(figsize=(8.6, 4.4)); rg = np.random.default_rng(1)
+for y, (k, n) in enumerate(reversed(NOM)):
+    x = np.minimum(K[k]["escogida"], 6.2); col = VERDE if "posd" in k else AZUL
+    ax.scatter(x, y + rg.uniform(-.14, .14, 12), color=col, alpha=.5, s=20, lw=0); ax.plot(K[k]["intervalo"], [y + .3] * 2, color=col, lw=3.6); ax.plot(K[k]["iqm"], y + .3, "o", color="white", mec=col, ms=6, mew=1.8)
+ax.axvline(REG, color="#5b6b7a", ls="--", lw=1.4); ax.axvline(OPT, color=VERDE, ls=":", lw=1.6); ax.set_yticks(range(len(NOM)), [n for _, n in reversed(NOM)]); ax.tick_params(axis="y", length=0); ax.spines["left"].set_visible(False)
+ax.text(REG + .01, len(NOM) - .3, "Regla", color="#5b6b7a", fontsize=9); ax.text(OPT - .01, len(NOM) - .3, "Óptima", color=VERDE, fontsize=9, ha="right"); ax.set_ylim(-.5, len(NOM) + .1); ax.xaxis.set_major_formatter(lambda v_, _: es(v_, 1)); ax.set_xlabel("Costo por día"); plt.tight_layout(); plt.show()
+```
+
+Lo primero que se ve es que **corregir la predicción y mejorar la decisión son cosas distintas**. DQN doble reduce el sesgo a la cuarta parte, de `{python} es(sesgo("dqn"), 2)` a `{python} es(sesgo("doble"), 2)`. El costo de la política baja de `{python} iq("dqn")` a `{python} iq("doble")`, y los intervalos se cruzan. Con doce semillas no se puede afirmar que decida mejor. La razón está en la sección del sesgo. Lo que queda por debajo en la misma cantidad en todos los estados no cambia ninguna decisión.
+
+Los tres pasos empeoran el resultado, a `{python} iq("pasos")`. La exploración del 10 % entra en los objetivos, y la suma de tres días tiene más azar que la de uno. Separar el valor y las diferencias da `{python} iq("duelo")`, que tampoco se distingue de DQN. La memoria con prioridades da `{python} iq("prioridad")`, igual que DQN doble sin ella, como se esperaba en una unidad en que todos los días hay costos. Las cuatro mejoras juntas son peores que DQN doble sola, `{python} iq("combinada")`. Una combinación que gana en los videojuegos no tiene por qué ganar en otro problema.
+
+Con $J$, ninguna de las variantes con 21 salidas mejora la regla de tres camas en ninguna semilla. En el promedio de largo plazo solo dos corridas de las 84 la mejoran.
+
+El cambio importante no viene de los artículos citados. La red que recibe el **estado posdecisión** $(y, z) = (o + a, w - a)$ y tiene una sola salida, de la semana 4, cuesta `{python} iq("posdecision")` con $J$, igual que la regla, y `{python} prom("posdecision")` en el promedio de largo plazo, un `{python} es(100 * (1 - float(np.median(K["posdecision"]["promedio"])) / REG), 1)` % menos que la regla, en las doce semillas. Con esa entrada, lo que se aprende con una admisión sirve para todas las que dejan la unidad en la misma situación. La red de 21 salidas tiene que descubrirlo sola.
+
+```{python}
+#| echo: false
+sin_post = [k for k, _ in NOM if "posd" not in k]
+assert len(sin_post) == 7 and sum(gana(k, "promedio") for k in sin_post) == 2 and K["combinada"]["intervalo"][0] > K["doble"]["intervalo"][1] and abs(K["prioridad"]["iqm"] - K["doble"]["iqm"]) < .03
+assert all(gana(k) == 0 for k in sin_post) and all(np.median(K[k]["promedio"]) > REG for k in sin_post) and gana("posdecision", "promedio") == 12
+assert .2 < sesgo("doble") / sesgo("dqn") < .3 and K["doble"]["intervalo"][1] > K["dqn"]["intervalo"][0] and K["pasos"]["iqm"] > K["dqn"]["iqm"] and K["duelo"]["intervalo"][1] > K["dqn"]["intervalo"][0]
+assert K["posdecision"]["intervalo"][0] < REG < K["posdecision"]["intervalo"][1]
+```
+
+Las dos medidas dan respuestas distintas por los días en que la lista es muy larga. Con la regla, la lista amanece con 20 pacientes o más el `{python} es(100 * L20[0], 1)` % de los días, y la unidad tarda semanas en salir de esa situación. Con las redes $f(y,z)$ ocurre entre el `{python} es(100 * min(L20[1:]), 1)` % y el `{python} es(100 * max(L20[1:]), 1)` % de los días. El promedio de largo plazo cuenta todo ese ahorro. El costo descontado mira sobre todo las tres semanas siguientes a un día cualquiera y casi no lo ve.
+
+```{python}
+#| echo: false
+assert max(L20[1:]) < L20[0] / 1.9
+```
+
+## Ajustes que más importan {#ajustes}
+
+Todas las corridas de esta tabla son de DQN doble, y cambian un solo ajuste.
+
+```{python}
+#| echo: false
+AJ = [("doble", "Tasa $10^{-3}$, copia cada 500 días, memoria completa"), ("tasa_baja", "Tasa $3 \\times 10^{-4}$"), ("tasa_alta", "Tasa $3 \\times 10^{-3}$"), ("copia_corta", "Copia cada 50 días"), ("copia_larga", "Copia cada 3.000 días"), ("memoria_corta", "Memoria de 2.000 transiciones")]
+ult = lambda k: es(float(np.mean(np.array(K[k]["costo"])[-10:])), 2)
+Markdown("| Ajuste | Costo $J$ de la escogida | Intervalo del 95 % | Promedio de las diez últimas | Sesgo |\n|:-----|:-:|:-:|:-:|:-:|\n" + "".join(f"| {n} | {iq(k)} | {iv(k)} | {ult(k)} | {es(sesgo(k), 2)} |\n" for k, n in AJ) + "\n: DQN doble con doce semillas. {.striped}")
+```
+
+```{python}
+#| echo: false
+assert K["memoria_corta"]["intervalo"][0] > K["doble"]["intervalo"][1] and K["tasa_alta"]["intervalo"][0] > K["doble"]["intervalo"][1] and all(K[k]["intervalo"][0] < K["doble"]["intervalo"][1] for k in ("tasa_baja", "copia_corta", "copia_larga")) and round(1 - .95**20, 2) == .64
+```
+
+La memoria es lo que más importa. Con 2.000 transiciones, que son cinco años y medio de operación, los datos vienen de políticas parecidas y el costo sube a `{python} iq("memoria_corta")`. La tasa de aprendizaje alta también empeora el resultado, y la baja no lo mejora con estos días.
+
+La red objetivo muestra que un sesgo negativo no siempre viene del mínimo. Con una copia cada 3.000 días solo hubo 20 copias, y los valores llegaron a la fracción $1 - 0{,}95^{20} = 0{,}64$ de lo que deberían, como se vio en la semana 4. La predicción queda `{python} es(-sesgo("copia_larga"), 1)` por debajo, y la política es tan buena como las demás. Antes de culpar al mínimo conviene contar las copias.
+
+La exploración es el cuarto ajuste. Aquí fue del 10 % durante todo el entrenamiento. En problemas en que las buenas decisiones son difíciles de encontrar se empieza con una exploración alta, cercana a 1, y se reduce en línea recta hasta un valor pequeño, por ejemplo en la primera décima parte de los días.
+
+Si solo hay tiempo para probar unos pocos ajustes, el orden recomendado es revisar primero las entradas y la forma de la decisión, después la tasa de aprendizaje y el tamaño de la memoria, y por último las variantes del algoritmo.
+
+## Ficha de la unidad de 20 camas {#ficha}
+
+Se usan los siete pasos de la semana 5. La política candidata es la red $f(y,z)$ de la primera semilla, y la dirección fija una mejora mínima de 0,05 por día en el promedio de largo plazo.
+
+```{python}
+#| echo: false
+X = d["ficha"]; im, ic = X["mejora"], X["cien"]; TS = {k: a - b for k, (a, b) in X["tasas"].items()}; exacta = X["promedio"][0] - X["promedio"][1]
+assert im[1] > .05 and X["cvar"][1] < X["cvar"][0] and min(TS.values()) > 0 and im[1] < exacta < im[2] and ic[2] < exacta
+```
+
+| | |
+|:---|:--------|
+| **Decisión** | Reemplazar la regla de tres camas por la red $f(y,z)$, semilla 1 |
+| **Mejora** | De `{python} es(im[1], 2)` a `{python} es(im[2], 2)` por día en el promedio de largo plazo, sobre 4,97, con mil años simulados y las mismas llegadas. Con $J$ es de `{python} es(X["J"][0] - X["J"][1], 2)` |
+| **Riesgo** | El CVaR mensual al 95 % baja de `{python} es(X["cvar"][0], 0)` a `{python} es(X["cvar"][1], 0)` |
+| **Qué cambia** | Con la lista larga usa una, dos o tres camas más que la regla, en el `{python} es(100 * X["mas"], 0)` % de los días. Cuando casi toda la lista cabe, deja una cama más, en el `{python} es(100 * X["menos"], 0)` %. En los demás días decide lo mismo |
+| **Otras tasas** | La mejora es de `{python} es(TS["prog_alta"], 2)` con 5 programados por día y de `{python} es(TS["alta_lenta"], 2)` con una probabilidad de alta de 0,37. Es de `{python} es(TS["prog_baja"], 2)` con 4 programados, y casi cero con 2 urgencias por día |
+| **Recomendación** | **Adoptar**, con la regla actual como respaldo |
+
+La mejora supera el mínimo, el riesgo baja y la ventaja no se vuelve negativa con ninguna de las otras tasas. La red sirve sobre todo cuando la unidad está más exigida de lo previsto. En una unidad con menos demanda casi no cambia nada, y tampoco hace daño.
+
+Dos detalles de esta ficha se repetirán en el curso. El primero es la medida. Con $J$, que es la que usa el algoritmo, la mejora de esta red es de `{python} es(X["J"][0] - X["J"][1], 2)`, y la mitad de las semillas no mejora la regla. Quien decide debe escoger la medida antes de ver los resultados. El segundo es la duración de la simulación. Con cien años el intervalo iba de `{python} es(ic[1], 2)` a `{python} es(ic[2], 2)`, y la mejora exacta es de `{python} es(exacta, 3)`. Los días con la lista muy larga son pocos, vienen en grupos, y en cien años aparecen pocas veces. Cuando
+la ventaja de una política está en situaciones raras, hay que simular mucho más.
+
+## Requisitos y límites {#limites}
+
+Los métodos basados en valor convienen cuando la decisión se escoge entre pocas opciones, porque hay que comparar todas para calcular el mínimo. Aprovechan bien los datos, ya que la memoria permite usar cada transición muchas veces y mezclar datos de políticas distintas. Por eso se prefieren cuando simular es lento.
+
+No convienen en tres casos. Si la decisión es continua, como una dosis o una potencia, no se puede recorrer la lista de opciones. Si es una combinación, como asignar 12 técnicos a 40 solicitudes, la lista es demasiado larga. Y si las opciones se diferencian poco, como en esta unidad, el error de la red es mayor que la diferencia que hay que detectar.
+
+En la unidad de 20 camas, DQN y sus variantes con 21 salidas simularon 164 años de operación y no alcanzaron una regla que se escribe en una línea. El resultado cambió al cambiar las entradas. Antes de probar otro algoritmo conviene preguntar qué parte del problema se le puede dar resuelta a la red.
+
+La semana 7 estudia otra familia de métodos, que no calcula el costo de cada decisión. Ajusta directamente las probabilidades de la política, y por eso admite decisiones continuas.
+
+## Referencias {.unnumbered}
+
+::: {#refs}
+:::

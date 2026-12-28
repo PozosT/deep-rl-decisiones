@@ -1,0 +1,38 @@
+---
+title: "Bono"
+subtitle: "S06 · Métodos basados en valor"
+toc: false
+---
+
+Estos dos ejercicios son opcionales. Trabájelos en casa con lápiz y papel. Para obtener el bono,
+resuélvalos en el horario de atención, delante del monitor, sin apuntes, sin calculadora y sin ningún
+dispositivo. El monitor le pedirá que explique un paso y le cambiará un dato. Puede presentar uno o los dos.
+
+Cada ejercicio vale 0,1 sobre la nota definitiva, con el tope de 0,5 que fija el
+[programa](../../programa.qmd#bonos).
+
+## Ejercicio 1
+
+Una distribuidora puede enviar un pedido por tres rutas. Las tres cuestan 30 y nadie lo sabe. La estimación de cada ruta es 24, 30 o 36, con probabilidad de 1/3 cada valor, y las estimaciones son independientes.
+
+a. Con dos rutas, escriba los nueve casos y calcule el promedio de la menor estimación.
+b. Con tres rutas, calcule la probabilidad de que la menor sea 36, la de que sea 30 y la de que sea 24. Calcule el promedio. ¿Cuánto es el sesgo?
+c. Ahora hay dos estimaciones independientes de cada ruta. La primera escoge y la segunda valora. ¿Cuánto vale en promedio la segunda estimación de la ruta escogida? Explique por qué, sin escribir los casos.
+d. La red de la distribuidora usa el mínimo de tres rutas en el objetivo de cada día, con descuento de 0,9. Si el costo del día siguiente siempre queda por debajo en la cantidad de la parte (b), ¿cuánto queda por debajo el valor de un estado en el largo plazo? Escriba la ecuación antes de resolverla.
+
+## Ejercicio 2
+
+Una planta decide cada día si procesa 0, 1 o 2 lotes. En la memoria hay tres días seguidos con costos 6, 2 y 4. El descuento es 0,5. Estas son las salidas de las dos redes en los estados que siguen.
+
+| Estado | Red | 0 lotes | 1 lote | 2 lotes |
+|:--|:--|:-:|:-:|:-:|
+| Segundo día | Se entrena | 14 | 10 | 12 |
+| Segundo día | Objetivo | 8 | 16 | 12 |
+| Cuarto día | Se entrena | 24 | 28 | 20 |
+| Cuarto día | Objetivo | 16 | 32 | 24 |
+
+a. Calcule para el primer día el objetivo de DQN y el de DQN doble, los dos de un paso.
+b. Calcule el objetivo de tres pasos con la valoración de DQN doble.
+c. El segundo día la planta procesó 2 lotes por exploración, y eso subió el costo de ese día. ¿Cuál de los tres objetivos anteriores incluye ese costo? ¿Es una ventaja o un problema?
+d. En el cuarto día solo hay material para un lote. ¿Cuánto vale ahora el objetivo de la parte (b)?
+e. Una red con valor y diferencias da $v = 20$ y diferencias de $-3$, 1 y 5 para 0, 1 y 2 lotes. Calcule los tres valores $q$. Si a las tres diferencias se les suma 10, ¿qué cambia?
