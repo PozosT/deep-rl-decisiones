@@ -15,6 +15,7 @@ estudia si los valores aproximados sirven para decidir.
 | En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
 | Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s03#modelamiento) y de [implementación](../../app/index.html?semana=s03#implementacion) en la app. |
 | Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
+| Desde esta semana | [Taller 1](taller1.pdf), en grupos de tres. Debe estar terminado en la semana 6 y se sustenta en la 7. |
 | Antes de la semana 4 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
 
 ## Al terminar la semana

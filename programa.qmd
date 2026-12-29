@@ -13,7 +13,7 @@ logística, finanzas, logística de salud y logística en desastres.
 |:-:|:--|:--|
 | 1 | [Decisión secuencial y programación dinámica](semanas/s01/index.qmd) | Diagnóstico sin nota |
 | 2 | [Monte Carlo y Q-learning](semanas/s02/index.qmd) | |
-| 3 | [Redes neuronales](semanas/s03/index.qmd) | Enunciado del taller 1 |
+| 3 | [Redes neuronales](semanas/s03/index.qmd) | [Enunciado del taller 1](semanas/s03/taller1.pdf) |
 | 4 | [Aproximación de la función de valor con redes](semanas/s04/index.qmd) | |
 | 5 | [Evaluación de políticas e incertidumbre](semanas/s05/index.qmd) | |
 | 6 | [Métodos basados en valor](semanas/s06/index.qmd) | Taller 1 listo para consulta |
