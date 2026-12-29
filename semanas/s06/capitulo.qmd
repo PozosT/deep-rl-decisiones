@@ -19,6 +19,7 @@ import matplotlib.pyplot as plt
 from IPython.display import Markdown
 from ayudas import *
 from unidad20 import CAMAS, MAXIMO, O, W, costo, costo_diario, frecuencia, optimo, reserva
+B = json.load(open("../../codigo/busqueda_s06.json"))
 d = json.load(open("../../codigo/cifras_s06.json")); K = d["corridas"]; OPT, REG, MARCAS = d["optimo"], d["reglas"][3], np.array(d["marcas"])
 v, pi, Q = optimo(); F = np.array(d["frecuencia"])
 fin = lambda k, m: float(np.mean(np.array(K[k][m])[-10:]))              # promedio de las semillas en las 10 últimas revisiones
@@ -324,6 +325,112 @@ La red objetivo muestra que un sesgo negativo no siempre viene del mínimo. Con 
 La exploración es el cuarto ajuste. Aquí fue del 10 % durante todo el entrenamiento. En problemas en que las buenas decisiones son difíciles de encontrar se empieza con una exploración alta, cercana a 1, y se reduce en línea recta hasta un valor pequeño, por ejemplo en la primera décima parte de los días.
 
 Si solo hay tiempo para probar unos pocos ajustes, el orden recomendado es revisar primero las entradas y la forma de la decisión, después la tasa de aprendizaje y el tamaño de la memoria, y por último las variantes del algoritmo.
+
+## Búsqueda de hiperparámetros {#busqueda}
+
+La tabla anterior cambia un ajuste a la vez alrededor de unos valores que alguien escogió. Deja dos preguntas sin responder. La primera es si con otra combinación DQN habría mejorado la regla. La segunda es cómo se busca esa combinación cuando cada entrenamiento es costoso y el resultado depende de la semilla.
+
+### Espacio, medida y presupuesto {#espacio-busqueda}
+
+Una búsqueda se define antes de entrenar, con tres decisiones.
+
+El **espacio** dice qué ajustes se mueven y entre qué valores. Los que cambian en varios órdenes de magnitud, como la tasa, se sacan en escala logarítmica. Si se repartiera por igual la tasa entre $10^{-4}$ y $10^{-2}$, nueve de cada diez pruebas quedarían por encima de $10^{-3}$. En la unidad se usó este espacio.
+
+| Ajuste | Valores | Escala |
+|:---|:---|:---|
+| Tasa de aprendizaje | De $10^{-4}$ a $10^{-2}$ | Logarítmica |
+| Neuronas por capa | 16, 32, 64 o 128 | |
+| Días entre copias de la red objetivo | De 50 a 3.000 | Logarítmica |
+| Memoria | De 2.000 a 60.000 transiciones | Logarítmica |
+| Exploración | De 0,02 a 0,3 | Uniforme |
+
+La **medida** es el número con que se comparan las combinaciones. La pérdida de la red no sirve, porque los objetivos cambian durante el entrenamiento. Aquí se usa el costo por día de la política en diez años simulados, con las mismas llegadas para todas. En ese tramo la regla de tres camas cuesta `{python} es(B["regla_sim"], 2)`, más que su promedio de largo plazo de 4,97, porque diez años no bastan para que el promedio se estabilice. Por eso los costos de la búsqueda se comparan con el de la regla en el mismo tramo.
+
+El **presupuesto** es la cantidad total que se puede simular. Se cuenta en días simulados, sumando todas las combinaciones y todas las semillas.
+
+### Combinaciones al azar o en cuadrícula
+
+Una **cuadrícula** prueba todas las combinaciones de unos pocos valores. Con tres valores de cada uno de los cinco ajustes son $3^5 = 243$ entrenamientos por semilla, y de la tasa solo se conocen tres valores. En la **búsqueda al azar** cada prueba saca un valor nuevo de cada ajuste. @bergstra2012 mostraron que con el mismo presupuesto suele encontrar mejores redes, porque casi siempre importan pocos ajustes y no se sabe de antemano cuáles. Con nueve pruebas, una cuadrícula de dos ajustes ensaya tres tasas, y la búsqueda al azar ensaya nueve.
+
+En la unidad se sacaron 32 combinaciones, y cada una se entrenó 60.000 días con cuatro semillas.
+
+```{python}
+#| echo: false
+#| fig-cap: "Costo de largo plazo de las 32 combinaciones según cuatro de sus ajustes. Cada punto es el promedio de cuatro semillas. La línea gris es la regla de tres camas."
+BU = B["busqueda"]; EX = np.array(B["resumen"]["exacto"]); rho = B["resumen"]["ajustes"]
+fig, ax = plt.subplots(1, 4, figsize=(11, 3.5), sharey=True)
+for a, (k, n) in zip(ax, (("tasa", "Tasa"), ("memoria", "Memoria"), ("epsilon", "Exploración"), ("copia", "Días entre copias"))):
+    a.scatter([r["ajustes"][k] for r in BU], EX, color=AZUL, s=26, alpha=.8); a.axhline(B["regla"], color="#5b6b7a", ls="--", lw=1.3); a.set_xlabel(n)
+    if k != "epsilon": a.set_xscale("log")
+    a.xaxis.set_minor_formatter(lambda v, _: "")
+ax[0].xaxis.set_major_formatter(lambda v, _: f"{v:g}".replace("1e-05", "0,00001").replace(".", ",") if v >= 1e-4 else ""); ax[1].xaxis.set_major_formatter(lambda v, _: es(v, 0)); ax[3].xaxis.set_major_formatter(lambda v, _: es(v, 0)); ax[2].xaxis.set_major_formatter(lambda v, _: es(v, 1))
+ax[0].set_ylabel("Costo por día"); ax[0].yaxis.set_major_formatter(lambda v, _: es(v, 1)); plt.tight_layout(); plt.show()
+assert rho["tasa"] > .5 and rho["memoria"] < -.45 and rho["epsilon"] < -.3 and abs(rho["copia"]) < .1 and abs(rho["ancho"]) < .2 and EX.min() > B["regla"]
+```
+
+La figura muestra lo mismo que la tabla de ajustes, ahora con todos moviéndose a la vez. El costo aumenta con la tasa y disminuye con la memoria. También disminuye un poco con la exploración, que en la tabla no se había probado. El número de neuronas y los días entre copias casi no importan en este espacio.
+
+**Ninguna de las 32 combinaciones mejora la regla.** La mejor cuesta `{python} es(EX.min(), 2)` en el largo plazo y la regla, 4,97. DQN con 21 salidas no estaba mal ajustado. En cambio, la red $f(y,z)$ costó `{python} prom("posdecision")` con los ajustes iniciales y sin ninguna búsqueda. Por eso las entradas y la forma de la decisión van primero en el orden de la sección anterior.
+
+### Reducción sucesiva {#reduccion-sucesiva}
+
+Entrenar las 32 combinaciones hasta el final gasta la mayor parte del presupuesto en las malas. La **reducción sucesiva** (*successive halving*) de @jamieson2016 empieza con muchas combinaciones y pocos días, conserva las mejores, las sigue entrenando y repite. Con el mismo presupuesto prueba más combinaciones.
+
+Suponga que hay 480.000 días por semilla. Alcanzan para 8 combinaciones de 60.000 días. También alcanzan para 14 combinaciones de 24.000 días, de las que siguen 4 hasta los 60.000, porque $14 \times 24.000 + 4 \times 36.000 = 480.000$.
+
+```{python}
+#| echo: false
+Q = B["resumen"]; ES = {e["nombre"]: e for e in Q["estrategias"]}; CO = {int(k): v for k, v in Q["correlacion"].items()}
+rg_ = lambda a: np.argsort(np.argsort(a, kind="stable"), kind="stable"); cop = [float(np.corrcoef(rg_([r["ajustes"]["copia"] for r in BU]), rg_([np.array(r["sim"])[t - 3:t].min(0).mean() for r in BU]))[0, 1]) for t in (3, 30)]
+assert cop[0] > .8 and abs(cop[1]) < .1
+assert all(e["dias"] == 480_000 for e in ES.values() if e["nombre"] != "todas") and abs(CO[6000]) < .15 and CO[24000] > .6 and CO[40000] > .7 and ES["corta"]["costo"] > ES["azar"]["costo"] > ES["larga"]["costo"] > ES["todas"]["costo"] and ES["azar"]["costo"] - ES["larga"]["costo"] < .05
+Markdown("| Búsqueda | Días por semilla | Costo de largo plazo de la escogida |\n|:------|:-:|:-:|\n" + "".join(f"| {t} | {es(ES[k]['dias'], 0)} | {es(ES[k]['costo'], 2)} |\n" for k, t in (("azar", "8 combinaciones completas"), ("larga", "14 hasta el día 24.000 y 4 hasta el final"), ("corta", "32 hasta el día 6.000, 10 hasta el 18.000 y 4 hasta el final"), ("todas", "32 combinaciones completas"))) + "\n: Cuatro formas de buscar entre las 32 combinaciones, con cuatro semillas. En las dos primeras es el promedio de 4.000 repeticiones, que cambian las combinaciones que se prueban. {.striped}")
+```
+
+La reducción con una primera etapa larga casi no mejora la búsqueda al azar. La que empieza con 32 combinaciones y 6.000 días es la peor, y descarta temprano la que habría ganado. La correlación de rangos entre el costo en un día y el costo al final explica la diferencia. A los 6.000 días es de `{python} es(CO[6000], 2)`, es decir, el orden de ese día no dice nada del orden final. A los 24.000 es de `{python} es(CO[24000], 2)` y a los 40.000, de `{python} es(CO[40000], 2)`. La causa es la red objetivo. A los 6.000 días, una combinación que copia cada 3.000 solo ha hecho dos copias, y sus valores están lejos de los que tendrá al final. El orden de ese día depende sobre todo de los días entre copias, con una correlación de `{python} es(cop[0], 2)`. Al final es de `{python} es(cop[1], 2)`.
+
+Antes de usar la reducción sucesiva conviene entrenar unas pocas combinaciones completas y ver desde qué día su orden se parece al final. Ese día es la duración mínima de la primera etapa.
+
+La **optimización bayesiana** es otra forma de ahorrar. Ajusta un modelo estadístico del costo en función de los ajustes, con las pruebas hechas, y lo usa para escoger la siguiente. Sirve cuando cada prueba es muy costosa y se pueden hacer una tras otra. Programas como Optuna hacen todas estas búsquedas.
+
+### Evaluación final con semillas nuevas {#semillas-nuevas}
+
+La mejor combinación de una búsqueda se escogió por tener el menor costo, y parte de ese costo es suerte. Es el sesgo del mínimo de la [sección sobre el sesgo](#sesgo), aplicado a las combinaciones en lugar de las decisiones.
+
+```{python}
+#| echo: false
+SE = Q["semillas"]; FI = B["final"]; g_, b_ = (np.array(FI[k]["escogida"]) for k in ("ganadora", "base")); rs = B["regla_sim"]; ult = lambda r: np.array(r["sim"])[-3:].min(0)
+u1, o1 = np.mean(SE["1"]["usadas"]), np.mean(SE["1"]["otras"])
+dfin = g_ - b_; me = 1.96 * np.sqrt(g_.var(ddof=1) / 12 + b_.var(ddof=1) / 12)
+aj = FI["ganadora"]["ajustes"]; gan = min(BU, key=lambda r: ult(r).mean()); sb, sg, si = ult(gan).mean(), ult(FI["ganadora"]).mean(), ult(FI["base"]).mean(); de = float(np.mean([ult(r).std(ddof=1) for r in BU]))
+assert gan["ajustes"] == aj and sb < si < sg and abs(dfin.mean()) < me and rs < sb and .2 < de < .33 and u1 < o1 - .15 and 32 * 4 * 60_000 == 7_680_000
+```
+
+La ganadora tiene una tasa de `{python} str(aj["tasa"]).replace(".", ",")`, `{python} str(aj["ancho"])` neuronas por capa, una copia cada `{python} str(aj["copia"])` días, `{python} es(aj["memoria"], 0)` transiciones en la memoria y una exploración de `{python} es(aj["epsilon"], 2)`. Se entrenó de nuevo con doce semillas que no se usaron en la búsqueda. Lo mismo se hizo con los ajustes iniciales, que son los de la tabla de variantes.
+
+| | Simulado en la búsqueda, 4 semillas | Simulado, 12 semillas nuevas | Largo plazo, 12 semillas nuevas |
+|:---|:-:|:-:|:-:|
+| Ganadora de la búsqueda | `{python} es(sb, 2)` | `{python} es(sg, 2)` | `{python} es(g_.mean(), 2)` |
+| Ajustes iniciales | | `{python} es(si, 2)` | `{python} es(b_.mean(), 2)` |
+| Regla de tres camas | `{python} es(rs, 2)` | `{python} es(rs, 2)` | `{python} es(B["regla"], 2)` |
+
+Con el resultado de la búsqueda, la ganadora parecía mejor que los ajustes iniciales. Con semillas nuevas cuesta `{python} es(sg - sb, 2)` más de lo que decía la búsqueda, y ya no los mejora. En el largo plazo la diferencia entre las dos es de `{python} es(dfin.mean(), 2)`, con un margen de ±`{python} es(me, 2)`.
+
+El tamaño del error se puede anticipar. La desviación entre semillas es cercana a `{python} es(de, 2)`, y con cuatro semillas el error estándar es `{python} es(de / 2, 2)`. El menor de 32 promedios que en realidad fueran iguales quedaría cerca de dos errores estándar por debajo, unos `{python} es(de, 1)`. Con una sola semilla por combinación, la ganadora de estas corridas mostraría `{python} es(u1, 2)`, casi el costo de la regla, y en las otras tres semillas costaría `{python} es(o1, 2)`.
+
+La búsqueda completa simuló 7,7 millones de días, y su recomendación es conservar los ajustes iniciales. Ese resultado sirve, porque indica que DQN no pierde contra la regla por falta de ajuste, al menos en este espacio. @eimer2023 muestran que los ajustes escogidos con unas semillas pueden fallar con otras, y recomiendan separar las semillas de la búsqueda de las de la evaluación e informar cuáles se usaron.
+
+### Procedimiento {#procedimiento-busqueda}
+
+1. Revise primero las entradas y la forma de la decisión. Ningún ajuste reemplaza una mala representación.
+2. Escriba el espacio, la medida y el presupuesto antes de entrenar.
+3. Entrene unas pocas combinaciones completas para saber cuándo se estabiliza el orden.
+4. Saque combinaciones al azar, con tres semillas o más en cada una, y descarte por etapas si el orden temprano informa.
+5. Si la mejor quedó en un borde del espacio, amplíelo en esa dirección.
+6. Entrene de nuevo la escogida, y la alternativa con la que se compara, con semillas que no se usaron en la búsqueda.
+7. Informe el espacio, el número de combinaciones y de semillas, el presupuesto y el resultado con semillas nuevas.
+
+El procedimiento es el mismo con los algoritmos de las semanas siguientes. Cambian los ajustes del espacio.
 
 ## Ficha de la unidad de 20 camas {#ficha}
 

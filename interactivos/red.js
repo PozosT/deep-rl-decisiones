@@ -6,21 +6,24 @@
   const U = nodo ? require("./unidad.js") : raiz.Unidad, A = nodo ? require("./aprendizaje.js") : raiz.Aprendizaje;
   const ESTADOS = Array.from({ length: 121 }, (_, i) => [Math.floor(i / 11), i % 11]), escalar = s => [(s[0] - 5) / 5, (s[1] - 5) / 5];
 
-  // Capas con ReLU, salvo la última. Los pesos de cada capa van en un arreglo plano [salida][entrada], con el sesgo al final.
-  function crear(tamanos, semilla) {
+  // Activaciones de las capas ocultas y su derivada, escrita en función de la salida h.
+  const ACT = { relu: [z => Math.max(z, 0), h => h > 0 ? 1 : 0], tanh: [Math.tanh, h => 1 - h * h], sigmoide: [z => 1 / (1 + Math.exp(-z)), h => h * (1 - h)], ninguna: [z => z, () => 1] };
+
+  // Capas con la activación `act`, ReLU si no se indica, salvo la última. Los pesos de cada capa van en un arreglo plano [salida][entrada], con el sesgo al final.
+  function crear(tamanos, semilla, act) {
     const g = U.azar(semilla), capas = [];
     for (let l = 1; l < tamanos.length; l++) {
       const e = tamanos[l - 1], s = tamanos[l], r = 1 / Math.sqrt(e), p = new Float64Array(s * (e + 1));
       for (let i = 0; i < p.length; i++) p[i] = (2 * g() - 1) * r;
       capas.push({ e, s, p, d: new Float64Array(p.length), m: new Float64Array(p.length), v: new Float64Array(p.length) });
     }
-    return { capas, t: 0 };
+    return { capas, t: 0, act: act || "relu" };
   }
   function adelante(red, x) {
-    const h = [Float64Array.from(x)];
+    const h = [Float64Array.from(x)], f = ACT[red.act][0];
     red.capas.forEach((c, l) => {
       const a = h[l], b = new Float64Array(c.s), n = c.e + 1;
-      for (let i = 0; i < c.s; i++) { let z = c.p[i * n + c.e]; for (let j = 0; j < c.e; j++) z += c.p[i * n + j] * a[j]; b[i] = l < red.capas.length - 1 ? Math.max(z, 0) : z; }
+      for (let i = 0; i < c.s; i++) { let z = c.p[i * n + c.e]; for (let j = 0; j < c.e; j++) z += c.p[i * n + j] * a[j]; b[i] = l < red.capas.length - 1 ? f(z) : z; }
       h.push(b);
     });
     return h;
@@ -29,14 +32,15 @@
 
   // Suma a c.d el gradiente de peso * (salida - y)^2. Si la red tiene varias salidas, `cual` es la que se corrige.
   function atras(red, x, y, peso, cual) {
-    const h = adelante(red, x), L = red.capas.length, e = h[L][cual || 0] - y; let delta = new Float64Array(h[L].length); delta[cual || 0] = 2 * peso * e;
+    const h = adelante(red, x), L = red.capas.length, der = ACT[red.act][1], e = h[L][cual || 0] - y; let delta = new Float64Array(h[L].length); delta[cual || 0] = 2 * peso * e;
     for (let l = L - 1; l >= 0; l--) {
       const c = red.capas[l], a = h[l], n = c.e + 1, antes = new Float64Array(c.e);
       for (let i = 0; i < c.s; i++) {
         if (delta[i] === 0) continue;
-        for (let j = 0; j < c.e; j++) { c.d[i * n + j] += delta[i] * a[j]; if (a[j] > 0 || l === 0) antes[j] += delta[i] * c.p[i * n + j]; }
+        for (let j = 0; j < c.e; j++) { c.d[i * n + j] += delta[i] * a[j]; if (l > 0) antes[j] += delta[i] * c.p[i * n + j]; }
         c.d[i * n + c.e] += delta[i];
       }
+      if (l > 0) for (let j = 0; j < c.e; j++) antes[j] *= der(a[j]);
       delta = antes;
     }
     return peso * e * e;
@@ -75,7 +79,7 @@
     const N = ent.n.reduce((a, b) => a + b, 0), mu = ent.media.reduce((a, m, k) => a + m * ent.n[k], 0) / N;
     const sd = Math.sqrt(op.exactos ? ent.media.reduce((a, m, k) => a + ent.n[k] * (m - mu) ** 2, 0) / N : ex[0].G.reduce((a, x) => a + (x - mu) ** 2, 0) / N);
     const datos = ESTADOS.map((s, k) => ({ x: escalar(s), y: (ent.media[k] - mu) / sd, peso: ent.n[k] / N })).filter(d => d.peso > 0);
-    const red = crear([2, op.ancho, op.ancho, 1], op.semilla), valores = () => ESTADOS.map(s => predecir(red, escalar(s)) * sd + mu);
+    const red = crear([2, ...new Array(op.capas || 2).fill(op.ancho), 1], op.semilla, op.act), valores = () => ESTADOS.map(s => predecir(red, escalar(s)) * sd + mu);
     const raiz2 = (f, ks) => Math.sqrt(ks.reduce((a, k) => a + f(k) ** 2, 0) / ks.length);
     return { red, meta, usados, valores, m: opt.m, pi: opt.pi, avanzar(k, tasa) { for (let i = 0; i < k; i++) paso(red, datos, tasa); }, medir() {
       const v = valores();
@@ -92,6 +96,7 @@
   // Política de un paso con los valores v: costo de hoy más el valor esperado de mañana.
   const decidir = (m, v) => U.barrido(m, ESTADOS.reduce((M, [o, w], k) => { (M[o] = M[o] || [])[w] = v[k]; return M; }, [])).pi;
 
-  const api = { ESTADOS, crear, adelante, predecir, atras, paso, problema, retornos, valorDe, decidir };
+  const parametros = red => red.capas.reduce((a, c) => a + c.p.length, 0);
+  const api = { ESTADOS, parametros, crear, adelante, predecir, atras, paso, problema, retornos, valorDe, decidir };
   if (nodo) module.exports = api; else raiz.Red = api;
 })(typeof window !== "undefined" ? window : globalThis);

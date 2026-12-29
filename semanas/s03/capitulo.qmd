@@ -428,6 +428,130 @@ registro, se aparta un período completo, el último.
 
 <div data-panel="entrenamiento" data-datos="retornos"></div>
 
+## Selección de la red {#seleccion-red}
+
+Hasta aquí se usaron dos capas de 32 neuronas con ReLU, sin explicar de dónde salieron esos números. Unas partes de la red quedan definidas por el problema y otras se escogen comparando.
+
+- Las **entradas** son las variables del estado, llevadas a una escala parecida.
+- La **capa de salida**, con su activación y su pérdida, depende de la cantidad que se predice.
+- Las **capas ocultas**, su número de neuronas y su activación se escogen con el error de validación, junto con la tasa de aprendizaje.
+
+### Activación de salida y pérdida {#activacion-salida}
+
+La activación de salida debe producir valores posibles para la cantidad que se predice. La pérdida se escoge con ella.
+
+| Lo que se predice | Activación de salida | Pérdida |
+|:------|:-----|:-----|
+| Un valor que puede estar en cualquier parte de la recta, como $v(s)$ o $q(s,a)$ | Ninguna | Cuadrática |
+| La probabilidad de un suceso, como remitir una urgencia mañana | Sigmoide, $\sigma(z) = 1/(1 + e^{-z})$ | Entropía cruzada, $-y \ln p - (1-y) \ln(1-p)$ |
+| Las probabilidades de varias opciones, como las decisiones de una política | Softmax, $e^{z_i} / \sum_j e^{z_j}$ | Entropía cruzada |
+| Una cantidad positiva, como una tasa de llegadas o una desviación estándar | Exponencial, $e^{z}$ | Menos el logaritmo de la verosimilitud |
+| Una fracción o una decisión entre dos límites, como la carga de una batería | Tangente hiperbólica o sigmoide, llevada a los límites | La que corresponda a la decisión |
+
+La función de valor de la unidad es siempre positiva, y aun así se deja la salida sin activación, porque las etiquetas se restan de su media y se dividen por su desviación. La red predice esa versión estandarizada, que toma los dos signos. Poner una ReLU en la salida es un error frecuente. Si la salida queda en cero para
+todos los datos, la derivada también es cero y la red deja de aprender.
+
+```{python}
+#| echo: false
+Z = json.load(open("../../codigo/seleccion_s03.json"))
+P4 = 1 / (1 + np.exp(4)); g2, g1 = (P4 - 1) * P4 * (1 - P4), P4 - 1
+PL, PC, PE = Z["probabilidad"]; neg = np.array(PL["negativos"]); ec, ee = np.array(PC["error"]), np.array(PE["error"])
+assert (neg > 0).all() and len(neg) == 40 and max(PL["maximo"]) > 3 and min(PE["minimo"]) >= 0 and max(PE["maximo"]) < 1 and np.median(ee) < np.median(ec) and abs(np.median(PL["error"]) - np.median(ee)) < .005
+```
+
+La sigmoide y la entropía cruzada van juntas por una razón que se ve en la derivada. Sea $p = \sigma(z)$. Con la pérdida cuadrática $\tfrac12 (p - y)^2$ la derivada respecto de $z$ es $(p - y)\,p\,(1 - p)$, y con la entropía cruzada es $p - y$. Suponga que el suceso ocurrió, $y = 1$, y que la red llega con
+$z = -4$, es decir, $p$ igual a `{python} es(P4, 3)`. La primera derivada es `{python} es(g2, 3)` y la segunda es `{python} es(g1, 3)`. Con la pérdida cuadrática la red está muy equivocada y casi no se corrige.
+
+El experimento predice la probabilidad de remitir al menos una urgencia al día siguiente con la regla de una cama libre, a partir de un registro de un año en el que cada día solo dice si hubo remisión. Se repitió con 40 registros. La red sin activación de salida dio
+probabilidades negativas en los 40 registros, en una mediana de `{python} es(np.median(neg), 0)` estados, y llegó a predecir `{python} es(max(PL["maximo"]), 1)`. Con sigmoide y entropía cruzada todas quedaron entre 0 y 1. En los estados que la unidad visita, el error de las dos es parecido, `{python} es(np.median(PL["error"]), 3)` y
+`{python} es(np.median(ee), 3)`. La diferencia está en los estados con pocos datos, y allí una probabilidad de 3 o de −0,5 daña cualquier cálculo de costos que la use.
+
+### Activación de las capas ocultas {#activacion-oculta}
+
+```{python}
+#| echo: false
+#| fig-cap: "Activaciones de las capas ocultas, a la izquierda, y sus derivadas, a la derecha."
+from math import erf
+z = np.linspace(-4, 4, 401); sg = 1 / (1 + np.exp(-z)); Fi = np.array([.5 * (1 + erf(a / 2**.5)) for a in z]); fi = np.exp(-z**2 / 2) / (2 * np.pi)**.5
+fig, ax = plt.subplots(1, 2, figsize=(10.2, 3.7))
+for (n, f, g), c in zip((("ReLU", np.maximum(z, 0), (z > 0) * 1.), ("GELU", z * Fi, Fi + z * fi), ("Tangente hiperbólica", np.tanh(z), 1 - np.tanh(z)**2), ("Sigmoide", sg, sg * (1 - sg))), (AZUL, VERDE, ROJO, OCRE)):
+    ax[0].plot(z, f, color=c, lw=2, label=n); ax[1].plot(z, g, color=c, lw=2)
+ax[0].set_ylim(-1.2, 3); ax[0].legend(frameon=False, loc="upper left"); ax[0].set_title("Activación", fontsize=11); ax[1].set_title("Derivada", fontsize=11)
+for a in ax: a.set_xlabel("Lo que recibe la neurona, z"); a.yaxis.set_major_formatter(lambda v, _: es(v, 1))
+plt.tight_layout(); plt.show()
+```
+
+En la retropropagación el error de cada capa se multiplica por la derivada de la activación. Por eso la derivada importa tanto como la forma de la función.
+
+- **ReLU** es la primera opción. Se calcula rápido y su derivada es 1 para toda neurona activa, sin importar el número de capas. Su defecto son las neuronas que quedan inactivas para todos los datos.
+- **Tangente hiperbólica** (tanh) y **sigmoide** se saturan. Cuando $|z|$ es grande la derivada se acerca a cero y la neurona casi no se corrige. La derivada de la sigmoide vale como máximo 0,25, así que después de cuatro capas el error quedó multiplicado por $0{,}25^4 = 0{,}004$ o menos, sin contar los pesos.
+- **GELU** [@hendrycks2016] es una versión suave de la ReLU, sin el quiebre en cero. Se usa mucho en redes grandes, y conviene probarla cuando la función que se aproxima cambia poco a poco.
+- **Sin activación**, la red es un modelo lineal, por muchas capas que tenga.
+
+### Número de capas y de neuronas {#capas-neuronas}
+
+Una capa más ancha agrega quiebres a la función. Una capa más combina los quiebres de la anterior, y con los mismos parámetros puede producir formas más complicadas, aunque es más difícil de entrenar. En funciones de valor con pocas entradas numéricas, como las de este curso, una o dos capas de 32 a 128 neuronas suelen bastar. Las
+redes de muchas capas se justifican con imágenes, texto o grafos, que tienen una estructura por aprovechar.
+
+Para compararlas se entrenaron 18 redes con los valores exactos. Los 121 estados se dividieron en 40 de entrenamiento, 20 de validación y 61 de prueba. Cada red se entrenó con cuatro tasas de aprendizaje y diez semillas, con parada temprana, y la tasa se escogió con el error de validación.
+
+```{python}
+#| echo: false
+RS = {(r["capas"], r["ancho"], r["act"]): r for r in Z["valor"]}
+def mejor(k):
+    r = RS[k]; i = int(np.argmin(np.median(r["val"], 1))); return dict(tasa=Z["tasas"][i], n=r["parametros"], **{q: np.array(r[q][i]) for q in ("val", "prueba", "costo")})
+def linea(k, nombre):
+    m = mejor(k); return f"| {nombre} | {es(m['n'], 0)} | {('%g' % m['tasa']).replace('.', ',')} | {es(np.median(m['val']), 2)} | {es(np.median(m['prueba']), 2)} | {es(m['prueba'].max(), 1)} | {es(np.median(m['costo']), 2)} a {es(m['costo'].max(), 2)} |\n"
+CAB = "| {} | Parámetros | Tasa | Error de validación | Error de prueba | Prueba, peor semilla | Costo por día |\n|:----|:-:|:-:|:-:|:-:|:-:|:-:|\n"
+Markdown(CAB.format("Capas × neuronas") + "".join(linea((c, a, "relu"), f"{c} × {a}") for c, a in ((1, 8), (1, 32), (1, 128), (2, 8), (2, 32), (2, 128), (3, 8), (3, 32), (4, 8), (4, 32))) + "\n: Redes con ReLU. Medianas de diez semillas. El costo va de la mediana a la peor semilla. {.striped}")
+```
+
+```{python}
+#| echo: false
+NA = (("relu", "ReLU"), ("gelu", "GELU"), ("tanh", "tanh"), ("sigmoide", "sigmoide"), ("ninguna", "ninguna"))
+Markdown(CAB.format("Capas y activación") + "".join(linea((c, 32, k), f"{c} capas, {n}") for c in (2, 4) for k, n in NA) + "\n: Redes de 32 neuronas por capa. {.striped}")
+```
+
+```{python}
+#| echo: false
+M = {k: mejor(k) for k in RS}; med = lambda k, q="val": float(np.median(M[k][q])); par = lambda a, b: (lambda z: (z.mean(), 2.262 * z.std(ddof=1) / 10**.5))(M[a]["val"] - M[b]["val"])
+b32, uno, ge = (2, 32, "relu"), (1, 32, "relu"), (2, 32, "gelu"); du, dg = par(uno, b32), par(ge, b32); sig = [float(np.median(v)) for v in RS[2, 32, "sigmoide"]["val"]]; rel = [float(np.median(v)) for v in RS[b32]["val"]]
+assert min(M, key=med) == ge and abs(du[0]) < du[1] and dg[0] + dg[1] < 0 and all(par((c, 32, "relu"), b32)[0] - par((c, 32, "relu"), b32)[1] < 0 < sum(par((c, 32, "relu"), b32)) for c in (3, 4)) and all(med((c, 32, "ninguna")) > 7 for c in (2, 4))
+assert (M[b32]["costo"] < 1.8365).all() and (M[uno]["costo"] < 1.8365).all() and (M[ge]["costo"] < 1.8365).sum() == 9 and max(M[c, 8, "relu"]["prueba"].max() for c in (1, 3)) > 13 and sig[0] > 1.6 * rel[0] and abs(sig[3] - rel[3]) < .05
+```
+
+Las redes de 8 neuronas por capa tienen más error, y con una y con tres capas alguna semilla falla por completo, con errores de prueba de `{python} es(M[1, 8, "relu"]["prueba"].max(), 1)` y `{python} es(M[3, 8, "relu"]["prueba"].max(), 1)`. Con 32 neuronas, una, dos, tres o cuatro capas dan errores que no se distinguen. Entre una y dos, la diferencia media del error de validación es de `{python} es(du[0], 2)`, con un margen de ±`{python} es(du[1], 2)`. Agregar capas no
+ayudó, porque la función de valor es sencilla.
+
+La GELU reduce el error de validación de `{python} es(med(b32), 2)` a `{python} es(med(ge), 2)`, y el intervalo de esa diferencia no contiene el cero. La función de valor es suave, y una activación sin quiebres la aproxima mejor. La mejora no cambia la decisión. Las redes con ReLU de una y de dos capas de 32 neuronas dieron una política óptima en las diez semillas, y la
+de GELU, en nueve. Cuando la red se usa para decidir, la comparación final se hace con el costo de la política.
+
+La tasa se debe ajustar para cada estructura. Con una tasa de 0,001, la red con sigmoide tiene un error de `{python} es(sig[0], 2)` y la de ReLU, de `{python} es(rel[0], 2)`, y parecería que la ReLU es mucho mejor. Con 0,03 los errores son `{python} es(sig[3], 2)` y `{python} es(rel[3], 2)`. La primera diferencia se debía a la tasa.
+
+### Procedimiento {#procedimiento-red}
+
+1. Defina la salida según lo que se predice, con su activación y su pérdida.
+2. Empiece con dos capas de 32 o 64 neuronas y ReLU, y ajuste la tasa.
+3. Compruebe que la red pueda ajustar los datos de entrenamiento. Si el error de entrenamiento es alto, duplique las neuronas o pruebe otra activación.
+4. Si el error de entrenamiento es bajo y el de validación es alto, use parada temprana, reduzca la red o consiga más datos.
+5. Repita cada opción con varias semillas y ajuste la tasa de cada una.
+6. Entre las que no se distinguen, escoja la más pequeña. Una forma sencilla de hacerlo es aceptar las que tienen un error promedio que supera al menor en un error estándar o menos.
+7. Mida la red escogida una sola vez con los datos de prueba, y compare el costo de la política con el de la regla actual.
+
+```{python}
+#| echo: false
+rl = [k for k in M if k[2] == "relu"]; pr = {k: M[k]["val"].mean() for k in rl}; k0 = min(rl, key=pr.get); lim = pr[k0] + M[k0]["val"].std(ddof=1) / 10**.5; elegida = min((k for k in rl if pr[k] <= lim), key=lambda k: M[k]["n"])
+assert elegida == k0 == (1, 128, "relu") and lim < pr[uno] < lim + .03 and (M[elegida]["costo"] < 1.8365).all()
+```
+
+Entre las redes con ReLU, ese procedimiento lleva en la unidad a una capa de 128 neuronas, con `{python} es(M[elegida]["n"], 0)` parámetros. Tiene el menor error promedio de validación, `{python} es(pr[elegida], 2)`, y el límite con un error estándar es `{python} es(lim, 3)`. La capa de 32 neuronas queda apenas por encima, con `{python} es(pr[uno], 3)`. El curso sigue con dos capas, que también cumplen el límite, porque en las semanas siguientes las etiquetas tienen ruido y las funciones son más difíciles.
+
+En el panel puede cambiar la estructura y ver el error en los estados que la red no usó. Pruebe la sigmoide con cuatro capas y una tasa de 0,001, y después con 0,01.
+
+<div data-panel="entrenamiento" data-datos="exactos" data-seleccion></div>
+
+Estas comparaciones cambian una o dos opciones. En la [semana 6](../s06/capitulo.qmd#busqueda) hay más ajustes, cada entrenamiento tarda más y las semillas influyen más, y se necesita una búsqueda con un presupuesto fijo.
+
 ## De los valores a las decisiones {#decisiones}
 
 ::: {#thm-politica}

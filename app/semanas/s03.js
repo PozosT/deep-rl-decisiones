@@ -15,6 +15,8 @@
     exacto: ["Aproximación del valor exacto", CAP + "#valor-exacto"],
     sobreajuste: ["Retornos observados y sobreajuste", CAP + "#sobreajuste"],
     validacion: ["Validación y parada temprana", CAP + "#validacion"],
+    salida: ["Activación de salida y pérdida", CAP + "#activacion-salida"],
+    seleccion: ["Selección de la red", CAP + "#seleccion-red"],
     decisiones: ["De los valores a las decisiones", CAP + "#decisiones"],
     sindatos: ["Valores en estados sin datos", CAP + "#extrapolacion"],
     python: ["Listas en Python", "https://docs.python.org/es/3/tutorial/datastructures.html"],
@@ -162,6 +164,23 @@
         { texto: "La red A, después de reemplazar por cero los valores negativos.", error: "recorta", tema: "sindatos", mensaje: "Cero también es un valor falso y muy atractivo cuando se minimiza. Los valores negativos indican que faltan datos en esos estados." },
         { texto: "La red B, porque su política es la de menor costo y sus valores son posibles. Antes de usarla conviene repetir la comparación con otras semillas.", ok: true },
         { texto: "La lineal, porque es más fácil de explicar.", error: "lineal", mensaje: "Que se pueda explicar es una ventaja, y mejora la regla actual en 2. La red B la mejora en 11. Habría que justificar por qué se renuncia a esa diferencia." } ] },
+    { id: "M10", titulo: "Activación de salida", tipo: "clasificar", tema: "salida",
+      categorias: { ninguna: "Ninguna", sigmoide: "Sigmoide", softmax: "Softmax", exponencial: "Exponencial" },
+      pistas: { ninguna: "la cantidad puede ser positiva o negativa, y no tiene límites.", sigmoide: "es un solo número entre 0 y 1.", softmax: "son varios números positivos que suman 1.", exponencial: "es una cantidad positiva sin un máximo." },
+      enunciado: "Una empresa de energía solar entrena varias redes. Escoja la activación de la capa de salida para cada predicción.",
+      elementos: [
+        { texto: "Ganancia o pérdida de mañana en la bolsa de energía", es: "ninguna", pista: { exponencial: "la exponencial es siempre positiva, y la red no podría predecir un día con pérdida." } },
+        { texto: "Probabilidad de que un inversor falle esta semana", es: "sigmoide", pista: { softmax: "hay un solo suceso, que ocurre o no. Con una salida basta la sigmoide.", ninguna: "sin activación la red puede dar una probabilidad negativa o mayor que 1." } },
+        { texto: "Probabilidades de cargar, descargar o no usar la batería en la próxima hora", es: "softmax", pista: { sigmoide: "tres sigmoides dan tres números entre 0 y 1 que no tienen por qué sumar 1. Las tres decisiones son excluyentes." } },
+        { texto: "Desviación estándar de la demanda de la próxima hora", es: "exponencial", pista: { ninguna: "una desviación negativa no existe, y sin activación la red puede darla.", sigmoide: "la sigmoide no pasa de 1, y la desviación puede ser mayor." } },
+        { texto: "Valor q de cada decisión, con las etiquetas centradas en su media", es: "ninguna", pista: { softmax: "los valores q son costos esperados. No son probabilidades ni suman 1.", exponencial: "después de restar la media hay etiquetas negativas." } } ] },
+    { id: "M11", titulo: "Comparación de estructuras", tipo: "opcion", tema: "seleccion",
+      enunciado: `Un estudiante compara redes para pronosticar el tiempo de atención de una línea de emergencias. Cada red se entrenó con cinco semillas y la misma tasa, 0,001, que se había ajustado para la primera.${tabla(["Red", "Parámetros", "Error de validación", "Error estándar"], [["1 capa de 32, ReLU", "353", "4,1", "0,2"], ["2 capas de 32, ReLU", "1.409", "4,0", "0,2"], ["3 capas de 128, ReLU", "34.433", "3,9", "0,2"], ["2 capas de 32, sigmoide", "1.409", "6,8", "0,3"]])}¿Qué se puede concluir?`,
+      opciones: [
+        { texto: "Conviene la de tres capas, porque tiene el menor error.", error: "menor", mensaje: "La ventaja es de 0,2 y el error estándar de cada red también es de 0,2. Con cinco semillas no se distinguen, y esa red tiene casi cien veces más parámetros que la primera." },
+        { texto: "La sigmoide es peor que la ReLU en este problema.", error: "sigmoide", mensaje: "La tasa se ajustó para una red con ReLU. En la unidad de 10 camas, la sigmoide también parecía mucho peor con 0,001, y con 0,03 dio el mismo error que la ReLU. Hay que ajustar la tasa de cada red antes de compararlas." },
+        { texto: "Entre las redes con ReLU conviene la de una capa. Para descartar la sigmoide falta ajustar su tasa.", ok: true },
+        { texto: "Conviene medir las cuatro con los datos de prueba y escoger la mejor.", error: "prueba", tema: "validacion", mensaje: "Si la red se escoge con los datos de prueba, ya no quedan datos para medir su error sin optimismo. La selección se hace con validación." } ] },
   ];
 
   // ---------- Implementación ----------
@@ -335,12 +354,41 @@ def describir(t, p, e, n, q): return f"theta inicial 0, cada paso suma 0,5, erro
         { id: "empates", mensaje: "Un error igual al menor cuenta como mejora. Se pide una mejora estricta." },
         { id: "espera_otra", mensaje: "Espera una revisión más de las que indica la paciencia. Termina cuando el contador llega a ese número." },
         { id: "mayor", mensaje: "Conserva los parámetros con el mayor error." } ] },
+    { id: "P6", titulo: "Selección de la red más pequeña", tipo: "codigo", funcion: "elegir", tema: "seleccion",
+      enunciado: "<code>errores</code> tiene una lista por cada red, con su error de validación en cada semilla, y <code>parametros</code> tiene el número de parámetros de cada red. Busque la red con el menor error promedio y calcule su error estándar, que es la desviación estándar muestral dividida por la raíz del número de semillas. Entre las redes cuyo error promedio no supera al menor más ese error estándar, devuelva la posición de la que tiene menos parámetros.",
+      inicial: "from statistics import mean, stdev\n\ndef elegir(errores, parametros):\n    promedios = [mean(e) for e in errores]\n    mejor = ...\n    limite = ...\n    return ...\n",
+      prueba: `
+from statistics import mean as _m, stdev as _s, pstdev as _p
+def _el(E, P, dt=None, centro=_m, resta=False, peor=False):
+    pr = [centro(e) for e in E]; b = min(range(len(E)), key=lambda i: pr[i]); d = (dt or (lambda e: _s(e) / len(e)**.5))(E[b])
+    lim = pr[b] - d if resta else pr[b] + d; c = [i for i in range(len(E)) if pr[i] <= lim + 1e-12] or [b]
+    return (max if peor else min)(c, key=lambda i: P[i])
+def correcta(E, P): return _el(E, P)
+errores = [
+  ("menor_error", lambda E, P: min(range(len(E)), key=lambda i: _m(E[i]))),
+  ("mas_pequena", lambda E, P: min(range(len(E)), key=lambda i: P[i])),
+  ("sin_raiz", lambda E, P: _el(E, P, _s)),
+  ("mejor_semilla", lambda E, P: _el(E, P, centro=min)),
+  ("mas_grande", lambda E, P: _el(E, P, peor=True)),
+  ("propio", lambda E, P: min((i for i in range(len(E)) if _m(E[i]) - _s(E[i]) / len(E[i])**.5 <= min(_m(e) for e in E)), key=lambda i: P[i])),
+]
+casos = [([[2.9, 3.1, 3.0, 3.2], [2.0, 2.2, 2.4, 2.2], [2.0, 2.3, 2.1, 2.2]], [33, 129, 1185]), ([[2.5, 2.4, 2.6, 2.5], [2.0, 2.6, 2.2, 2.4], [2.9, 2.8, 3.1, 3.0]], [129, 1185, 17025]),
+  ([[1.2, 9.0, 8.0, 7.0], [2.0, 2.2, 2.4, 2.2], [2.1, 2.4, 2.2, 2.3]], [33, 1185, 513]), ([[3.1, 1.4, 3.4, 2.1], [2.1, 2.2, 2.0, 2.1], [2.2, 2.1, 2.0, 2.2]], [105, 1185, 2241])]
+def describir(E, P): return f"errores={E} y parametros={P}"
+`,
+      errores: [
+        { id: "menor_error", mensaje: "Devuelve la red con el menor error promedio. Falta aceptar las que no se distinguen de ella y escoger la más pequeña." },
+        { id: "mas_pequena", mensaje: "Devuelve la red con menos parámetros, sin mirar su error. Primero se descartan las que superan el límite." },
+        { id: "sin_raiz", mensaje: "El límite usa la desviación estándar. Falta dividirla por la raíz del número de semillas." },
+        { id: "mejor_semilla", tema: "validacion", mensaje: "Compara la mejor semilla de cada red. Una red que acierta en una semilla y falla en las demás parecería buena. Use el promedio." },
+        { id: "mas_grande", mensaje: "Acepta las redes correctas y escoge la de más parámetros. Se pide la de menos." },
+        { id: "propio", mensaje: "El límite se calcula una sola vez, con el error estándar de la red que tiene el menor promedio. Aquí cada red usa el suyo, y las que varían mucho resultan favorecidas." } ] },
   ];
 
   const api = { id: "s03", titulo: "Semana 3 · Redes neuronales", temas,
     secciones: [
       { id: "lectura", titulo: "Lectura", intro: "Tres preguntas para comprobar la lectura. Se responden después de leer, sin IA.", ejercicios: lectura },
-      { id: "modelamiento", titulo: "Modelamiento", intro: "Se decide qué recibe la red, se calculan a mano su salida y sus gradientes, y se escoge una función con datos de validación. En los ejercicios numéricos los datos son distintos para cada estudiante.", ejercicios: modelamiento },
+      { id: "modelamiento", titulo: "Modelamiento", intro: "Se decide qué recibe la red, se calculan a mano su salida y sus gradientes, y se escogen la activación de salida, la estructura y la función con datos de validación. En los ejercicios numéricos los datos son distintos para cada estudiante.", ejercicios: modelamiento },
       { id: "implementacion", titulo: "Implementación", intro: "Las partes de una red se programan con listas de Python, sin bibliotecas, para ver lo que PyTorch hace por dentro. Python se ejecuta en su navegador.", ejercicios: implementacion },
     ] };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else (raiz.Semanas = raiz.Semanas || {}).s03 = api;

@@ -24,4 +24,5 @@ estudia si los valores aproximados sirven para decidir.
 - Programar en PyTorch el entrenamiento de una red que aproxima una función de valor.
 - Reconocer una tasa de aprendizaje inadecuada y el sobreajuste a partir de las curvas de entrenamiento y validación.
 - Dividir los datos de entrenamiento, validación y prueba según el uso que tendrá la red.
+- Escoger la activación de salida según lo que se predice, y las capas, las neuronas y la activación oculta con datos de validación.
 - Juzgar una función aproximada por el costo de la política que resulta y por los valores que da en estados sin datos.

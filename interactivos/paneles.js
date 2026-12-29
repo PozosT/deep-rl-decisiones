@@ -290,14 +290,16 @@
 
   // 10. Entrenamiento de una red en el navegador (semana 3).
   paneles.entrenamiento = function (caja) {
-    const R = window.Red, op = { exactos: caja.dataset.datos !== "retornos", n: 40, anos: 10, ancho: 16, semilla: 1 }; let p, h, cola = null;
+    const R = window.Red, op = { exactos: caja.dataset.datos !== "retornos", n: 40, anos: 10, ancho: 16, semilla: 1, capas: 2, act: "relu", tasa: .01 }, elige = "seleccion" in caja.dataset; let p, h, cola = null;
     const izq = el("div"), der = el("div"), lee = el("p", { class: "lectura-panel", "aria-live": "polite" });
     const medir = () => { const r = p.medir(); r.pasos = h.length ? h.at(-1).pasos + 25 : 0; h.push(r); };
     const empezar = () => { clearTimeout(cola); p = R.problema(op); h = []; medir(); pintar(); };
-    const correr = fin => { clearTimeout(cola); const f = () => { for (let i = 0; i < (fin - h.at(-1).pasos > 200 ? 4 : 1) && h.at(-1).pasos < fin; i++) { p.avanzar(25, op.exactos ? .01 : .005); medir(); } pintar(); if (h.at(-1).pasos < fin) cola = setTimeout(f, 30); }; f(); };
+    const correr = fin => { clearTimeout(cola); const f = () => { for (let i = 0; i < (fin - h.at(-1).pasos > 200 ? 4 : 1) && h.at(-1).pasos < fin; i++) { p.avanzar(25, op.exactos ? op.tasa : .005); medir(); } pintar(); if (h.at(-1).pasos < fin) cola = setTimeout(f, 30); }; f(); };
+    const lista = (texto, pares, cambio) => { const c = el("select", { "aria-label": texto }, pares.map(([v, t]) => el("option", { value: v, texto: t }))); c.addEventListener("change", () => { cambio(c.value); empezar(); }); return el("div", { class: "control" }, [el("span", { texto }), c]); };
     caja.append(el("div", { class: "controles" }, [boton("25 pasos", () => correr(h.at(-1).pasos + 25)), boton("Hasta 1.000 pasos", () => correr(1000)), boton("Otra semilla", () => { op.semilla++; empezar(); }),
       op.exactos ? deslizador("Estados para entrenar", 10, 100, 10, op.n, v => { op.n = v; empezar(); }) : deslizador("Años de registro", 5, 40, 5, op.anos, v => { op.anos = v; empezar(); }),
-      deslizador("Neuronas por capa", 2, 32, 2, op.ancho, v => { op.ancho = v; empezar(); })]), el("div", { class: "dos" }, [izq, der]), lee);
+      deslizador("Neuronas por capa", 2, 32, 2, op.ancho, v => { op.ancho = v; empezar(); })].concat(elige ? [deslizador("Capas ocultas", 1, 4, 1, op.capas, v => { op.capas = v; empezar(); }),
+        lista("Activación", [["relu", "ReLU"], ["tanh", "Tangente hiperbólica"], ["sigmoide", "Sigmoide"], ["ninguna", "Ninguna"]], v => (op.act = v)), lista("Tasa", [[.01, "0,01"], [.001, "0,001"], [.03, "0,03"]], v => (op.tasa = +v))] : [])), el("div", { class: "dos" }, [izq, der]), lee);
     function pintar() {
       const u = h.at(-1), an = 470, x0 = 50, x1 = an - 20, y0 = 12, y1 = 300, tope = op.exactos ? 25 : 35, fin = Math.max(1000, u.pasos), X = k => x0 + k / fin * (x1 - x0), Y = v => y1 - Math.min(v, tope) / tope * (y1 - y0), svg = lienzo(an, 342, "Error durante el entrenamiento");
       ejes(svg, { x0, x1, y0, y1, X, Y, my: Array.from({ length: tope / 5 + 1 }, (_, i) => [5 * i, 5 * i]), mx: [0, .25, .5, .75, 1].map(v => [v * fin, miles(Math.round(v * fin))]), rx: "Pasos de entrenamiento", ry: "Error (raíz del cuadrático medio)" });
@@ -307,7 +309,7 @@
       const E = U.matriz(11, 11, 0), us = new Set(p.usados); u.v.forEach((x, k) => (E[Math.floor(k / 11)][k % 11] = Math.abs(x - p.meta[k])));
       der.replaceChildren(el("p", { class: "rotulo", texto: op.exactos ? "Error absoluto; en rojo, estados de entrenamiento" : "Error absoluto; en rojo, estados con datos" }), mapa(E, { titulo: "Error absoluto por estado", max: op.exactos ? 10 : 40, formato: v => num(v, v < 9.95 ? 1 : 0), chico: true, marca: (o, w) => us.has(o * 11 + w) }));
       const mejor = h.reduce((a, r) => r.val < a.val ? r : a), costo = v => num(U.costoDiario(p.m, R.decidir(p.m, v)));
-      lee.textContent = `Semilla ${op.semilla}, ${miles(u.pasos)} pasos. La política que se obtiene con estos valores cuesta ${costo(u.v)} por día.` + (op.exactos ? ` La óptima cuesta 1,84.` : ` El menor error de validación ocurrió en el paso ${miles(mejor.pasos)}, y con esa red la política cuesta ${costo(mejor.v)}. La regla de una cama cuesta 1,92.`);
+      lee.textContent = `Semilla ${op.semilla}, ${miles(u.pasos)} pasos. ` + (elige ? `La red tiene ${miles(R.parametros(p.red))} parámetros. ` : "") + `La política que se obtiene con estos valores cuesta ${costo(u.v)} por día.` + (op.exactos ? ` La óptima cuesta 1,84.` : ` El menor error de validación ocurrió en el paso ${miles(mejor.pasos)}, y con esa red la política cuesta ${costo(mejor.v)}. La regla de una cama cuesta 1,92.`);
     }
     empezar();
   };

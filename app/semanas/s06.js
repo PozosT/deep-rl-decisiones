@@ -13,6 +13,7 @@
     duelo: ["Red con valor y diferencias", CAP + "#duelo"],
     prioridad: ["Memoria con prioridades", CAP + "#prioridades"],
     ajustes: ["Ajustes que más importan", CAP + "#ajustes"],
+    busqueda: ["Búsqueda de hiperparámetros", CAP + "#busqueda"],
     comparacion: ["Comparación de las variantes", CAP + "#comparacion"],
     limites: ["Cuándo usar métodos de valor", CAP + "#limites"],
     python: ["Listas en Python", "https://docs.python.org/es/3/tutorial/datastructures.html"],
@@ -41,7 +42,7 @@
   ];
 
   // ---------- Modelamiento ----------
-  const redondo = (x, d) => Math.round(x * 10 ** (d || 4)) / 10 ** (d || 4), con = x => String(x).replace("-", "−").replace(".", ",");
+  const redondo = (x, d) => Math.round(x * 10 ** (d || 4)) / 10 ** (d || 4), con = x => String(x).replace("-", "−").replace(".", ","), miles = x => String(x).replace(/\B(?=(\d{3})+$)/g, ".");
   const tabla = (cab, filas) => `<table class="datos"><tr>${cab.map(c => `<th>${c}</th>`).join("")}</tr>${filas.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
   const suma = v => v.reduce((a, b) => a + b, 0), menor = v => v.indexOf(Math.min(...v));
 
@@ -137,6 +138,24 @@
         { texto: "DQN doble mejora a DQN, y todavía no hay evidencia para reemplazar la regla.", ok: true },
         { texto: "Las tres son iguales, porque los costos se parecen.", error: "iguales", mensaje: "Los intervalos de DQN y de DQN doble casi no se tocan. Hay evidencia de una diferencia entre esas dos." },
         { texto: "Aprendizaje por refuerzo no sirve para este problema.", error: "descartar", tema: "ajustes", mensaje: "Se probaron tres variantes con unos ajustes. Se puede decir que estas no mejoran la regla. Cambiar las entradas de la red o la forma de la decisión puede importar más que la variante." } ] },
+    { id: "M10", titulo: "Presupuesto de una reducción sucesiva", tipo: "numero", tema: "busqueda", tolerancia: 0.05,
+      datos: g => ({ n: g.uno([16, 24, 32, 40]), d: g.uno([2000, 3000, 5000]), s: g.uno([2, 3, 4]) }),
+      enunciado: d => `Se prueban ${d.n} combinaciones de hiperparámetros con ${d.s} semillas. Todas se entrenan ${miles(d.d)} días. Se conserva la mejor mitad, que sigue hasta completar ${miles(2 * d.d)} días. De esas se conserva la mejor mitad, que sigue hasta completar ${miles(4 * d.d)}. ¿Cuántos miles de días se simulan en total? ¿Cuántos se habrían simulado si todas las combinaciones se entrenaran ${miles(4 * d.d)} días?`,
+      casillas: ["Reducción sucesiva, en miles de días", "Todas completas, en miles de días"],
+      solucion: d => [2 * d.n * d.d / 1000 * d.s, 4 * d.n * d.d / 1000 * d.s],
+      errores: [
+        { id: "sin_semillas", valor: d => [2 * d.n * d.d / 1000, 4 * d.n * d.d / 1000], mensaje: "Falta multiplicar por el número de semillas. Cada combinación se entrena con todas." },
+        { id: "desde_cero", valor: d => [3 * d.n * d.d / 1000 * d.s, 4 * d.n * d.d / 1000 * d.s], mensaje: "Contó de nuevo los días ya simulados. Las combinaciones que siguen continúan desde donde iban, así que la segunda etapa agrega solo los días que faltan." },
+        { id: "sin_descartar", valor: d => [4 * d.n * d.d / 1000 * d.s, 4 * d.n * d.d / 1000 * d.s], mensaje: "La reducción sucesiva descarta la mitad de las combinaciones en cada etapa, y esas no se siguen entrenando." },
+        { id: "intercambiados", valor: d => [4 * d.n * d.d / 1000 * d.s, 2 * d.n * d.d / 1000 * d.s], mensaje: "Los dos valores son correctos y están en las casillas contrarias." } ],
+      general: "La primera etapa simula n·d días por semilla. La segunda agrega d días a n/2 combinaciones, y la tercera agrega 2d a n/4. La suma es 2·n·d por semilla." },
+    { id: "M11", titulo: "Resultado de una búsqueda", tipo: "opcion", tema: "busqueda",
+      enunciado: "Una empresa de buses busca los hiperparámetros de una red que decide cuándo sale cada bus. Probó 50 combinaciones con dos semillas cada una. La mejor cuesta 91 por hora, el promedio de todas es 104 y la regla actual cuesta 95. ¿Qué se debe hacer antes de recomendarla?",
+      opciones: [
+        { texto: "Informar que la red mejora la regla en 4, porque la búsqueda ya comparó 50 combinaciones.", error: "informar", mensaje: "El 91 es el menor de 50 resultados con azar. Al escoger el menor también se escoge al que tuvo suerte con sus dos semillas, como en la maldición del ganador." },
+        { texto: "Entrenar de nuevo la mejor combinación con semillas que no se usaron en la búsqueda, y comparar ese resultado con la regla.", ok: true },
+        { texto: "Repetir la búsqueda con las mismas semillas para confirmar que vuelve a ganar.", error: "mismas", mensaje: "Con las mismas semillas se obtienen los mismos números. No dice nada sobre lo que pasará con otras." },
+        { texto: "Informar 104, que es el promedio de todas las combinaciones.", error: "promedio", mensaje: "Ese promedio incluye combinaciones que nadie va a usar. Interesa el costo de la escogida, medido con semillas nuevas." } ] },
   ];
 
   // ---------- Implementación ----------
@@ -289,12 +308,61 @@ def describir(d, a, b, n): return f"dia={d}, inicio={a}, fin={b} y duracion={n}"
         { id: "a_cero", mensaje: "Baja en línea recta hacia cero y salta al final. La recta debe terminar en el valor final." },
         { id: "multiplica", mensaje: "Baja con una curva exponencial. Se pide una línea recta." },
         { id: "solo_fin", mensaje: "Usa siempre el valor final. Falta el tramo en que disminuye." } ] },
+    { id: "P7", titulo: "Tasa en escala logarítmica", tipo: "codigo", funcion: "sacar_tasa", tema: "busqueda",
+      enunciado: "Convierta <code>u</code>, un número al azar entre 0 y 1, en una tasa de aprendizaje entre <code>a</code> y <code>b</code>, de modo que el logaritmo de la tasa quede repartido por igual. Con a = 0,0001 y b = 0,01, u = 0,5 debe dar 0,001.",
+      inicial: "from math import exp, log\n\ndef sacar_tasa(u, a, b):\n    return ...\n",
+      prueba: `
+from math import exp as _e, log as _l
+def correcta(u, a, b): return _e(_l(a) + u * (_l(b) - _l(a)))
+errores = [
+  ("uniforme", lambda u, a, b: a + u * (b - a)),
+  ("sin_exp", lambda u, a, b: _l(a) + u * (_l(b) - _l(a))),
+  ("al_reves", lambda u, a, b: _e(_l(b) + u * (_l(a) - _l(b)))),
+  ("desde_uno", lambda u, a, b: _e(u * (_l(b) - _l(a)))),
+]
+casos = [(0.3, 0.0001, 0.01), (0.5, 0.0001, 0.01), (0.0, 0.001, 0.1), (0.9, 0.00001, 0.1), (0.25, 0.01, 1.0)]
+def describir(u, a, b): return f"u={u}, a={a} y b={b}"
+`,
+      errores: [
+        { id: "uniforme", mensaje: "Reparte por igual la tasa y no su logaritmo. Entre 0,0001 y 0,01, nueve de cada diez tasas quedarían por encima de 0,001." },
+        { id: "sin_exp", mensaje: "Devuelve el logaritmo de la tasa. Falta aplicar la exponencial." },
+        { id: "al_reves", mensaje: "Con u = 0 debe dar a, y con u = 1 debe dar b. Está al contrario." },
+        { id: "desde_uno", mensaje: "Falta sumar el logaritmo de a. Así las tasas empiezan en 1." } ] },
+    { id: "P8", titulo: "Reducción sucesiva", tipo: "codigo", funcion: "reducir", tema: "busqueda",
+      enunciado: "<code>costo(c, dias)</code> da el costo simulado de la combinación <code>c</code> después de entrenarla <code>dias</code> días. Empiece con las combinaciones 0, 1, …, n − 1 y con <code>dias</code> días. En cada etapa ordene las que quedan por su costo, conserve la mejor mitad (división entera entre 2) y duplique los días. Termine cuando quede una y devuélvala. El número n es una potencia de 2.",
+      inicial: "def reducir(costo, n, dias):\n    quedan = list(range(n))\n    while len(quedan) > 1:\n        # Ordene por costo, conserve la mitad y duplique los días\n        break\n    return quedan[0]\n",
+      prueba: `
+def _re(f, n, d, veces=2, peor=False):
+    q = list(range(n))
+    while len(q) > 1:
+        q = sorted(q, key=lambda c: f(c, d), reverse=peor)[:len(q) // 2]; d *= veces
+    return q[0]
+def correcta(f, n, d): return _re(f, n, d)
+errores = [
+  ("sin_hacer", lambda f, n, d: 0),
+  ("sin_duplicar", lambda f, n, d: _re(f, n, d, 1)),
+  ("mayor", lambda f, n, d: _re(f, n, d, peor=True)),
+  ("todas_al_final", lambda f, n, d: min(range(n), key=lambda c: f(c, d * n))),
+]
+class _Curvas:
+    def __init__(self, inicio, final): self.a, self.b = inicio, final
+    def __call__(self, c, dias): return round(self.b[c] + (self.a[c] - self.b[c]) * 1000 / dias, 3)
+casos = [(_Curvas([9, 7, 8, 12, 6, 10, 11, 14], [5.2, 6.5, 5.6, 5.8, 6.4, 5.5, 5.4, 4.0]), 8, 1000),
+         (_Curvas([7, 6, 9, 8], [5, 5.9, 3, 6]), 4, 1000),
+         (_Curvas([8.0, 9.0, 7.0, 7.5, 12, 13, 6.5, 14], [6.2, 5.0, 5.1, 6.6, 5.5, 4.4, 6.1, 4.2]), 8, 1000)]
+def describir(f, n, d): return f"n={n}, dias={d}, costos con {d} días {[f(c, d) for c in range(n)]} y costos con {4 * d} días {[f(c, 4 * d) for c in range(n)]}"
+`,
+      errores: [
+        { id: "sin_hacer", mensaje: "Devuelve siempre la combinación 0. Falta el ciclo que ordena y descarta." },
+        { id: "sin_duplicar", mensaje: "Compara siempre con los primeros días, y gana la que aprendió más rápido. Las que quedan se deben entrenar el doble en cada etapa, porque una combinación que aprende despacio puede terminar mejor." },
+        { id: "mayor", mensaje: "Conserva las de mayor costo. Se minimizan costos." },
+        { id: "todas_al_final", mensaje: "Entrena todas las combinaciones con todos los días. Ese es el costo que la reducción sucesiva evita." } ] },
   ];
 
   const api = { id: "s06", titulo: "Semana 6 · Métodos basados en valor", temas,
     secciones: [
       { id: "lectura", titulo: "Lectura", intro: "Tres preguntas para comprobar la lectura. Se responden después de leer, sin IA.", ejercicios: lectura },
-      { id: "modelamiento", titulo: "Modelamiento", intro: "Se decide cuándo usar DQN y con qué variante, se calculan a mano los objetivos y el sesgo, y se interpretan comparaciones con varias semillas. En los ejercicios numéricos los datos son distintos para cada estudiante.", ejercicios: modelamiento },
+      { id: "modelamiento", titulo: "Modelamiento", intro: "Se decide cuándo usar DQN y con qué variante, se calculan a mano los objetivos y el sesgo, se interpretan comparaciones con varias semillas y se planea una búsqueda de hiperparámetros. En los ejercicios numéricos los datos son distintos para cada estudiante.", ejercicios: modelamiento },
       { id: "implementacion", titulo: "Implementación", intro: "Las partes de las variantes de DQN se programan con listas de Python, sin bibliotecas. Python se ejecuta en su navegador.", ejercicios: implementacion },
     ] };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else (raiz.Semanas = raiz.Semanas || {}).s06 = api;

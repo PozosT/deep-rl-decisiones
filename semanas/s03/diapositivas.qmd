@@ -56,8 +56,8 @@ La clase usa la unidad de 10 camas, porque su función de valor exacta se conoce
 |:-:|:------------|:-:|
 | 1 | Función de pérdida, modelo lineal y descenso de gradiente | 40 |
 | 2 | Perceptrón multicapa y retropropagación | 45 |
-| 3 | Entrenamiento en PyTorch con los valores exactos | 35 |
-| 4 | Entrenamiento con retornos, sobreajuste y validación | 35 |
+| 3 | Entrenamiento en PyTorch con los valores exactos | 30 |
+| 4 | Entrenamiento con retornos, validación y selección de la red | 40 |
 | 5 | De los valores a las decisiones | 25 |
 
 ::: {.notes}
@@ -462,6 +462,49 @@ que el de 2025?
 La hora apartada tiene en el entrenamiento la hora anterior y la siguiente, que son casi iguales. En 2025 no las habrá. Además, 2025 puede tener clientes y clima distintos. Se aparta un período completo, el
 último. En la unidad, los retornos de días seguidos comparten casi todos los costos.
 :::
+
+## Activación de salida y pérdida
+
+| Lo que se predice | Activación de salida | Pérdida |
+|:-----|:----|:----|
+| Un valor, como $v(s)$ o $q(s,a)$ | Ninguna | Cuadrática |
+| La probabilidad de un suceso | Sigmoide, $1/(1 + e^{-z})$ | Entropía cruzada |
+| Las probabilidades de varias decisiones | Softmax, $e^{z_i} / \sum_j e^{z_j}$ | Entropía cruzada |
+| Una cantidad positiva | Exponencial, $e^z$ | Menos la log-verosimilitud |
+| Una decisión entre dos límites | Tanh o sigmoide, llevada a los límites | Según la decisión |
+
+```{python}
+Z = json.load(open("../../codigo/seleccion_s03.json")); PL, _, PE = Z["probabilidad"]
+assert min(PL["negativos"]) > 0 and min(PE["minimo"]) >= 0 and max(PE["maximo"]) < 1
+```
+
+Probabilidad de remitir una urgencia mañana, con un año de datos de sí o no y 40 registros. Sin activación de salida, la red dio probabilidades negativas en los 40 registros y llegó a `{python} es(max(PL["maximo"]), 1)`. Con sigmoide, todas quedaron entre 0 y 1.
+
+::: {.caso}
+Una red predice cuántas solicitudes llegarán mañana a un centro de servicio. ¿Qué salida usaría?
+:::
+
+::: {.notes}
+Cinco minutos. Exponencial, porque la tasa es positiva. La derivada de sigmoide con entropía cruzada, que es p menos y, está en el capítulo.
+:::
+
+## Capas, neuronas y activación oculta
+
+```{python}
+def fila(c, a, k, n):
+    r = next(x for x in Z["valor"] if (x["capas"], x["ancho"], x["act"]) == (c, a, k)); i = int(np.argmin(np.median(r["val"], 1))); q = lambda m: np.array(r[m][i])
+    return f"| {n} | {es(r['parametros'], 0)} | {es(np.median(q('val')), 2)} | {es(q('prueba').max(), 1)} | {int((q('costo') < 1.8365).sum())} de 10 |\n"
+Markdown("| Capas × neuronas, activación | Parámetros | Validación | Peor semilla | Política óptima |\n|:----|:-:|:-:|:-:|:-:|\n" + "".join(fila(c, a, k, f"{c} × {a}, {n}") for c, a, k, n in ((1, 8, "relu", "ReLU"), (1, 32, "relu", "ReLU"), (2, 32, "relu", "ReLU"), (4, 32, "relu", "ReLU"), (2, 32, "gelu", "GELU"), (2, 32, "sigmoide", "sigmoide"), (2, 32, "ninguna", "ninguna"))))
+```
+
+::: {.chico}
+Error en 20 estados de validación, y en 61 de prueba con la peor de diez semillas. La tasa se ajustó para cada red.
+:::
+
+- Con 8 neuronas alguna semilla falla. Con 32 no se distinguen una, dos o cuatro capas.
+- GELU, una ReLU sin quiebre, baja el error y no mejora la política.
+
+**Procedimiento.** Dos capas de 32 y ReLU, ajustar la tasa, repetir con varias semillas y escoger la más pequeña entre las que no se distinguen.
 
 ## Entrenamiento en vivo con retornos
 

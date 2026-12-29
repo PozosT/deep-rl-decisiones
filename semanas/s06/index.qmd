@@ -22,4 +22,5 @@ predice costos más bajos que los que después produce su política. Se estudia 
 - Escribir y programar los objetivos de DQN, de DQN doble y de varios pasos.
 - Explicar para qué sirven una red con valor y diferencias y una memoria con prioridades.
 - Comparar variantes con varias semillas y separar las que mejoran la predicción de las que mejoran la decisión.
+- Planear una búsqueda de hiperparámetros con un presupuesto fijo y evaluar el resultado con semillas nuevas.
 - Decidir cuándo conviene un método basado en valor y con qué regla sencilla se debe comparar.

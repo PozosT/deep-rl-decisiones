@@ -49,9 +49,9 @@ La unidad crece a **20 camas** y a una lista de 30 pacientes. La pregunta de la 
 |:-:|:------------|:-:|
 | 1 | Unidad de 20 camas y margen de mejora | 25 |
 | 2 | DQN y el costo que predice la red | 25 |
-| 3 | Sesgo del mínimo y DQN doble | 50 |
+| 3 | Sesgo del mínimo y DQN doble | 45 |
 | 4 | Varios pasos, valor y diferencias, prioridades | 40 |
-| 5 | Comparación, ajustes y recomendación | 40 |
+| 5 | Comparación, búsqueda de ajustes y recomendación | 45 |
 
 ::: {.notes}
 Pausa de diez minutos después de la parte 3, recortada de las partes 3 y 5.
@@ -374,6 +374,51 @@ Markdown("| Ajuste | Costo $J$ | Intervalo del 95 % | Sesgo |\n|:-----|:-:|:-:|:
 - Con 20 copias los valores llegan a $1 - 0{,}95^{20} = 0{,}64$ de lo que deberían. Ese sesgo es un retraso y no viene del mínimo.
 
 **Orden recomendado para probar.** Entradas y forma de la decisión, tasa de aprendizaje, tamaño de la memoria y, por último, las variantes.
+
+## Búsqueda con un presupuesto fijo
+
+```{python}
+B = json.load(open("../../codigo/busqueda_s06.json")); Q = B["resumen"]; ES = {e["nombre"]: e for e in Q["estrategias"]}; CO = {int(k): v for k, v in Q["correlacion"].items()}
+assert abs(CO[6000]) < .15 and CO[24000] > .6 and min(Q["exacto"]) > B["regla"]
+Markdown("| Búsqueda entre 32 combinaciones al azar | Días por semilla | Costo de la escogida |\n|:------|:-:|:-:|\n" + "".join(f"| {t} | {es(ES[k]['dias'], 0)} | {es(ES[k]['costo'], 2)} |\n" for k, t in (("azar", "8 combinaciones completas"), ("larga", "14 hasta el día 24.000 y 4 hasta el final"), ("corta", "32 hasta el 6.000, 10 hasta el 18.000 y 4 hasta el final"), ("todas", "32 completas"))))
+```
+
+- Tasa, neuronas, días entre copias, memoria y exploración, sacados **al azar**. Cada prueba ensaya valores nuevos.
+- La **reducción sucesiva** descarta las peores y sigue con las demás. La correlación del orden con el final es de `{python} es(CO[6000], 2)` a los 6.000 días y de `{python} es(CO[24000], 2)` a los 24.000.
+- Ninguna mejora la regla, 4,97. La red $f(y,z)$ costó `{python} prom("posdecision")` sin búsqueda.
+
+::: {.caso}
+A los 6.000 días ganan las que copian la red objetivo con más frecuencia. ¿Por qué?
+:::
+
+::: {.notes}
+Una combinación que copia cada 3.000 días lleva dos copias a los 6.000, y sus valores todavía están lejos de los finales. Es el retraso de la lámina anterior.
+:::
+
+## Evaluación con semillas nuevas
+
+```{python}
+FI = B["final"]; ult = lambda r: float(np.array(r["sim"])[-3:].min(0).mean()); gan = min(B["busqueda"], key=ult); g_, b_ = (np.array(FI[k]["escogida"]) for k in ("ganadora", "base"))
+assert gan["ajustes"] == FI["ganadora"]["ajustes"] and ult(gan) < ult(FI["base"]) < ult(FI["ganadora"]) and abs((g_ - b_).mean()) < 1.96 * np.sqrt((g_.var(ddof=1) + b_.var(ddof=1)) / 12)
+Markdown(f"| | Búsqueda, 4 semillas | 12 semillas nuevas | Largo plazo, 12 nuevas |\n|:---|:-:|:-:|:-:|\n| Ganadora | {es(ult(gan), 2)} | {es(ult(FI['ganadora']), 2)} | {es(g_.mean(), 2)} |\n| Ajustes iniciales | | {es(ult(FI['base']), 2)} | {es(b_.mean(), 2)} |\n| Regla de tres camas | {es(B['regla_sim'], 2)} | {es(B['regla_sim'], 2)} | {es(B['regla'], 2)} |")
+```
+
+::: {.chico}
+Las dos primeras columnas son el costo por día en los mismos diez años simulados.
+:::
+
+- El menor de 32 promedios incluye suerte. Es el sesgo del mínimo, ahora entre combinaciones.
+- Con semillas nuevas la ganadora no mejora los ajustes iniciales.
+
+**Procedimiento.** Definir el espacio, la medida y el presupuesto. Buscar al azar con varias semillas. Entrenar de nuevo la escogida y su alternativa con semillas nuevas, e informar ese resultado.
+
+::: {.caso}
+Un artículo prueba 50 combinaciones y solo informa la mejor. ¿Qué le preguntaría a los autores?
+:::
+
+::: {.notes}
+Cuántas semillas usó la búsqueda, si el resultado viene de las mismas y si el método con el que se compara tuvo el mismo presupuesto.
+:::
 
 ## Combinación de las mejoras
 
