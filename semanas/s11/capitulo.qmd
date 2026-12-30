@@ -45,22 +45,30 @@ Las cinco ambulancias llegan a tiempo a una urgencia del Centro. En cambio, si l
 
 ### Formulación {#modelo-ciudad}
 
-| Elemento | Definición |
-|:---|:--------|
-| Estado | Qué ambulancias están ocupadas y qué llamada espera, con su zona y si es urgente |
-| Decisión | Cuál de las ambulancias libres se envía |
-| Incertidumbre | El próximo suceso, que es una llamada nueva o el fin de un servicio |
-| Transición | La ambulancia que se envía queda ocupada, y la que termina queda libre en su base |
-| Costo | Los minutos hasta el paciente, más 200 si es una urgencia y llega tarde |
+1. **Etapas.** El tiempo no avanza por turnos. Cada etapa es un suceso, que puede ser una llamada nueva o el fin de un servicio.
+2. **Variables.** El estado es $(o, q)$. El vector $o = (o_1, \dots, o_5)$ vale 1 en las ambulancias ocupadas, y $q$ es la llamada que espera, con su zona y si es urgente, o ninguna. La decisión es la ambulancia $i$ que se envía. La variable aleatoria es el próximo suceso.
+3. **Espacio de estados.** Hay $2^5 = 32$ combinaciones de ambulancias ocupadas y 13 situaciones de llamada, las doce posibles y ninguna. Son $32 \times 13 = 416$ estados.
+4. **Conjunto de decisiones.** $\mathcal A(o, q) = \{i : o_i = 0\}$ si hay una llamada y alguna ambulancia libre. Si todas están ocupadas, atiende el vecino. Si no hay llamada, no se decide nada. Este conjunto cambia de un estado a otro.
+5. **Costo inmediato.** Si $m_{iz}$ son los minutos de la base $i$ a la zona $z$, el costo es $m_{iz}$, más 200 si la llamada es urgente y $m_{iz} > 8$. No depende del azar.
+6. **Matriz de transición.** La ambulancia que se envía queda ocupada, y después ocurre el próximo suceso. Sus probabilidades se calculan a continuación.
 
-El tiempo no avanza por turnos. Avanza de suceso en suceso. En una hora entran 2 llamadas y cada una de las cinco ambulancias termina en promedio un servicio, lo que suma 7 sucesos por hora. El próximo suceso es una llamada con probabilidad 2/7, y es el fin del servicio de una ambulancia determinada con probabilidad 1/7. Si esa ambulancia ya estaba libre, no cambia nada. Este recurso se llama uniformización, y deja las mismas probabilidades en todos los estados.
+En una hora entran 2 llamadas y cada una de las cinco ambulancias termina en promedio un servicio, lo que suma 7 sucesos por hora. El próximo suceso es una llamada con probabilidad 2/7, y es el fin del servicio de una ambulancia determinada con probabilidad 1/7. Si esa ambulancia ya estaba libre, no cambia nada. Este recurso se llama uniformización, y deja las mismas probabilidades en todos los estados.
 
-Hay $2^5 = 32$ combinaciones de ambulancias ocupadas y 13 situaciones de llamada, las doce posibles y ninguna. Son 416 estados.
+**Una fila de la matriz.** Todas las ambulancias están libres y piden un traslado desde el Centro, que no es urgente. Se envía la de Oriente. El costo es 6 y hay tres clases de estados siguientes.
+
+| Próximo suceso | Estado siguiente | Probabilidad |
+|:---|:---|:-----|
+| Llamada de la zona $z$, urgente o no | Oriente ocupada, con esa llamada | $\tfrac27 \times \text{fracción de la zona} \times (0{,}4 \text{ o } 0{,}6)$ |
+| Termina la de Oriente | Todas libres, sin llamada | $\tfrac17 = 0{,}143$ |
+| Termina otra, que ya estaba libre | Oriente ocupada, sin llamada | $\tfrac47 = 0{,}571$ |
+
+La primera clase tiene doce estados. Por ejemplo, la probabilidad de una urgencia en el Norte es $\tfrac27 \times 0{,}20 \times 0{,}4 = 0{,}023$. Las doce suman $\tfrac27 = 0{,}286$, y la fila completa suma 1. Tiene 14 entradas distintas de cero de las 416.
 
 **El costo de 200 es una decisión de la secretaría.** Dice que una urgencia atendida tarde pesa lo mismo que 200 minutos de espera de otros pacientes. Sin un número así no se pueden sumar las dos cosas, y más adelante se calcula qué pasa si cambia. Los costos de esta parte están en *minutos equivalentes* por llamada.
 
 ```{python}
 #| echo: false
+_q = np.zeros(416); np.add.at(_q, PC.sigue[1, 3], PC.prob); assert (_q > 0).sum() == 14 and np.allclose(_q[[8 * 13 + 2, 12, 8 * 13 + 12]], [.0229, 1 / 7, 4 / 7], atol=1e-4) and PC.costo[1, 3, 0] == 6
 assert PC.NE == 416 and len(PC.prob) == 17 and abs(PC.por_llamada - 2 / 7) < 1e-9
 ```
 
@@ -287,13 +295,16 @@ Hoy se usa una banda. Cuando la desviación llega a 5 puntos hacia cualquier lad
 
 ### Formulación {#modelo-fondo}
 
-| Elemento | Definición |
-|:---|:--------|
-| Estado | La desviación $d_t$, en puntos, de −12 a 12, y si el mercado está calmado o volátil |
-| Decisión | No operar, o dejar la desviación en 0, 1, 2, 3 o 4 puntos con el mismo signo |
-| Incertidumbre | El movimiento $k_t$ de la cartera en el mes, y el cambio de mercado |
-| Transición | $d_{t+1} = e_t + k_t$, donde $e_t$ es la desviación después de operar |
-| Costo, en millones | $3 + |d_t - e_t|$ si se opera, más $0{,}05\, d_{t+1}^2$, más 100 si $|d_{t+1}| > 8$ |
+1. **Etapas.** Cada mes, $t = 0, 1, 2, \dots$, sin mes final.
+2. **Variables.** El estado tiene $d_t$, la desviación en puntos, y $m_t$, el mercado, calmado o volátil. La decisión es $e_t$, la desviación en que se deja el fondo después de operar. Las variables aleatorias son $k_t$, el movimiento de la cartera en el mes, y el mercado del mes siguiente.
+3. **Espacio de estados.** $d \in \{-12, \dots, 12\}$ y dos mercados, con $25 \times 2 = 50$ estados.
+4. **Conjunto de decisiones.** No operar, que deja $e = d$, o dejar la desviación en 0, 1, 2, 3 o 4 puntos con el mismo signo, siempre que sea menos de lo que hay. Con $d = 3$ se puede dejar en 3, 2, 1 o 0. Con $d = -6$, en $-6$, $-4$, $-3$, $-2$, $-1$ o 0.
+5. **Costo inmediato, en millones.** Cuesta $3 + |d_t - e_t|$ si se opera, más $0{,}05\, d_{t+1}^2$, más 100 si $|d_{t+1}| > 8$. Los dos últimos términos dependen del movimiento del mes, y se usa su valor esperado.
+6. **Matriz de transición.** Como $d_{t+1} = e_t + k_t$ y el mercado cambia aparte,
+$$
+P(e)_{(d,m),(d',m')} = \Pr(k = d' - e \mid m) \times \Pr(m' \mid m) .
+$$
+Si el movimiento lleva la desviación más allá de 12 puntos, se registra 12, y la probabilidad de esos casos se suma en la última columna.
 
 En un mes calmado la desviación se mueve 0,9 puntos, medidos con la desviación estándar, y en uno volátil 2,4. El mercado pasa de calmado a volátil con probabilidad 0,08 y vuelve con probabilidad 0,30. El `{python} pc(F["volatil"], 0)` % de los meses es volátil. Los movimientos tienen una media pequeña, de 0,1 en los meses calmados y −0,3 en los volátiles.
 
@@ -303,6 +314,22 @@ assert ca.SALTO == (.9, 2.4) and ca.CAMBIO == (.08, .30) and ca.MEDIA == (.1, -.
 ```
 
 **Ejemplo.** El fondo está 6 puntos por encima de la meta. Se vende hasta dejar 1 punto, y cuesta $3 + 5 = 8$ millones. En el mes las acciones bajan 3 puntos, así que la desviación queda en −2 y el seguimiento cuesta $0{,}05 \times 4 = 0{,}2$. El mes cuesta 8,2. Si no se hubiera vendido y el movimiento fuera de +3, la desviación llegaría a 9 y el costo sería $0{,}05 \times 81 + 100 = 104{,}05$.
+
+**Una fila de la matriz.** Ese mismo mes el mercado está calmado. Después de vender queda 1 punto, y el movimiento tiene estas probabilidades.
+
+| Desviación del próximo mes, $1 + k$ | −1 | 0 | 1 | 2 | 3 |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| Probabilidad del movimiento | 0,036 | 0,215 | 0,419 | 0,268 | 0,056 |
+| Con mercado calmado, $\times\, 0{,}92$ | 0,033 | 0,198 | 0,386 | 0,247 | 0,052 |
+| Con mercado volátil, $\times\, 0{,}08$ | 0,003 | 0,017 | 0,034 | 0,021 | 0,004 |
+
+Las diez entradas suman 0,994. El resto corresponde a movimientos de 3 puntos o más. El costo esperado de vender es $8 + 0{,}05 \operatorname{E}[(1 + k)^2] = 8 + 0{,}05 \times 2{,}1 = 8{,}1$. El de no operar es 2,3, de los que 0,4 vienen de una probabilidad de 0,004 de pasar de 8 puntos y pagar la multa. Vender cuesta más este mes. Conviene si reduce el costo de los meses siguientes, y eso lo dice la función de valor.
+
+```{python}
+#| echo: false
+_k, _p = ca.movimientos(.9, .1); _p5 = _p[(_k >= -2) & (_k <= 2)]; _C = ca.cartera().esperado[18]
+assert np.allclose(_p5, [.036, .215, .419, .268, .056], atol=6e-4) and np.allclose(_p5 * .92, [.033, .198, .386, .247, .052], atol=6e-4) and np.allclose(_p5 * .08, [.003, .017, .034, .021, .004], atol=6e-4) and round(_p5.sum(), 3) == .994 and round((_p * (1 + _k)**2).sum(), 1) == 2.1 and round(_C[2], 1) == 8.1 and round(_C[0], 1) == 2.3 and round(_p[_k > 2].sum(), 3) == .004
+```
 
 El término $0{,}05\, d^2$ representa lo que el comité considera que vale alejarse de la meta. Como el costo de 200 en las ambulancias, es una preferencia expresada en dinero.
 
@@ -370,6 +397,14 @@ La red tiene $N = 32$ salidas por decisión en lugar de una. La salida $i$ apren
 1. Se escoge $a'$, la mejor decisión en $s'$, con el promedio de los 32 cuantiles.
 2. Se forman 32 objetivos, $y_j = c + 0{,}95\,\theta^-_j(s', a')$.
 3. Cada cuantil $\theta_i(s, a)$ se compara con los 32 objetivos con la @eq-cuantil, y se promedia.
+
+**Ejemplo.** Con $N = 4$ los niveles son 0,125, 0,375, 0,625 y 0,875. Un mes costó 1, y los cuantiles de la mejor decisión en $s'$ son 0, 2, 5 y 20. Los objetivos son $1 + 0{,}95 \times (0, 2, 5, 20) = (1;\; 2{,}9;\; 5{,}75;\; 20)$. Suponga que el cuarto cuantil de $(s, a)$ vale hoy 10. Tres objetivos quedan por debajo y uno por encima. La derivada de la @eq-cuantil respecto de $\theta$ es $1 - \tau$ por cada objetivo que queda por debajo y $-\tau$ por cada uno que queda por encima. El promedio es
+
+$$
+\tfrac14\,(3 \times 0{,}125 - 1 \times 0{,}875) = -0{,}125 .
+$$
+
+El descenso resta la derivada, y ese cuantil sube. Si valiera 21, los cuatro objetivos quedarían por debajo, la derivada sería 0,125 y bajaría. Se detiene cerca de 20, el mayor de los cuatro.
 
 El promedio de los cuantiles aproxima $Q(s, a)$, así que la red sirve para lo mismo que DQN. El promedio de los más altos aproxima el CVaR del costo futuro.
 

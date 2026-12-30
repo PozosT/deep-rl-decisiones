@@ -38,7 +38,29 @@ $$
 \pi'(s) = \arg\min_{a \in \mathcal A(s)} q_\pi(s,a)
 $$ {#eq-mejora}
 
-cuesta lo mismo o menos que $\pi$ desde todos los estados. Con un simulador, $q_\pi(s,a)$ se puede estimar sin red y sin ecuaciones. Se toma $a$ en $s$, se simulan muchos días con $\pi$ y se promedia el costo descontado. En la literatura se conoce como *rollout* [@tesauro1996; @bertsekas1997].
+cuesta lo mismo o menos que $\pi$ desde todos los estados. Con un simulador, $q_\pi(s,a)$ se puede estimar sin red y sin ecuaciones. Se toma $a$ en $s$, se simulan $H$ días con $\pi$ y se repite con $M$ escenarios. Si $c_t^{(i)}$ es el costo del día $t$ en el escenario $i$,
+
+$$
+\hat q_\pi(s, a) = \frac1M \sum_{i=1}^{M} \sum_{t=0}^{H-1} \gamma^t\, c_t^{(i)} .
+$$ {#eq-rollout}
+ En la literatura se conoce como *rollout* [@tesauro1996; @bertsekas1997].
+
+**Ejemplo.** Se comparan dos decisiones con dos escenarios de tres días y $\gamma = 0{,}95$.
+
+| Decisión | Escenario | Costos de los tres días | Costo descontado |
+|:--|:-:|:-:|:------|
+| Admitir a 4 | 1 | 2, 3, 17 | $2 + 2{,}85 + 15{,}34 = 20{,}19$ |
+| | 2 | 2, 0, 1 | $2 + 0 + 0{,}90 = 2{,}90$ |
+| Admitir a 5 | 1 | 1, 17, 17 | $1 + 16{,}15 + 15{,}34 = 32{,}49$ |
+| | 2 | 1, 0, 0 | $1$ |
+
+Los promedios son $\hat q(s, 4) = 11{,}55$ y $\hat q(s, 5) = 16{,}75$, y se escoge admitir a 4. En el escenario 2 admitir a 5 costó menos. Con tan pocos escenarios el orden depende de cuáles salieron, y las secciones siguientes tratan ese problema.
+
+```{python}
+#| echo: false
+_d = .95 ** np.arange(3); _x = [np.dot(_d, c) for c in ([2, 3, 17], [2, 0, 1], [1, 17, 17], [1, 0, 0])]
+assert np.allclose(_x, [20.19, 2.90, 32.49, 1], atol=.006) and round((_x[0] + _x[1]) / 2, 2) == 11.55 and round((_x[2] + _x[3]) / 2, 2) == 16.75
+```
 
 Hoy hay 12 camas ocupadas y 6 pacientes en espera. Se simuló cada decisión posible con 4.000 escenarios de 60 días, y después del primer día se siguió la regla.
 
@@ -136,9 +158,11 @@ Una ronda de DCL tiene tres pasos.
 
 1. Operar la unidad con la política actual y guardar $N$ estados. En el 10 % de los días se decide al azar, para que haya estados variados.
 2. En cada estado, escoger la mejor decisión con escenarios comunes y mitades sucesivas.
-3. Entrenar una red que reciba el estado y dé la decisión escogida. Es un problema de **clasificación**, y su pérdida es menos el logaritmo de la probabilidad que la red le da a esa decisión.
+3. Entrenar una red que reciba el estado y dé la decisión escogida. Es un problema de **clasificación**, y su pérdida es la **entropía cruzada**, menos el logaritmo de la probabilidad que la red le da a esa decisión, $L(\theta) = -\frac1N \sum_{j=1}^{N} \ln \pi(a_j \mid s_j; \theta)$.
 
 La red resultante es la política de la ronda siguiente. Es la iteración de política de la semana 2. El paso 2 evalúa y mejora, y el paso 3 resume el resultado en una red, porque con millones de estados no se puede guardar en una tabla.
+
+Por ejemplo, si en dos estados la red le da a la decisión escogida probabilidades de 0,7 y 0,1, la pérdida es $-(\ln 0{,}7 + \ln 0{,}1)/2 = (0{,}36 + 2{,}30)/2 = 1{,}33$. Casi toda viene del segundo estado, que es donde la red se equivoca.
 
 ```python
 for ronda in range(3):
@@ -173,6 +197,45 @@ El panel derecho muestra qué ocurre con ocho veces menos simulación. Con 32 es
 
 DCL prueba la decisión de hoy y deja las siguientes a la política actual. También se pueden probar las de mañana y las de los días siguientes, y organizar los resultados en un árbol. **AlphaZero** [@silver2018] juega ajedrez, shogi y go de esa manera. En cada jugada recorre un árbol de posiciones futuras. Una red le indica qué jugadas explorar y cuánto vale la posición donde se detiene. Después la red se entrena para imitar las jugadas que la búsqueda prefirió, y el ciclo se repite. Es la misma idea de DCL, con una búsqueda más profunda. En ajedrez, AlphaZero examina unas
 80.000 posiciones por segundo, y el programa contra el que jugó, unos 70 millones. La red le permite mirar solo las que importan.
+
+### Búsqueda de dos etapas a mano {#ejemplo-arbol}
+
+En el servicio de la semana 2 hay dos estados. En el tranquilo solo se puede seguir, con un costo de 1. En el congestionado se puede seguir, con un costo de 10, o pagar un refuerzo, con un costo de 13 que lleva al estado tranquilo. La política actual siempre sigue, y sus valores son $v_T = 16{,}25$ y $v_C = 27{,}5$, con $\gamma = 0{,}8$. Se pone $v$ en las hojas del árbol y se calcula hacia atrás,
+
+$$
+\hat v^{(k+1)}(s) = \min_a \Big\{ c(s, a) + \gamma \sum_{s'} p(s' \mid s, a)\, \hat v^{(k)}(s') \Big\} .
+$$
+
+Con una etapa,
+
+$$
+\begin{aligned}
+\text{seguir en } C:\;& 10 + 0{,}8\,(0{,}5 \times 16{,}25 + 0{,}5 \times 27{,}5) = 27{,}5\\
+\text{refuerzo en } C:\;& 13 + 0{,}8 \times 16{,}25 = 26 \;\Rightarrow\; \hat v^{(1)}(C) = 26\\
+\text{seguir en } T:\;& 1 + 0{,}8\,(0{,}75 \times 16{,}25 + 0{,}25 \times 27{,}5) = 16{,}25 \;\Rightarrow\; \hat v^{(1)}(T) = 16{,}25
+\end{aligned}
+$$
+
+Con dos etapas se repite la cuenta con los valores nuevos,
+
+$$
+\begin{aligned}
+\text{seguir en } C:\;& 10 + 0{,}8\,(0{,}5 \times 16{,}25 + 0{,}5 \times 26) = 26{,}9\\
+\text{refuerzo en } C:\;& 13 + 0{,}8 \times 16{,}25 = 26 \;\Rightarrow\; \hat v^{(2)}(C) = 26\\
+\text{seguir en } T:\;& 1 + 0{,}8\,(0{,}75 \times 16{,}25 + 0{,}25 \times 26) = 15{,}95 \;\Rightarrow\; \hat v^{(2)}(T) = 15{,}95
+\end{aligned}
+$$
+
+Con una etapa ya se escoge el refuerzo, y es la mejora de DCL. Con dos etapas el valor de $T$ también incluye que mañana se podrá pagar el refuerzo. Los valores óptimos son 15 y 25, y cada etapa adicional acerca más la estimación.
+
+```{python}
+#| echo: false
+_v = np.array([16.25, 27.5]); _h = []
+for _ in range(2): _v = np.array([1 + .8 * (.75 * _v[0] + .25 * _v[1]), min(10 + .4 * _v.sum(), 13 + .8 * _v[0])]); _h.append(_v)
+assert np.allclose(_h, [[16.25, 26], [15.95, 26]])
+```
+
+El árbol crece rápido. Si hay $m$ decisiones y cada una puede llevar a $k$ estados, con $n$ etapas hay $(m k)^n$ hojas. En el servicio serían a lo sumo $4^2 = 16$. Con siete decisiones y cien estados posibles, dos etapas ya tienen $700^2 = 490.000$.
 
 La búsqueda profunda conviene cuando las decisiones de varios pasos se combinan y el azar es poco, como en los juegos, en los que se sabe exactamente a qué posición lleva cada jugada. En la unidad de camas, cada decisión puede terminar en cientos de estados al día siguiente, y el árbol se llena de posibilidades muy pronto. Cuando el azar domina, conviene gastar la simulación en más escenarios y no en más profundidad.
 
@@ -214,6 +277,8 @@ s = H["3_0"]; assert s["predicho"][-1] < -10 and min(s["costo"]) > H["turnos"]
 La línea roja es DQN doble. Su política cuesta `{python} es(s["iqm"], 0)` por día, cuatro veces lo que costaba la operación registrada, y ninguno de los doce registros dio una política mejor que esa operación. La red predice un costo de `{python} es(s["predicho"][-1], 0)` por día, cuando todos los costos son positivos. Y la predicción se aleja más con cada paso.
 
 La causa está en el objetivo $y = c + \gamma \min_{a'} \hat q(s', a')$. El mínimo incluye decisiones que nunca se tomaron en $s'$, y la red les asigna un valor cualquiera, porque ningún dato lo corrige. Si alguno es muy bajo, el mínimo lo escoge, y pasa al valor de $s$ y de ahí a los estados anteriores. En las semanas 6 y 7 la política iba a esos estados, observaba el costo y corregía la red. Con datos fijos el error crece en cada paso de entrenamiento.
+
+**Ejemplo.** Hay un solo estado y dos decisiones. En los registros siempre se tomó la primera, que cuesta 5 por día. Con $\gamma = 0{,}95$ su valor correcto es $5/0{,}05 = 100$. La red empieza dando 2 a la segunda, y ningún dato corrige ese número. El objetivo de la primera es $y = 5 + 0{,}95 \times \min\{\hat q_1, 2\} = 6{,}9$ en todos los pasos. La red termina con $\hat q_1 = 6{,}9$ y $\hat q_2 = 2$, y recomienda la decisión que nadie ha tomado. En una red, además, bajar $\hat q_1$ hacia 6,9 también baja $\hat q_2$, porque comparten parámetros, y el objetivo vuelve a bajar.
 
 ## CQL {#cautela}
 
@@ -296,7 +361,13 @@ Falta un caso. Si las personas hubieran seguido siempre la regla de tres camas, 
 
 En esta unidad cada política se pudo evaluar con el modelo exacto. Quien solo tiene registros no puede hacerlo, y debe recomendar o no una política que nadie ha usado. Hay tres caminos.
 
-**Días que coinciden.** Se buscan en los registros los períodos en que las personas decidieron lo mismo que decidiría la política nueva, y se promedia su costo. Con decisiones de un solo día funciona. Con decisiones en secuencia casi no hay coincidencias. Si las personas y la política coinciden en el 60 % de los días, la probabilidad de que coincidan treinta días seguidos es $0{,}6^{30}$, dos en diez millones.
+**Días que coinciden.** Se buscan en los registros los períodos en que las personas decidieron lo mismo que decidiría la política nueva, y se promedia su costo. Si $a_i$ es la decisión registrada, $c_i$ su costo y $\pi$ la política nueva,
+
+$$
+\hat J = \frac{\sum_i \mathbb 1[a_i = \pi(s_i)]\; c_i}{\sum_i \mathbb 1[a_i = \pi(s_i)]} .
+$$
+
+Por ejemplo, en cinco días las personas dejaron libres 2, 3, 3, 1 y 3 camas, con costos de 9, 4, 6, 12 y 5, y la política nueva habría dejado 3, 3, 2, 3 y 3. Coinciden el segundo y el quinto día, y el costo estimado es $(4 + 5)/2 = 4{,}5$. Con decisiones de un solo día funciona. Con decisiones en secuencia casi no hay coincidencias. Si las personas y la política coinciden en el 60 % de los días, la probabilidad de que coincidan treinta días seguidos es $0{,}6^{30}$, dos en diez millones.
 
 **Modelo estimado.** Se simula la política nueva en un modelo ajustado con los registros. La respuesta vale lo que vale el modelo. Se comprueba primero que reproduzca lo que ya pasó, por ejemplo que al simular la operación de las personas dé un costo cercano al registrado.
 

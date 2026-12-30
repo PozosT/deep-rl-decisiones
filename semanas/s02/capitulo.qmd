@@ -39,7 +39,7 @@ decidir.
 
 ## El registro de operación {#registro}
 
-La programación dinámica usa $p(s' \mid s, a)$ y $c(s, a)$. Los métodos de esta semana usan
+La programación dinámica usa las matrices de transición, con entradas $p(s' \mid s, a)$, y los costos $c(s, a)$. Desde esta semana [las matrices no se escriben](../s01/capitulo.qmd#nombres). El modelo sigue teniendo etapas, variables, estados y decisiones, y en lugar del último paso hay un simulador o un registro del que salen
 **transiciones** observadas. Cada una tiene cuatro datos, el estado en que amaneció el sistema, la decisión
 que se tomó, el costo que se pagó y el estado al que se llegó.
 
@@ -70,8 +70,13 @@ $$
 G_t = c_{t+1} + \gamma\, c_{t+2} + \gamma^2 c_{t+3} + \cdots = c_{t+1} + \gamma\, G_{t+1},
 $$
 
-y Monte Carlo estima $v_\pi(s)$ con el promedio de los retornos observados después de visitar $s$. La
-segunda igualdad permite calcular todos los retornos en una sola pasada, del último día al primero.
+y Monte Carlo estima $v_\pi(s)$ con el promedio de los retornos observados después de visitar $s$. Si el estado se visitó $N(s)$ veces,
+
+$$
+\hat v(s) = \frac{1}{N(s)} \sum_{t \,:\, s_t = s} G_t .
+$$
+
+En la definición de $G_t$, la segunda igualdad permite calcular todos los retornos en una sola pasada, del último día al primero.
 
 ::: {.callout-note collapse="true" title="Primera visita y cada visita"}
 Si el registro se divide en episodios, el promedio puede usar solo la primera visita a $s$ en cada episodio o
@@ -83,8 +88,16 @@ convergen a $v_\pi(s)$. En la unidad, que nunca termina, aquí se usan todas las
 ### Cálculo con dos estados {#ejemplo-dos-estados}
 
 En la clase de la semana 1 se evaluó un servicio que amanece **tranquilo** ($T$), con un costo de 1 por día, o
-**congestionado** ($C$), con un costo de 10, y con $\gamma = 0{,}8$. Con las probabilidades se obtuvo $v_T = 16{,}25$
-y $v_C = 27{,}5$. Suponga ahora que solo se tiene un registro de cinco días, $T, T, C, C, T$, y que el sexto
+**congestionado** ($C$), con un costo de 10, y con $\gamma = 0{,}8$. Desde $T$ se pasa a $C$ con probabilidad 0,25, y desde $C$ se pasa a $T$ con probabilidad 0,5. Con esas probabilidades el sistema de ecuaciones es
+
+$$
+\begin{aligned}
+v_T &= 1 + 0{,}8\,(0{,}75\, v_T + 0{,}25\, v_C) &&\Rightarrow\; 0{,}4\, v_T - 0{,}2\, v_C = 1\\
+v_C &= 10 + 0{,}8\,(0{,}5\, v_T + 0{,}5\, v_C) &&\Rightarrow\; -0{,}4\, v_T + 0{,}6\, v_C = 10
+\end{aligned}
+$$
+
+Al sumar las dos ecuaciones de la derecha queda $0{,}4\, v_C = 11$, de modo que $v_C = 27{,}5$ y $v_T = (1 + 5{,}5)/0{,}4 = 16{,}25$. Suponga ahora que solo se tiene un registro de cinco días, $T, T, C, C, T$, y que el sexto
 amanece congestionado. Los retornos se calculan desde el final.
 
 ```{python}
@@ -143,7 +156,17 @@ $$
 \hat v_n = \frac{(n-1)\,\hat v_{n-1} + G_n}{n} = \hat v_{n-1} + \frac{1}{n}\,\big[\,G_n - \hat v_{n-1}\,\big].
 $$
 
-La estimación nueva es la anterior más una fracción de la diferencia entre lo que se observó y lo que se
+Con los tres retornos de $T$ en el orden en que se calcularon, 1, 15,912 y 13,730, la estimación pasa por
+
+$$
+\begin{aligned}
+\hat v_1 &= 1,\\
+\hat v_2 &= 1 + \tfrac12\,(15{,}912 - 1) = 8{,}456,\\
+\hat v_3 &= 8{,}456 + \tfrac13\,(13{,}730 - 8{,}456) = 10{,}214 ,
+\end{aligned}
+$$
+
+que es el mismo promedio de antes. La estimación nueva es la anterior más una fracción de la diferencia entre lo que se observó y lo que se
 esperaba. Todos los métodos de este capítulo tienen esa forma,
 
 $$
@@ -163,7 +186,7 @@ entonces $x_n \to \mu$ con probabilidad 1.
 :::
 
 La primera condición permite llegar a $\mu$ desde cualquier valor inicial, y la segunda reduce el efecto del
-azar. El paso $1/n$ cumple las dos, y también $1/n^{0{,}6}$. Un paso constante cumple la primera y no la segunda. El
+azar. Con $\alpha_n = 1/n$, la suma de los primeros 10.000 pasos es 9,8 y sigue creciendo, mientras que la suma de sus cuadrados se queda en 1,64. Con un paso constante de 0,1, la suma de los cuadrados de los primeros 10.000 pasos es $10.000 \times 0{,}01 = 100$, y tampoco se detiene. El paso $1/n$ cumple las dos condiciones, y también $1/n^{0{,}6}$. Un paso constante cumple la primera y no la segunda. El
 resultado es de la familia que estudiaron @robbins1951, y el capítulo 6 de @zhao2025 lo demuestra.
 
 ::: {.callout-note collapse="true" title="Demostración de la convergencia en media cuadrática"}
@@ -288,6 +311,14 @@ $q_*$ hay que probarlas. La forma más usada es la política **$\varepsilon$-vor
 $1 - \varepsilon$ se toma la decisión de menor $\hat q$ en el estado actual, y con probabilidad $\varepsilon$ se toma una
 al azar entre todas las factibles, incluida la de menor $\hat q$.
 
+Si en el estado hay $m$ decisiones factibles, la probabilidad de cada una es
+
+$$
+\pi(a \mid s) = \begin{cases} 1 - \varepsilon + \varepsilon/m & \text{si } a \text{ es la de menor } \hat q(s, a),\\ \varepsilon/m & \text{si es otra.} \end{cases}
+$$
+
+En $(7,5)$ se puede admitir a 0, 1, 2 o 3, así que $m = 4$. Con $\varepsilon = 0{,}1$, la decisión de menor $\hat q$ se toma con probabilidad $0{,}9 + 0{,}1/4 = 0{,}925$ y cada una de las otras tres con $0{,}025$. La suma es $0{,}925 + 3 \times 0{,}025 = 1$.
+
 Explorar cuesta, porque se toman a propósito decisiones que parecen peores. En una unidad real ese costo lo
 asumen los pacientes, y es la razón principal para entrenar con un simulador.
 
@@ -333,7 +364,21 @@ Todas las decisiones de la tabla son voraces. El segundo día se pidió refuerzo
 era cero y el de seguir ya era 5. Una tabla que empieza en cero, cuando se minimizan costos positivos, hace que
 parezca barata cualquier decisión sin probar, y eso produce exploración adicional al comienzo.
 
-Los valores exactos son $q_*(T, \text{seguir}) = 15$, $q_*(C, \text{seguir}) = 26$ y $q_*(C, \text{refuerzo}) = 25$. En seis días la
+Para saber qué tan lejos está la tabla se calculan los valores exactos con las probabilidades, que el algoritmo no conoce. Las ecuaciones son
+
+$$
+\begin{aligned}
+q_*(T, \text{seguir}) &= 1 + 0{,}8\,(0{,}75\, m_T + 0{,}25\, m_C)\\
+q_*(C, \text{seguir}) &= 10 + 0{,}8\,(0{,}5\, m_T + 0{,}5\, m_C)\\
+q_*(C, \text{refuerzo}) &= 13 + 0{,}8\, m_T
+\end{aligned}
+$$
+
+donde $m_T = q_*(T, \text{seguir})$ y $m_C = \min\{q_*(C, \text{seguir}),\, q_*(C, \text{refuerzo})\}$.
+
+Suponga que en $C$ es mejor el refuerzo. Entonces $m_C = 13 + 0{,}8\, m_T$, y al reemplazar en la primera, $0{,}4\, m_T = 1 + 0{,}2\,(13 + 0{,}8\, m_T)$. Resulta $0{,}24\, m_T = 3{,}6$, es decir, $m_T = 15$ y $m_C = 25$. Falta comprobar el supuesto. Seguir cuesta $10 + 0{,}8\,(7{,}5 + 12{,}5) = 26$, más que 25, y el supuesto era correcto.
+
+Los valores exactos son, entonces, $q_*(T, \text{seguir}) = 15$, $q_*(C, \text{seguir}) = 26$ y $q_*(C, \text{refuerzo}) = 25$. En seis días la
 tabla está lejos de ellos, aunque ya prefiere el refuerzo. En el panel se puede ver cuántos días necesita para
 acercarse, y qué pasa si el paso es grande.
 
@@ -485,8 +530,38 @@ mo = {k: np.array(v) for k, v in d["modelo"].items()}
 assert abs(np.median(mo["90"]) - d["optimo"]) < .01 and mo["90"].max() < d["reserva1"]
 ```
 
-La unidad registra también cuántas urgencias llegaron, cuántos pacientes nuevos y cuántas altas hubo. Con esos conteos se
-estiman las dos tasas de llegada y la probabilidad de alta, se reemplazan en el modelo de la semana 1 y se calcula la política óptima con iteración
+Un registro también sirve para estimar la matriz de transición. Cada probabilidad es la fracción de las veces que, desde $s$ y con la decisión $a$, se llegó a $s'$,
+
+$$
+\hat p(s' \mid s, a) = \frac{N(s, a, s')}{\sum_{s''} N(s, a, s'')} .
+$$
+
+En el registro del servicio, $T, T, C, C, T, C$, hay cinco transiciones. Desde $T$ se pasó una vez a $T$ y dos veces a $C$. Desde $C$ se pasó una vez a $C$ y una vez a $T$. La matriz estimada y el sistema que se resuelve con ella son
+
+$$
+\hat P = \begin{array}{c|cc} & T & C \\ \hline T & 1/3 & 2/3 \\ C & 1/2 & 1/2 \end{array}
+\qquad\Rightarrow\qquad
+\begin{aligned}
+\hat v_T &= 1 + 0{,}8\,(\tfrac13\, \hat v_T + \tfrac23\, \hat v_C)\\
+\hat v_C &= 10 + 0{,}8\,(\tfrac12\, \hat v_T + \tfrac12\, \hat v_C)
+\end{aligned}
+$$
+
+La solución es $\hat v_T = 26{,}2$ y $\hat v_C = 34{,}1$. Los valores exactos son 16,25 y 27,5. La diferencia se debe a que con cinco días la probabilidad de congestionarse se estimó en 2/3 cuando es 1/4.
+
+```{python}
+#| echo: false
+_v = np.linalg.solve(np.eye(2) - .8 * np.array([[1/3, 2/3], [.5, .5]]), [1, 10]); assert np.allclose(_v, [26.18, 34.12], atol=.01)
+```
+
+En la unidad no hace falta estimar por separado cada entrada de las matrices, que son miles. Todas dependen de tres números, porque se sabe cómo se calcula la fila de cada estado. La unidad registra cuántas urgencias llegaron, cuántos pacientes nuevos y cuántas altas hubo, y con esos conteos
+
+$$
+\hat\lambda_{\text{urg}} = \frac{\text{urgencias}}{\text{días}}, \qquad \hat\lambda_{\text{prog}} = \frac{\text{nuevos}}{\text{días}}, \qquad \hat p_{\text{alta}} = \frac{\text{altas}}{\text{suma de los hospitalizados}} .
+$$
+
+Por ejemplo, si en cinco días llegan 0, 2, 1, 0 y 1 urgencias, $\hat\lambda_{\text{urg}} = 4/5 = 0{,}8$. Si en esos días hubo 8, 9, 7, 10 y 8 hospitalizados y recibieron el alta 3, 4, 2, 5 y 2, $\hat p_{\text{alta}} = 16/42 = 0{,}38$. Con las
+tres estimaciones se arman las matrices de la semana 1 y se calcula la política óptima con iteración
 de valor. Se repite el ejercicio con 20 registros distintos.
 
 | Días de registro | Costo por día, mediana | Peor de 20 registros |

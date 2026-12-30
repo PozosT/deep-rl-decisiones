@@ -48,13 +48,35 @@ ab = ay.ABRE / (ay.ABRE + ay.CIERRA); assert ab[-1] < .5 and ab.argmin() == 7
 
 ### Formulación {#modelo}
 
-| Elemento | Definición |
-|:---|:--------|
-| Estado | Las cargas en la bodega y, para cada municipio, sus reservas, los días que lleva sin ayuda y si la vía está abierta |
-| Decisión | Cuántas cargas se envían hoy a cada municipio, sin pasar de 8 en total ni de lo que hay en la bodega |
-| Incertidumbre | Las cargas que llegan a la bodega, las vías de mañana y el consumo |
-| Transición | Las reservas suben con la entrega y bajan con el consumo. Los días sin ayuda aumentan si no alcanza y vuelven a cero si alcanza |
-| Costo | El costo de privación de todos los municipios |
+1. **Etapas.** Cada mañana, $t = 0, 1, \dots, 29$. Es un problema de horizonte finito, porque la emergencia dura 30 días.
+2. **Variables.** El estado tiene $B_t$, las cargas en la bodega, y para cada municipio $i$ sus reservas $h_i$, los días sin ayuda $k_i$ y la vía $v_i$, abierta o cerrada. La decisión es $x = (x_1, \dots, x_8)$, las cargas que se envían hoy. Las variables aleatorias son las cargas que llegan a la bodega, $L_t$, el consumo de cada municipio, $u_i$, y las vías de mañana.
+3. **Espacio de estados.** La bodega tiene 21 niveles y las vías $2^8 = 256$ combinaciones. Si las reservas se redondearan a cinco niveles y los días sin ayuda a ocho, habría $21 \times 256 \times 5^8 \times 8^8$ estados, más de $10^{16}$.
+4. **Conjunto de decisiones.** Los repartos enteros con
+$$
+\sum_i x_i \le \min(8, B_t), \qquad h_i + x_i \le 4, \qquad x_i = 0 \text{ si la vía de } i \text{ está cerrada}.
+$$
+5. **Costo inmediato.** El costo de privación de los ocho municipios, que se define en la [sección siguiente](#privacion).
+6. **Matriz de transición.** Hay tres partes independientes.
+    - Bodega. $B_{t+1} = \min\big(B_t - \sum_i x_i + L_t,\, 20\big)$, con $L_t$ igual a 0, 3, 6, 9 o 14 y probabilidades 0,25, 0,25, 0,30, 0,15 y 0,05.
+    - Municipios. Si $\phi_i = \max\big(1 - (h_i + x_i)/u_i,\, 0\big)$ es la fracción de la gente a la que no le alcanza, las reservas pasan a $\max(h_i + x_i - u_i, 0)$ y los días sin ayuda a $(k_i + 1)\,\phi_i$.
+    - Vías. Cada una tiene su propia matriz de dos estados.
+
+**Matriz de una vía.** La de El Alto se cierra con probabilidad 0,35 y se abre con probabilidad 0,25, y la de La Ribera, con 0,03 y 0,80.
+
+$$
+P_{\text{El Alto}} = \begin{array}{c|cc} & \text{abierta} & \text{cerrada} \\ \hline \text{abierta} & 0{,}65 & 0{,}35 \\ \text{cerrada} & 0{,}25 & 0{,}75 \end{array}
+\qquad
+P_{\text{La Ribera}} = \begin{array}{c|cc} & \text{abierta} & \text{cerrada} \\ \hline \text{abierta} & 0{,}97 & 0{,}03 \\ \text{cerrada} & 0{,}80 & 0{,}20 \end{array}
+$$
+
+En el largo plazo la vía de El Alto está abierta una fracción $\mu$ de los días que cumple $\mu = 0{,}65\,\mu + 0{,}25\,(1 - \mu)$. De ahí $0{,}60\,\mu = 0{,}25$ y $\mu = 0{,}42$. La de La Ribera está abierta el 96 %.
+
+La probabilidad de que mañana las ocho vías estén en cierta situación es el producto de ocho entradas, una de cada matriz. Si hoy están abiertas las dos de este ejemplo, la probabilidad de que mañana El Alto esté cerrado y La Ribera abierta es $0{,}35 \times 0{,}97 = 0{,}34$. Con las ocho vías la matriz tendría $256 \times 256$ entradas, y falta multiplicarla por la bodega y los consumos. Por eso se simula.
+
+```{python}
+#| echo: false
+assert (ay.CIERRA[7], ay.ABRE[7], ay.CIERRA[0], ay.ABRE[0]) == (.35, .25, .03, .80) and round(ab[7], 2) == .42 and round(ab[0], 2) == .96 and round(.35 * .97, 2) == .34 and 21 * 256 * 5**8 * 8**8 > 1e16 and ay.LLEGA[0].tolist() == [0, 3, 6, 9, 14] and ay.LLEGA[1].tolist() == [.25, .25, .3, .15, .05]
+```
 
 Guardar cargas en la bodega también es una decisión. Si hoy están cerradas las vías de los municipios que más las necesitan, puede convenir esperar.
 
@@ -73,13 +95,14 @@ $$
 c(k) = \frac{k(k+1)}{2}.
 $$ {#eq-privacion}
 
-Los primeros cuatro días cuestan 1, 3, 6 y 10. Es la tabla de la lectura, medida por cada mil personas. Si la ayuda alcanza solo para una parte de la gente, los días sin ayuda se multiplican por la fracción que falta.
+El costo del día es la suma sobre los municipios, $\sum_i g_i\, c(k_i)$, donde $g_i$ son los miles de personas y $k_i$ los días sin ayuda después de la entrega. Los primeros cuatro días cuestan 1, 3, 6 y 10. Es la tabla de la lectura, medida por cada mil personas. Si la ayuda alcanza solo para una parte de la gente, los días sin ayuda se multiplican por la fracción que falta.
 
-**Ejemplo.** El Carmen tiene 6.000 personas y consume 0,6 cargas por día. Lleva dos días sin ayuda. Hoy tampoco recibe, y es su tercer día. El costo es $6 \times c(3) = 6 \times 6 = 36$. Si recibiera una carga no tendría costo, y quedarían 0,4 cargas para mañana.
+**Ejemplo.** El Carmen tiene 6.000 personas y consume 0,6 cargas por día. Lleva dos días sin ayuda. Hoy tampoco recibe, y es su tercer día. El costo es $6 \times c(3) = 6 \times 6 = 36$. Si recibiera una carga no tendría costo, y quedarían 0,4 cargas para mañana. Si tuviera 0,3 cargas, alcanzaría para la mitad de la gente. Entonces $\phi = 0{,}5$, los días sin ayuda serían $3 \times 0{,}5 = 1{,}5$ y el costo, $6 \times 1{,}5 \times 2{,}5/2 = 11{,}25$.
 
 ```{python}
 #| echo: false
 e_ = ay.Emergencia(1, 0); e_.uso[:] = e_.gente / 10; e_.sin[:] = 0; e_.hay[:] = 1.4; e_.hay[0, 3] = 0; e_.sin[0, 3] = 2; assert abs(e_.dia(np.zeros((1, 8), int))[0, 3] - 36) < 1e-9
+e_ = ay.Emergencia(1, 0); e_.uso[:] = e_.gente / 10; e_.sin[0, 3] = 2; e_.hay[0, 3] = .3; assert abs(e_.dia(np.zeros((1, 8), int))[0, 3] - 11.25) < 1e-9
 e_ = ay.Emergencia(1, 0); e_.uso[:] = e_.gente / 10; e_.sin[0, 3] = 2; x_ = np.zeros((1, 8), int); x_[0, 3] = 1; assert e_.dia(x_)[0, 3] == 0 and abs(e_.hay[0, 3] - .4) < 1e-9
 ```
 

@@ -18,53 +18,158 @@ import numpy as np
 import matplotlib.pyplot as plt
 from ayudas import *
 from unidad_camas import Unidad, poisson
+from modelos_s01 import *
 ```
 
 La [lectura](lectura.qmd) mostró que escoger cada mañana la decisión de menor costo para ese día
-resulta, a largo plazo, más costoso que admitir a todos los que quepan. Este capítulo formula la
-admisión de pacientes como un proceso de decisión de Markov, define el valor de una política y calcula
-la política óptima con iteración de valor y con iteración de política. El orden es el de los capítulos
-1 a 4 de @zhao2025, con dos diferencias: el modelo se describe con los cinco elementos de @powell2022, y
-se minimizan costos en lugar de maximizar recompensas.
+resulta, a largo plazo, más costoso que admitir a todos los que quepan. Este capítulo empieza por el
+modelamiento, con seis pasos que se aplican en el mismo orden a seis problemas distintos. Después evalúa una política, calcula la mejor y vuelve a la
+unidad hospitalaria. Cada método se presenta con sus ecuaciones escritas, un ejemplo de tres estados que se resuelve a mano y el mismo cálculo en la unidad.
+Los pasos del modelo siguen el capítulo 2 de @puterman2005, y los algoritmos siguen los capítulos 1 a 4 de @zhao2025.
 
 Al terminar, usted puede pasar de la descripción de un sistema a un modelo de decisión
-secuencial, calcular su política óptima e identificar los supuestos de los que depende.
+secuencial, escribir y resolver el sistema de ecuaciones de una política, calcular la política óptima e identificar los supuestos de los que depende.
 
-## Elementos del modelo {#elementos}
+## Modelamiento de una decisión secuencial {#elementos}
 
 Una decisión es *secuencial* cuando se repite y cada decisión cambia la situación en la que
-se tomará la siguiente. Todo problema de este tipo se describe con cinco elementos.
+se tomará la siguiente. Un modelo de este tipo se escribe en seis pasos, siempre en este orden, porque cada uno usa lo que se definió en los anteriores.
 
-| Elemento | Pregunta que responde | En la unidad hospitalaria |
-|:--|:--|:--|
-| Estado $S_t$ | ¿Qué hay que saber hoy para decidir? | Camas ocupadas $o$ y pacientes en espera $w$ |
-| Decisión $a_t$ | ¿Qué se controla? | Cuántos pacientes programados admitir |
-| Información exógena $W_{t+1}$ | ¿Qué se conoce después de decidir? | Urgencias $U$, altas $D$ y programados nuevos $N$ |
-| Transición | ¿Cómo se llega al estado de mañana? | Las ecuaciones de la sección siguiente |
-| Objetivo | ¿Qué se quiere minimizar, y durante cuánto tiempo? | Costo esperado de espera, remisión y lista llena |
+| Paso | Se escribe | Pregunta que responde |
+|:--|:---|:-----|
+| 1. Etapas | $t = 1, 2, \dots, T$, con $T$ finito o infinito | ¿Cuándo se decide y cuántas veces? |
+| 2. Variables | $S_t$ de estado, $A_t$ de decisión, $W_{t+1}$ aleatoria | ¿Qué se observa, qué se controla y qué se conoce después de decidir? |
+| 3. Espacio de estados | $\mathcal S$ | ¿Qué valores puede tomar el estado? |
+| 4. Conjunto de decisiones | $\mathcal A_t(s)$, uno por cada estado y cada etapa | ¿Qué se puede hacer en este estado? |
+| 5. Recompensa inmediata | $r_t(s, a)$, o el costo $c_t(s, a) = -r_t(s, a)$ | ¿Cuánto se gana o se paga en esta etapa? |
+| 6. Matriz de transición | $P_t(a)$, una por cada decisión y cada etapa | ¿Con qué probabilidad se llega a cada estado? |
 
-El modelo incluye el orden de los eventos. Cada mañana se observa el estado, se
-decide y luego llega la información. Una regla que use las urgencias de hoy para decidir las
-admisiones de hoy no se puede aplicar, porque a esa hora nadie las conoce.
+: {tbl-colwidths="[22,40,38]"}
 
-### Variable de estado y propiedad de Markov {#estado}
+La matriz $P_t(a)$ tiene una fila por cada estado de hoy y una columna por cada estado de la etapa siguiente. En la fila $s$ y la columna $s'$ está
+$$
+p_t(s' \mid s, a) = \Pr\big(S_{t+1} = s' \mid S_t = s,\, A_t = a\big), \qquad \sum_{s' \in \mathcal S} p_t(s' \mid s, a) = 1 .
+$$
+Cada fila suma 1, y esa suma es la primera comprobación que se hace. Si las recompensas y las probabilidades son iguales en todas las etapas, el modelo es **estacionario** y se omite el subíndice $t$.
 
-::: {#def-markov}
-## Propiedad de Markov
-El estado cumple la propiedad de Markov si, dados $S_t$ y $a_t$, la distribución de $S_{t+1}$ y
-del costo no depende de lo que ocurrió antes de $t$.
-:::
+El modelo incluye el orden de los sucesos. En cada etapa se observa el estado, se decide y luego llega la información. En los problemas con ganancias se maximiza la suma de las recompensas, y en los problemas con costos se minimiza la suma de los costos. Es el mismo problema, porque $c = -r$.
 
-La propiedad depende de cómo se escoja el estado. Aquí cada paciente recibe el alta con
-la misma probabilidad cada día, sin importar cuánto lleva hospitalizado, y por eso basta contar
-las camas ocupadas. Si el alta fuera más probable después del tercer día, dos unidades con siete
-camas ocupadas podrían tener un número de altas muy distinto al día siguiente, según cuándo ingresaron
-los pacientes. El estado tendría que incluir cuántos llevan un día, cuántos dos y cuántos tres o más.
+### Conservación de una vía rural {#via}
 
-### Transición {#transicion}
+Una secretaría de infraestructura revisa cada año el estado de una vía y decide qué obra contrata. Estos problemas se han resuelto con procesos de decisión de Markov en redes completas, por ejemplo en las carreteras de Arizona [@golabi1982].
 
-Con $B = 10$ camas y una lista de $L = 10$ puestos, la decisión cumple
-$0 \le a \le \min(w,\, B - o)$. Después de decidir,
+1. **Etapas.** Los años, $t = 1, 2, \dots$, sin una fecha final.
+2. **Variables.** $S_t$ es el estado de la vía al comenzar el año. $A_t$ es la obra que se contrata. El deterioro durante el año es aleatorio.
+3. **Espacio de estados.** $\mathcal S = \{B, R, M\}$, para buena, regular y mala.
+4. **Conjunto de decisiones.** Depende del estado, porque una vía buena no necesita obra y una mala no se arregla con mantenimiento.
+$$
+\mathcal A(B) = \{\text{nada}\}, \quad \mathcal A(R) = \{\text{nada, mantener}\}, \quad \mathcal A(M) = \{\text{nada, rehabilitar}\}.
+$$
+5. **Costo inmediato.** En millones de pesos por kilómetro y por año. Los usuarios pagan 0 en una vía buena, 4 en una regular y 24 en una mala. Mantener cuesta 6 y rehabilitar cuesta 70, además de lo que pagan los usuarios ese año.
+$$
+\begin{aligned}
+c(B, \text{nada}) &= 0, & c(R, \text{nada}) &= 4, & c(R, \text{mantener}) &= 4 + 6 = 10,\\
+& & c(M, \text{nada}) &= 24, & c(M, \text{rehabilitar}) &= 24 + 70 = 94 .
+\end{aligned}
+$$
+6. **Matrices de transición.** Si no se hace nada, una vía buena pasa a regular con probabilidad 0,25, una regular pasa a mala con probabilidad 0,25 y una mala sigue mala. El mantenimiento devuelve la vía a buena con probabilidad 0,75. La rehabilitación siempre la deja buena.
+$$
+P(\text{nada}) = \begin{array}{c|ccc} & B & R & M \\ \hline B & 0{,}75 & 0{,}25 & 0 \\ R & 0 & 0{,}75 & 0{,}25 \\ M & 0 & 0 & 1 \end{array}
+$$
+$$
+P(\text{mantener}) = \begin{array}{c|ccc} & B & R & M \\ \hline R & 0{,}75 & 0{,}25 & 0 \end{array}
+\qquad
+P(\text{rehabilitar}) = \begin{array}{c|ccc} & B & R & M \\ \hline M & 1 & 0 & 0 \end{array}
+$$
+
+Las dos últimas matrices tienen una sola fila, porque esas decisiones solo existen en un estado. Este ejemplo se usa en el resto del capítulo para hacer a mano todos los cálculos.
+
+### Venta de boletas con precio variable {#boletas}
+
+Un teatro tiene dos puestos sin vender y faltan tres semanas para la función. Cada semana fija un precio, y a lo sumo aparece un comprador. Aquí **las matrices cambian con la etapa**, porque la gente compra con más facilidad cuando se acerca la fecha.
+
+1. **Etapas.** Las semanas, $t = 1, 2, 3$. Después de la tercera los puestos no valen nada.
+2. **Variables.** $S_t$ es el número de puestos sin vender. $A_t$ es el precio. La compra de la semana es aleatoria.
+3. **Espacio de estados.** $\mathcal S = \{0, 1, 2\}$.
+4. **Conjunto de decisiones.** $\mathcal A_t(0) = \{\text{cerrar}\}$ y $\mathcal A_t(1) = \mathcal A_t(2) = \{\text{alto, bajo}\}$. El precio alto es 100 y el bajo es 60, en miles de pesos.
+5. **Recompensa inmediata.** El precio por la probabilidad de vender, $r_t(s, a) = \text{precio}(a) \times \theta_t(a)$ si $s \ge 1$, y cero si no quedan puestos.
+
+| Probabilidad de vender $\theta_t(a)$ | Semana 1 | Semana 2 | Semana 3 |
+|:---|:-:|:-:|:-:|
+| Precio alto, 100 | 0,2 | 0,4 | 0,5 |
+| Precio bajo, 60 | 0,5 | 0,7 | 0,9 |
+
+6. **Matrices de transición.** Si se vende, queda un puesto menos. Hay dos precios y tres semanas, así que se escriben seis matrices. Las del precio alto son las siguientes, y las del precio bajo tienen la misma forma con las probabilidades de la segunda fila de la tabla.
+$$
+\small P_1(\text{alto}) = \begin{array}{c|ccc} & 0 & 1 & 2 \\ \hline 0 & 1 & 0 & 0 \\ 1 & 0{,}2 & 0{,}8 & 0 \\ 2 & 0 & 0{,}2 & 0{,}8 \end{array}
+\;\;
+P_2(\text{alto}) = \begin{array}{c|ccc} & 0 & 1 & 2 \\ \hline 0 & 1 & 0 & 0 \\ 1 & 0{,}4 & 0{,}6 & 0 \\ 2 & 0 & 0{,}4 & 0{,}6 \end{array}
+\;\;
+P_3(\text{alto}) = \begin{array}{c|ccc} & 0 & 1 & 2 \\ \hline 0 & 1 & 0 & 0 \\ 1 & 0{,}5 & 0{,}5 & 0 \\ 2 & 0 & 0{,}5 & 0{,}5 \end{array}
+$$
+
+### Unidad hospitalaria de dos camas {#dos-camas}
+
+En los ejemplos anteriores las probabilidades de la matriz eran un dato. Casi siempre hay que calcularlas a partir de las variables aleatorias. Se muestra con una unidad muy pequeña, de **dos camas** y un solo puesto en la lista de espera. Es el problema de la lectura en miniatura.
+
+1. **Etapas.** Los días, sin una fecha final.
+2. **Variables.** El estado tiene dos, las camas ocupadas $o$ y los pacientes en espera $w$. La decisión $a$ es cuántos pacientes de la lista se admiten. Las variables aleatorias son las urgencias $U$, las altas $D$ y los pacientes programados nuevos $N$.
+3. **Espacio de estados.** Todas las parejas $(o, w)$ con $o \in \{0, 1, 2\}$ y $w \in \{0, 1\}$. Son $3 \times 2 = 6$ estados.
+4. **Conjunto de decisiones.** No se admiten más pacientes de los que esperan ni de los que caben, es decir, $\mathcal A(o, w) = \{0, \dots, \min(w,\, 2 - o)\}$. En $(1, 1)$ es $\{0, 1\}$, y en $(2, 1)$ es $\{0\}$.
+5. **Costo inmediato.** 1 por cada paciente que sigue en espera, 15 por cada urgencia que no encuentra cama y 10 por cada paciente nuevo que no cabe en la lista.
+6. **Matrices de transición.** Suponga que $U$ y $N$ valen 0 o 1 con probabilidad 1/2, y que cada paciente recibe el alta con probabilidad 1/2.
+
+La fila del estado $(1, 1)$ con la decisión $a = 1$ se calcula así. Después de admitir hay dos camas ocupadas y nadie en espera. Si llega una urgencia, no encuentra cama y se remite. Con dos pacientes hospitalizados, el número de altas es 0, 1 o 2, con probabilidades 1/4, 1/2 y 1/4. La lista de mañana es $N$.
+
+| Altas $D$ | Nuevos $N$ | Probabilidad | Estado de mañana $(2 - D,\ N)$ |
+|:-:|:-:|:-:|:-:|
+| 0 | 0 | $1/4 \times 1/2 = 0{,}125$ | (2, 0) |
+| 0 | 1 | $1/4 \times 1/2 = 0{,}125$ | (2, 1) |
+| 1 | 0 | $1/2 \times 1/2 = 0{,}25$ | (1, 0) |
+| 1 | 1 | $1/2 \times 1/2 = 0{,}25$ | (1, 1) |
+| 2 | 0 | $1/4 \times 1/2 = 0{,}125$ | (0, 0) |
+| 2 | 1 | $1/4 \times 1/2 = 0{,}125$ | (0, 1) |
+
+Con la decisión $a = 0$ queda una cama libre y un paciente en espera. La urgencia sí encuentra cama, de modo que hay que separar los casos $U = 0$ y $U = 1$. Por ejemplo, mañana hay cero camas ocupadas si no llega nadie y el paciente recibe el alta, o si llega una urgencia y los dos reciben el alta.
+$$
+\Pr(o' = 0) = \underbrace{\tfrac12}_{U = 0} \times \tfrac12 + \underbrace{\tfrac12}_{U = 1} \times \tfrac14 = 0{,}375 .
+$$
+La lista sigue llena, porque el paciente que espera ocupa el único puesto, y entonces $w' = 1$ con seguridad. Las dos filas quedan así.
+$$
+\begin{array}{c|cccccc|c}
+\text{Desde } (1,1) & (0,0) & (0,1) & (1,0) & (1,1) & (2,0) & (2,1) & \text{Suma}\\ \hline
+a = 0 & 0 & 0{,}375 & 0 & 0{,}5 & 0 & 0{,}125 & 1\\
+a = 1 & 0{,}125 & 0{,}125 & 0{,}25 & 0{,}25 & 0{,}125 & 0{,}125 & 1
+\end{array}
+$$
+
+El costo inmediato también es una esperanza. Con $a = 0$ se paga 1 por la espera y, si llega un paciente nuevo, 10 porque no cabe. Con $a = 1$ se paga 15 si llega una urgencia.
+$$
+c\big((1,1), 0\big) = 1 + 10 \times \tfrac12 = 6, \qquad c\big((1,1), 1\big) = 15 \times \tfrac12 = 7{,}5 .
+$$
+
+Las demás filas se calculan de la misma manera. El procedimiento general es enumerar los sucesos posibles, calcular con cada uno el estado de mañana y sumar las probabilidades de los sucesos que llevan al mismo estado.
+$$
+p(s' \mid s, a) = \sum_{w \,:\, f(s, a, w) = s'} \Pr(W = w),
+$$
+donde $f(s, a, w)$ es el estado de mañana cuando ocurre el suceso $w$.
+
+### Unidad hospitalaria de diez camas {#unidad}
+
+La unidad de la lectura tiene $B = 10$ camas y una lista de $L = 10$ puestos. Los seis pasos son los mismos.
+
+1. **Etapas.** Los días, sin una fecha final. Se decide cada mañana.
+2. **Variables.** Estado $(o, w)$, decisión $a$ e información aleatoria $(U, D, N)$. Las urgencias siguen una Poisson de media 1 y los programados nuevos una Poisson de media 2. Cada paciente recibe el alta con probabilidad 0,4.
+3. **Espacio de estados.** $\mathcal S = \{(o, w) : 0 \le o \le 10,\ 0 \le w \le 10\}$, con $11 \times 11 = 121$ estados.
+4. **Conjunto de decisiones.** $\mathcal A(o, w) = \{0, 1, \dots, \min(w,\, 10 - o)\}$, igual todos los días. En $(7, 5)$ es $\{0, 1, 2, 3\}$.
+5. **Costo inmediato.** Está en la sección [Costo de un día](#costo).
+6. **Matrices de transición.** Están en la sección [Transición](#transicion). Hay una por cada número de admitidos, y cada una tiene 121 filas y 121 columnas.
+
+Una regla que use las urgencias de hoy para decidir las admisiones de hoy no se puede aplicar, porque a esa hora nadie las conoce. Los parámetros son ilustrativos.
+
+#### Transición {#transicion}
+
+Después de decidir,
 
 $$
 \begin{aligned}
@@ -77,21 +182,22 @@ Aquí $y$ son las camas ocupadas después de admitir, $n$ incluye las urgencias 
 cama y $z$ son los pacientes que siguen en espera. Las urgencias remitidas son $(y + U - B)^+$, donde
 $x^+ = \max(x, 0)$.
 
+Estas ecuaciones son la función $f$ del ejemplo anterior, y con ellas se llena la matriz. Las camas y la lista dependen de sucesos independientes, así que cada probabilidad es un producto,
+$$
+\begin{aligned}
+p\big((o', w') \mid (o, w), a\big) = {} & \underbrace{\sum_{u \ge 0} \Pr(U = u)\, \binom{n}{n - o'}\, 0{,}4^{\,n - o'}\, 0{,}6^{\,o'}}_{\text{camas, con } n = \min(y + u,\, 10)}\\
+& \times\; \underbrace{\Pr\big(\min(z + N,\, 10) = w'\big)}_{\text{lista}} .
+\end{aligned}
+$$
+
+Por ejemplo, desde $(7, 5)$ con $a = 2$ se tiene $y = 9$ y $z = 3$. Para amanecer mañana en $(10, 3)$ debe llegar al menos una urgencia, ninguno de los diez pacientes debe recibir el alta y no debe llegar ningún paciente nuevo.
+$$
+\underbrace{\Pr(U \ge 1)}_{0{,}632} \times \underbrace{0{,}6^{10}}_{0{,}0060} \times \underbrace{\Pr(N = 0)}_{0{,}135} = 0{,}0005 .
+$$
+
 ```{python}
 u = Unidad(camas=10, lista=10, urg=1.0, prog=2.0, alta=0.4)
 ```
-
-Las urgencias siguen una Poisson de media 1 y los programados nuevos una Poisson de media 2.
-Cada paciente recibe el alta con probabilidad 0,4. Los parámetros son ilustrativos.
-
-### Costo de un día {#costo}
-
-$$
-c(s, a) = \operatorname{E}\big[\, c_e\, z + c_r\,(y + U - B)^+ + c_l\,(z + N - L)^+ \,\big],
-$$
-
-con $c_e = 1$ por paciente en espera, $c_r = 15$ por urgencia remitida y $c_l = 10$ por
-programado que no cabe en la lista. Todo se mide en días de espera de un paciente.
 
 ```{python}
 #| echo: false
@@ -99,6 +205,35 @@ G = u.costo_hoy(); V, pi, Q = u.optimo(); mi = u.miope()
 pu = poisson(u.urg, 8); cola3 = pu[3:].sum()
 R, T, prem, L, C = u.modelo()
 assert mi[7, 5] == 0 and pi[7, 5] == 2
+assert abs(T[9, 10] * L[3, 3] - 0.0005) < 5e-5 and abs(pu[1:].sum() - .632) < 1e-3 and abs(.6**10 - .00605) < 1e-5
+assert dos_fila(1, 1, 0)[0].tolist() == [0, .375, 0, .5, 0, .125] and dos_fila(1, 1, 0)[1] == 6
+assert dos_fila(1, 1, 1)[0].tolist() == [.125, .125, .25, .25, .125, .125] and dos_fila(1, 1, 1)[1] == 7.5
+```
+
+#### Costo de un día {#costo}
+
+$$
+c(s, a) = \operatorname{E}\big[\, c_e\, z + c_r\,(y + U - B)^+ + c_l\,(z + N - L)^+ \,\big],
+$$
+
+con $c_e = 1$ por paciente en espera, $c_r = 15$ por urgencia remitida y $c_l = 10$ por
+programado que no cabe en la lista. Todo se mide en días de espera de un paciente. Escrita como suma sobre los sucesos posibles, la esperanza es
+$$
+c(s, a) = c_e\, z + c_r \sum_{u > B - y} (y + u - B)\, \Pr(U = u) + c_l \sum_{k > L - z} (z + k - L)\, \Pr(N = k).
+$$
+
+En $(7, 5)$ con $a = 2$ quedan $z = 3$ pacientes en espera y una cama libre. La primera parte es 3. La segunda es
+$$
+\begin{aligned}
+& 15 \times [\,1 \times \Pr(U = 2) + 2 \times \Pr(U = 3) + 3 \times \Pr(U = 4) + \cdots\,]\\
+&\qquad = 15 \times (0{,}184 + 2 \times 0{,}061 + 3 \times 0{,}015 + \cdots) = 5{,}52 .
+\end{aligned}
+$$
+La tercera es `{python} es(C[3] - 3, 2)`, porque tendrían que llegar ocho pacientes nuevos. El costo es `{python} es(G[9, 3], 2)`.
+
+```{python}
+#| echo: false
+assert abs(R[9] - 5.52) < .005 and abs(pu[2] - .184) < 5e-4 and abs(pu[3] - .0613) < 5e-4 and abs(pu[4] - .0153) < 5e-4
 ```
 
 El panel muestra el costo esperado de hoy para cada decisión, a partir del estado de la lectura, con
@@ -114,13 +249,208 @@ $15 \times P(U \ge 3) =$ `{python} es(15 * cola3, 2)`. El ahorro es 1 por la esp
 `{python} es(C[5] - C[4], 2)`. El aumento es un poco mayor que el ahorro.
 :::
 
+### Variable de estado y propiedad de Markov {#estado}
+
+::: {#def-markov}
+## Propiedad de Markov
+El estado cumple la propiedad de Markov si, dados $S_t$ y $A_t$, la distribución de $S_{t+1}$ y
+del costo no depende de lo que ocurrió antes de $t$.
+:::
+
+Sin esta propiedad no se puede escribir la matriz de transición, porque cada fila solo conoce el estado de hoy. La propiedad depende de cómo se escoja el estado. Aquí cada paciente recibe el alta con
+la misma probabilidad cada día, sin importar cuánto lleva hospitalizado, y por eso basta contar
+las camas ocupadas. Si el alta fuera más probable después del tercer día, dos unidades con siete
+camas ocupadas podrían tener un número de altas muy distinto al día siguiente, según cuándo ingresaron
+los pacientes. El estado tendría que incluir cuántos llevan un día, cuántos dos y cuántos tres o más.
+
+### Más ejemplos de modelamiento {#mas-ejemplos}
+
+Los tres problemas que siguen agregan una dificultad cada uno. Conviene intentar los seis pasos antes de leerlos.
+
+#### Batería que compra y vende energía {#bateria}
+
+Una batería guarda hasta 2 MWh. Cada hora puede comprar 1 MWh, vender 1 MWh o esperar. El precio cambia y la batería no lo controla. **El estado tiene una parte que depende de la decisión y otra que no.**
+
+1. **Etapas.** Las 24 horas del día, $t = 1, \dots, 24$.
+2. **Variables.** El estado es $(e, x)$, con la energía guardada y el precio de la hora. La decisión es comprar, esperar o vender. Lo aleatorio es el precio de la hora siguiente.
+3. **Espacio de estados.** $e \in \{0, 1, 2\}$ y $x \in \{\text{bajo}, \text{alto}\}$, seis estados. El precio bajo es 100 y el alto es 250, en miles de pesos por MWh.
+4. **Conjunto de decisiones.** $\mathcal A(0, x) = \{\text{comprar, esperar}\}$, $\mathcal A(1, x) = \{\text{comprar, esperar, vender}\}$ y $\mathcal A(2, x) = \{\text{esperar, vender}\}$.
+5. **Recompensa inmediata.** $r\big((e, x), \text{comprar}\big) = -x$, $r\big((e, x), \text{vender}\big) = x$ y $r\big((e, x), \text{esperar}\big) = 0$. No depende del azar.
+6. **Matrices de transición.** Un precio bajo sigue bajo con probabilidad 0,6, y un precio alto baja con probabilidad 0,5. La energía cambia con seguridad. La matriz de vender lleva cada estado a uno con 1 MWh menos.
+$$
+\small P(\text{vender}) = \begin{array}{c|cccccc}
+& (0, \text{bajo}) & (0, \text{alto}) & (1, \text{bajo}) & (1, \text{alto}) & (2, \text{bajo}) & (2, \text{alto}) \\ \hline
+(1, \text{bajo}) & 0{,}6 & 0{,}4 & 0 & 0 & 0 & 0\\
+(1, \text{alto}) & 0{,}5 & 0{,}5 & 0 & 0 & 0 & 0\\
+(2, \text{bajo}) & 0 & 0 & 0{,}6 & 0{,}4 & 0 & 0\\
+(2, \text{alto}) & 0 & 0 & 0{,}5 & 0{,}5 & 0 & 0
+\end{array}
+$$
+
+Los precios de una central real dependen también de la hora. Para incluirlo basta escribir una matriz distinta en cada etapa, $P_t(a)$.
+
+#### Venta de un lote con ofertas semanales {#lote}
+
+Una persona debe vender un lote en cuatro semanas. Cada semana recibe una oferta de 200, 240 o 300 millones, con probabilidades 0,3, 0,5 y 0,2. La acepta o espera la siguiente, y la que se rechaza no vuelve. Cada semana de espera cuesta 5 millones. **El proceso puede terminar antes de la última etapa**, y eso se modela con un estado del que no se sale.
+
+1. **Etapas.** $t = 1, 2, 3, 4$.
+2. **Variables.** El estado es la oferta que está sobre la mesa. La decisión es aceptar o esperar. Lo aleatorio es la oferta de la semana siguiente.
+3. **Espacio de estados.** $\mathcal S = \{200, 240, 300, \text{vendido}\}$.
+4. **Conjunto de decisiones.** Depende del estado y de la etapa. Con una oferta $s$, $\mathcal A_t(s) = \{\text{aceptar, esperar}\}$ si $t \le 3$ y $\mathcal A_4(s) = \{\text{aceptar}\}$. En «vendido» no hay nada que decidir.
+5. **Recompensa inmediata.** $r_t(s, \text{aceptar}) = s$, $r_t(s, \text{esperar}) = -5$ y $r_t(\text{vendido}) = 0$.
+6. **Matrices de transición.** Al aceptar se pasa a «vendido» con probabilidad 1. Al esperar llega una oferta nueva, que no depende de la anterior, y por eso las tres primeras filas son iguales.
+$$
+P(\text{esperar}) = \begin{array}{c|cccc} & 200 & 240 & 300 & \text{vendido}\\ \hline 200 & 0{,}3 & 0{,}5 & 0{,}2 & 0\\ 240 & 0{,}3 & 0{,}5 & 0{,}2 & 0\\ 300 & 0{,}3 & 0{,}5 & 0{,}2 & 0\\ \text{vendido} & 0 & 0 & 0 & 1\end{array}
+$$
+$$
+P(\text{aceptar}) = \begin{array}{c|cccc} & 200 & 240 & 300 & \text{vendido}\\ \hline 200 & 0 & 0 & 0 & 1\\ 240 & 0 & 0 & 0 & 1\\ 300 & 0 & 0 & 0 & 1\end{array}
+$$
+
+#### Rotación de cultivos en una parcela {#cultivos}
+
+Un agricultor decide cada semestre si siembra maíz, siembra fríjol o deja descansar la tierra. El maíz después de maíz rinde poco, y el fríjol recupera el suelo. **La decisión anterior afecta la ganancia de hoy, así que tiene que estar en el estado.**
+
+1. **Etapas.** Los semestres, sin una fecha final.
+2. **Variables.** El estado es lo que se hizo el semestre pasado. La decisión es lo que se hace en este. En esta versión no hay variables aleatorias.
+3. **Espacio de estados.** $\mathcal S = \{\text{maíz, fríjol, descanso}\}$.
+4. **Conjunto de decisiones.** $\mathcal A(s) = \{\text{maíz, fríjol, descanso}\}$ en todos los estados.
+5. **Recompensa inmediata.** En millones de pesos por hectárea.
+
+| Semestre pasado | Maíz hoy | Fríjol hoy | Descanso hoy |
+|:--|:-:|:-:|:-:|
+| Maíz | 2 | 4 | 0 |
+| Fríjol | 6 | 1 | 0 |
+| Descanso | 7 | 4 | 0 |
+
+6. **Matrices de transición.** El estado de mañana es la decisión de hoy. Cada matriz tiene una columna de unos.
+$$
+P(\text{maíz}) = \begin{array}{c|ccc} & \text{maíz} & \text{fríjol} & \text{descanso}\\ \hline \text{maíz} & 1 & 0 & 0\\ \text{fríjol} & 1 & 0 & 0\\ \text{descanso} & 1 & 0 & 0\end{array}
+$$
+
+Un sistema sin azar también tiene matriz de transición, formada por ceros y unos. Si el estado fuera solo «parcela disponible», la ganancia del maíz dependería de algo que el estado no dice, y el modelo no cumpliría la propiedad de Markov.
+
+### Errores frecuentes al escribir un modelo {#errores-modelo}
+
+- Incluir en el estado un dato que se conoce después de decidir, como las urgencias de hoy.
+- Dejar por fuera del estado un dato que cambia las probabilidades, como el cultivo anterior.
+- Permitir decisiones que no caben, como admitir a tres pacientes con dos camas libres.
+- Contar dos veces un costo, en la etapa en que se decide y en la etapa en que se nota.
+- Escribir una fila que no suma 1. Casi siempre falta el suceso en que nada cambia.
+
+## La matriz de transición en los textos de aprendizaje profundo {#nombres}
+
+::: {.callout-warning title="Cambio de nombre y de uso"}
+En los textos de *deep reinforcement learning* casi nunca aparece la expresión «matriz de transición». El mismo objeto se llama **función de transición**, **dinámica del ambiente** (*environment dynamics*) o **modelo** (*model*), y se escribe $p(s' \mid s, a)$. En los programas no se escribe, porque está dentro del **ambiente** (*environment*) o simulador, en una función que casi siempre se llama `step`.
+:::
+
+El cambio tiene una razón. Una matriz se puede escribir cuando hay pocos estados. La unidad de diez camas tiene once decisiones posibles y necesitaría $11 \times 121 \times 121 = 161.051$ números. Con cuatro unidades que se prestan camas habría $121^4$ estados, más de 214 millones, y cada matriz tendría ese número de filas y de columnas. Con un estado continuo, como un nivel de agua, no hay filas que numerar. En cambio, una función que recibe $(s, a)$ y sortea **un** estado de mañana se programa en pocas líneas, aunque el número de estados sea enorme. Contiene la misma información que la matriz, y la entrega de a un sorteo.
+
+En la unidad de dos camas se pueden ver las dos versiones. El código llama muchas veces al simulador desde $(1, 1)$ con $a = 1$, cuenta a qué estado llega y compara con la fila que se calculó a mano.
+
+```{python}
+rng = np.random.default_rng(1)
+cuenta = {s: 0 for s in DOS_E}
+for _ in range(20_000):
+    # En otros textos, env.step(a)
+    siguiente, costo = dos_simular(rng, 1, 1, 1)
+    cuenta[siguiente] += 1
+exacta, _ = dos_fila(1, 1, 1)
+for s, p in zip(DOS_E, exacta):
+    print(f"{s}   matriz = {p:.3f}   simulador = {cuenta[s] / 20_000:.3f}")
+```
+
+Los demás nombres también cambian. Esta tabla traduce los seis pasos y lo que se construye con ellos.
+
+| En este capítulo | En los textos de aprendizaje por refuerzo profundo |
+|:----|:-----|
+| Etapa $t$ | Paso de tiempo (*time step*) |
+| Horizonte de $T$ etapas | Episodio (*episode*) de $T$ pasos |
+| Estado $s$ | Estado (*state*). Si no se ve completo, observación (*observation*) |
+| Decisión $a \in \mathcal A(s)$ | Acción (*action*). Las que no se permiten se eliminan con una máscara (*action mask*) |
+| Costo inmediato $c(s, a)$ | Recompensa (*reward*) $r = -c$, que se maximiza |
+| Matriz $P_t(a)$ | Función de transición o dinámica $p(s' \mid s, a)$. En el código, el ambiente y su función `step` |
+| Fila $s$ de la matriz $P_t(a)$ | Distribución del estado siguiente (*next-state distribution*) |
+| Una matriz distinta por etapa | La etapa se agrega al estado, y queda una sola función |
+| Regla de decisión, política $\pi$ | Política (*policy*). Si es una red, $\pi_\theta(a \mid s)$ |
+| Tabla de valores $v(s)$ | Función de valor (*value function*). Si es una red, $v_\theta(s)$ |
+| Se conocen las matrices | Método con modelo (*model-based*) |
+| No se conocen, solo se observan transiciones | Método sin modelo (*model-free*) |
+
+: {tbl-colwidths="[38,62]"}
+
+@sutton2018 escriben la dinámica como $p(s', r \mid s, a)$, con el estado siguiente y la recompensa juntos. De aquí en adelante, cada vez que este libro escriba $p(s' \mid s, a)$ se refiere a la entrada $(s, s')$ de la matriz $P(a)$. El modelo se sigue escribiendo con los mismos seis pasos en todas las semanas. Lo que cambia desde la semana 2 es que la matriz deja de escribirse y se reemplaza por un simulador.
+
 ## Políticas y valor de una política {#politicas}
 
-Una **política** $\pi$ es una regla que asigna una decisión a cada estado. «Dejar siempre una
-cama libre» es una política; «admitir hoy a dos» es una sola decisión. La **política miope** es la que
+Una **política** $\pi$ es una regla que asigna una decisión a cada estado. En la vía hay una sola decisión posible cuando está buena, dos cuando está regular y dos cuando está mala, así que existen $1 \times 2 \times 2 = 4$ políticas. «Mantener si está regular y no hacer nada si está mala» es una de ellas. En la unidad, «dejar siempre una
+cama libre» es una política, y «admitir hoy a dos» es una sola decisión. La **política miope** es la que
 escoge en cada estado la decisión de menor costo esperado para hoy, como en la lectura.
 
-Las políticas se comparan por el costo esperado de todos los días en que se usan.
+### Horizonte finito e inducción hacia atrás {#horizonte-finito}
+
+Cuando hay un número fijo de etapas, el problema se resuelve desde el final. Sea $V_t(s)$ la mayor recompensa esperada desde la etapa $t$ hasta la última, si hoy el estado es $s$. Después de la última etapa no queda nada por ganar, y en cada una de las anteriores se suma lo de hoy y lo que se espera después.
+$$
+\begin{aligned}
+V_{T+1}(s) &= 0,\\
+V_t(s) &= \max_{a \in \mathcal A_t(s)} \Big\{ r_t(s, a) + \sum_{s'} p_t(s' \mid s, a)\, V_{t+1}(s') \Big\}, \quad t = T, \dots, 1 .
+\end{aligned}
+$$ {#eq-atras}
+
+En la venta de boletas, si quedan $s \ge 1$ puestos, solo hay dos estados posibles en la semana siguiente. La ecuación queda
+$$
+V_t(s) = \max_{a} \big\{ \theta_t(a)\,[\,\text{precio}(a) + V_{t+1}(s - 1)\,] + [1 - \theta_t(a)]\, V_{t+1}(s) \big\}, \quad V_t(0) = 0 .
+$$
+
+**Semana 3.** Después no hay nada, así que solo cuenta la venta de esa semana. Con uno o dos puestos,
+$$
+\text{alto: } 0{,}5 \times 100 = 50, \quad \text{bajo: } 0{,}9 \times 60 = 54 \;\Rightarrow\; V_3(1) = V_3(2) = 54, \text{ precio bajo.}
+$$
+
+**Semana 2.** Se usan los valores de la semana 3.
+$$
+\begin{aligned}
+s = 1: \quad & \text{alto: } 0{,}4\,(100 + 0) + 0{,}6 \times 54 = 72{,}4\\
+& \text{bajo: } 0{,}7\,(60 + 0) + 0{,}3 \times 54 = 58{,}2 & &\Rightarrow\; V_2(1) = 72{,}4\ \text{(alto)}\\[4pt]
+s = 2: \quad & \text{alto: } 0{,}4\,(100 + 54) + 0{,}6 \times 54 = 94\\
+& \text{bajo: } 0{,}7\,(60 + 54) + 0{,}3 \times 54 = 96 & &\Rightarrow\; V_2(2) = 96\ \text{(bajo)}
+\end{aligned}
+$$
+
+**Semana 1.** Se usan los valores de la semana 2.
+$$
+\begin{aligned}
+s = 1: \quad & \text{alto: } 0{,}2\,(100 + 0) + 0{,}8 \times 72{,}4 = 77{,}92\\
+& \text{bajo: } 0{,}5\,(60 + 0) + 0{,}5 \times 72{,}4 = 66{,}2 & &\Rightarrow\; V_1(1) = 77{,}92\ \text{(alto)}\\[4pt]
+s = 2: \quad & \text{alto: } 0{,}2\,(100 + 72{,}4) + 0{,}8 \times 96 = 111{,}28\\
+& \text{bajo: } 0{,}5\,(60 + 72{,}4) + 0{,}5 \times 96 = 114{,}2 & &\Rightarrow\; V_1(2) = 114{,}2\ \text{(bajo)}
+\end{aligned}
+$$
+
+```{python}
+#| echo: false
+Vb, Db, Qb = boletas()
+assert np.allclose(Vb[0], [0, 77.92, 114.2]) and np.allclose(Vb[1], [0, 72.4, 96]) and np.allclose(Vb[2], [0, 54, 54])
+assert np.isclose(Qb[0, 2, "alto"], 111.28) and np.isclose(Qb[1, 2, "alto"], 94) and np.isclose(Qb[1, 1, "bajo"], 58.2) and np.isclose(Qb[0, 1, "bajo"], 66.2)
+assert [Db[t, s] for t in range(3) for s in (1, 2)] == ["alto", "bajo", "alto", "bajo", "bajo", "bajo"]
+sg = lote(); assert np.allclose([sg[3], sg[2], sg[1]], [235, 245.5, 251.4])
+```
+
+| Puestos sin vender | Semana 1 | Semana 2 | Semana 3 |
+|:-:|:-:|:-:|:-:|
+| 1 | alto, 77,92 | alto, 72,40 | bajo, 54 |
+| 2 | bajo, 114,20 | bajo, 96 | bajo, 54 |
+
+Con dos puestos el teatro espera ganar 114.200 pesos. La política depende del estado y de la etapa. Con un solo puesto conviene arriesgarse con el precio alto en las dos primeras semanas, y en la última se baja. La política miope pondría siempre el precio bajo, porque en las tres semanas da más dinero ese mismo día ($30 > 20$, $42 > 40$ y $54 > 50$).
+
+::: {.callout-note collapse="true" title="Solución de la venta del lote"}
+En la semana 4 se acepta cualquier oferta, y el valor esperado antes de verla es $0{,}3 \times 200 + 0{,}5 \times 240 + 0{,}2 \times 300 = 240$. Esperar en la semana 3 vale entonces $240 - 5 = 235$. Se aceptan 240 y 300, y se rechaza 200.
+
+El valor esperado antes de ver la oferta de la semana 3 es $0{,}3 \times 235 + 0{,}5 \times 240 + 0{,}2 \times 300 = 250{,}5$. Esperar en la semana 2 vale $245{,}5$, y ahora también se rechaza 240. En la semana 1 el valor de esperar es $0{,}8 \times 245{,}5 + 0{,}2 \times 300 - 5 = 251{,}4$, y solo se acepta 300. La oferta mínima que conviene aceptar baja a medida que se acaba el tiempo.
+:::
+
+### Horizonte infinito y descuento {#descuento}
+
+Cuando no hay una última etapa, no existe un final desde donde empezar, y la suma de los costos crece sin límite. Se usa un factor de descuento, y las políticas se comparan por el costo esperado de todos los días en que se usan.
 
 ::: {#def-valor}
 ## Valor de una política
@@ -145,16 +475,95 @@ v(s) = c\big(s, \pi(s)\big) + \gamma \sum_{s'} p\big(s' \mid s, \pi(s)\big)\, v(
 $$
 :::
 
-::: {.proof}
+Hay una ecuación por cada estado, y las incógnitas son los valores de todos los estados. Por eso se trata de un **sistema de ecuaciones lineales**, con tantas ecuaciones como estados. La demostración está más abajo. Antes se muestra cómo se escribe y cómo se resuelve.
+
+### Construcción del sistema de ecuaciones {#sistema}
+
+Se evalúa la política «mantener la vía si está regular y no hacer nada si está mala», con $\gamma = 0{,}8$. Se escoge un descuento bajo para que las cuentas salgan con números enteros.
+
+**Paso 1. Escoger las filas.** La política dice qué decisión se toma en cada estado. De la matriz de esa decisión se toma la fila de ese estado, y con esas filas se arma una sola matriz, $P_\pi$. Con los costos se hace lo mismo.
+
+| Estado | Decisión de la política | Costo | Fila que se toma |
+|:-:|:--|:-:|:--|
+| $B$ | nada | 0 | $B$ de $P(\text{nada})$, que es (0,75, 0,25, 0) |
+| $R$ | mantener | 10 | $R$ de $P(\text{mantener})$, que es (0,75, 0,25, 0) |
+| $M$ | nada | 24 | $M$ de $P(\text{nada})$, que es (0, 0, 1) |
+
+$$
+c_\pi = \begin{pmatrix} 0 \\ 10 \\ 24 \end{pmatrix}, \qquad
+P_\pi = \begin{pmatrix} 0{,}75 & 0{,}25 & 0 \\ 0{,}75 & 0{,}25 & 0 \\ 0 & 0 & 1 \end{pmatrix}.
+$$
+
+**Paso 2. Escribir una ecuación por estado.** A la izquierda va el valor del estado. A la derecha va su costo de hoy, más 0,8 por el promedio de los valores de mañana, con las probabilidades de su fila.
+$$
+\begin{aligned}
+v_B &= 0 + 0{,}8\,(0{,}75\, v_B + 0{,}25\, v_R + 0\, v_M)\\
+v_R &= 10 + 0{,}8\,(0{,}75\, v_B + 0{,}25\, v_R + 0\, v_M)\\
+v_M &= 24 + 0{,}8\,(0\, v_B + 0\, v_R + 1\, v_M)
+\end{aligned}
+$$
+
+**Paso 3. Pasar las incógnitas a la izquierda.** Se multiplica el 0,8 y se agrupan los términos.
+$$
+\begin{aligned}
+0{,}4\, v_B - 0{,}2\, v_R &= 0\\
+-0{,}6\, v_B + 0{,}8\, v_R &= 10\\
+0{,}2\, v_M &= 24
+\end{aligned}
+\qquad\Longleftrightarrow\qquad
+\underbrace{\begin{pmatrix} 0{,}4 & -0{,}2 & 0\\ -0{,}6 & 0{,}8 & 0\\ 0 & 0 & 0{,}2 \end{pmatrix}}_{I - \gamma P_\pi}
+\begin{pmatrix} v_B\\ v_R\\ v_M \end{pmatrix} = \begin{pmatrix} 0\\ 10\\ 24 \end{pmatrix}
+$$
+
+**Paso 4. Resolver.** La tercera ecuación da $v_M = 24/0{,}2 = 120$. La primera dice que $v_B = 0{,}5\, v_R$. Al reemplazar en la segunda, $-0{,}3\, v_R + 0{,}8\, v_R = 10$, de donde $v_R = 20$ y $v_B = 10$.
+
+**Paso 5. Comprobar.** Se reemplaza en una de las ecuaciones originales. En $R$, $10 + 0{,}8\,(0{,}75 \times 10 + 0{,}25 \times 20) = 10 + 0{,}8 \times 12{,}5 = 20$, que es $v_R$.
+
+Con esta política, una vía regular cuesta en total 20 millones por kilómetro y una mala cuesta 120. El costo de una vía mala es el de pagar 24 todos los años para siempre, $24 \times (1 + 0{,}8 + 0{,}8^2 + \cdots) = 24 \times 5$.
+
+En el computador los cuatro primeros pasos son tres líneas.
+
+```{python}
+P_pi = np.array([VIA_P["nada"][0], VIA_P["mantener"][1], VIA_P["nada"][2]])
+c_pi = np.array([0, 10, 24])
+v = np.linalg.solve(np.eye(3) - 0.8 * P_pi, c_pi)
+print("v_B, v_R, v_M =", v.round(6))
+```
+
+```{python}
+#| echo: false
+assert np.allclose(v, [10, 20, 120])
+```
+
+En forma general, el sistema es
+$$
+v_\pi = c_\pi + \gamma P_\pi v_\pi \;\Longleftrightarrow\; (I - \gamma P_\pi)\, v_\pi = c_\pi \;\Longleftrightarrow\; v_\pi = (I - \gamma P_\pi)^{-1} c_\pi .
+$$ {#eq-sistema}
+
+::: {.callout-note collapse="true" title="Demostración de la ecuación de Bellman y de que la solución es única"}
 El término $t=0$ de la suma es $c(s, \pi(s))$. Los demás suman $\gamma$ veces el costo descontado
-desde $S_1$, que por la propiedad de Markov es $v_\pi(S_1)$ en promedio. Eso da la ecuación. En forma matricial es
-$v = c_\pi + \gamma P_\pi v$. Como $P_\pi$ es una matriz de probabilidades, sus valores propios
+desde $S_1$, que por la propiedad de Markov es $v_\pi(S_1)$ en promedio. Eso da la ecuación. Como $P_\pi$ es una matriz de probabilidades, sus valores propios
 tienen módulo a lo sumo 1, los de $\gamma P_\pi$ son menores que 1 en módulo e $I - \gamma P_\pi$
-es invertible. La solución es, entonces, única, $v_\pi = (I - \gamma P_\pi)^{-1} c_\pi$.
+es invertible. La solución es, entonces, única.
 :::
 
-En la unidad hay 121 estados. Evaluar una política es resolver un sistema lineal de 121
-ecuaciones.
+### El mismo sistema en la unidad de diez camas
+
+```{python}
+#| echo: false
+r1 = u.reserva(1); assert r1[7, 5] == 2
+v1, _ = u.evaluar(r1); fila = np.outer(T[9], L[3])
+top = sorted(((fila[i, j], i, j) for i in range(11) for j in range(11)), reverse=True)[:3]
+resto = u.gamma * (fila * v1).sum() - sum(u.gamma * p * v1[i, j] for p, i, j in top)
+assert abs(G[9, 3] + u.gamma * (fila * v1).sum() - v1[7, 5]) < 1e-9
+def ter(k): p, i, j = top[k]; return f"{es(p, 3)} · v({i}, {j})"
+```
+
+En la unidad hay 121 estados y, por lo tanto, 121 ecuaciones con 121 incógnitas. Con la regla de dejar una cama libre, en $(7, 5)$ se admite a dos. La ecuación de ese estado usa el costo de `{python} es(G[9, 3], 2)` que se calculó antes y la fila $(7, 5)$ de la matriz $P(2)$. Sus tres probabilidades más grandes aparecen primero.
+
+> v(7, 5) = `{python} es(G[9, 3], 2)` + 0,95 × [ `{python} ter(0)` + `{python} ter(1)` + `{python} ter(2)` + ⋯ ]
+
+Las otras 120 ecuaciones se escriben igual, cada una con la fila de su estado. A mano no se resuelven, pero el programa hace lo mismo que se hizo con la vía. Recorre los estados, copia en $P_\pi$ la fila de la decisión que toma la política, copia el costo en $c_\pi$ y resuelve el sistema.
 
 ```{python}
 for nombre, regla in [("Miope", u.miope()), ("Sin reserva", u.reserva(0)),
@@ -168,13 +577,21 @@ cuando la política se usa durante mucho tiempo. A largo plazo, la política mio
 cuatro. El orden de las dos columnas puede ser distinto. En $(7, 5)$ reservar dos camas tiene un valor
 un poco menor que reservar una, porque el descuento da más peso a los primeros días.
 
+::: {.callout-note collapse="true" title="Cálculo del costo promedio por día"}
+A largo plazo, la fracción de los días que el sistema pasa en cada estado no depende de dónde empezó. Esas fracciones $d(s)$ cumplen otro sistema de ecuaciones,
+$$
+d(s') = \sum_{s} d(s)\, p\big(s' \mid s, \pi(s)\big) \ \text{ para todo } s', \qquad \sum_s d(s) = 1,
+$$
+y el costo promedio por día es $\sum_s d(s)\, c(s, \pi(s))$. En la vía, si siempre se mantiene cuando está regular y nunca llega a estar mala, $d_R = 0{,}25\, d_B + 0{,}25\, d_R$ y $d_B + d_R = 1$. La solución es $d_B = 0{,}75$ y $d_R = 0{,}25$, y el costo promedio es $0{,}75 \times 0 + 0{,}25 \times 10 = 2{,}5$ millones por año.
+:::
+
 ## Política óptima y ecuación de optimalidad {#optimalidad}
 
 ::: {#thm-optimalidad}
 ## Ecuación de optimalidad de Bellman
 Con estados y decisiones finitos y $0 \le \gamma < 1$, existe una única función $v_*$ que cumple
 $$
-v_*(s) = \min_{a} \Big\{ \underbrace{c(s, a) + \gamma \sum_{s'} p(s' \mid s, a)\, v_*(s')}_{q_*(s, a)} \Big\} \qquad \text{para todo } s.
+v_*(s) = \min_{a \in \mathcal A(s)} \Big\{ \underbrace{c(s, a) + \gamma \sum_{s'} p(s' \mid s, a)\, v_*(s')}_{q_*(s, a)} \Big\} \qquad \text{para todo } s.
 $$
 Además $v_*(s) \le v_\pi(s)$ para toda política $\pi$ y todo estado, y la política que escoge en
 cada estado una decisión que alcanza el mínimo es óptima.
@@ -183,15 +600,39 @@ cada estado una decisión que alcanza el mínimo es óptima.
 La cantidad $q_*(s,a)$ es la suma que describe la lectura, el costo de hoy más el valor esperado de
 mañana. El método de la semana 2, *Q-learning*, la estima con datos.
 
+En la vía son tres ecuaciones, una por estado, con un mínimo sobre las decisiones que ese estado permite.
+$$
+\begin{aligned}
+v_B &= 0 + 0{,}8\,(0{,}75\, v_B + 0{,}25\, v_R)\\
+v_R &= \min\big\{\, \underbrace{4 + 0{,}8\,(0{,}75\, v_R + 0{,}25\, v_M)}_{\text{nada}},\;\; \underbrace{10 + 0{,}8\,(0{,}75\, v_B + 0{,}25\, v_R)}_{\text{mantener}} \,\big\}\\
+v_M &= \min\big\{\, \underbrace{24 + 0{,}8\, v_M}_{\text{nada}},\;\; \underbrace{94 + 0{,}8\, v_B}_{\text{rehabilitar}} \,\big\}
+\end{aligned}
+$$
+
+El mínimo hace que el sistema ya no sea lineal, y no se puede resolver como el anterior. Para eso existen los dos algoritmos de la sección siguiente. En cambio, comprobar una solución es fácil. Con $v_B = 10$, $v_R = 20$ y $v_M = 102$,
+$$
+\begin{aligned}
+v_B &= 0{,}8\,(7{,}5 + 5) = 10\\
+v_R &= \min\{\, 4 + 0{,}8\,(15 + 25{,}5),\;\; 10 + 0{,}8\,(7{,}5 + 5) \,\} = \min\{36{,}4;\; 20\} = 20\\
+v_M &= \min\{\, 24 + 0{,}8 \times 102,\;\; 94 + 0{,}8 \times 10 \,\} = \min\{105{,}6;\; 102\} = 102
+\end{aligned}
+$$
+
+Las tres igualdades se cumplen. La política óptima mantiene la vía cuando está regular y la rehabilita cuando está mala.
+
+### Contracción {#contraccion}
+
 La demostración usa una propiedad de la que también depende la convergencia del algoritmo.
-Sea $\mathcal T$ el operador que toma una función $v$ y devuelve el lado derecho de la ecuación.
+Sea $\mathcal T$ el operador que toma una función $v$ y devuelve el lado derecho de la ecuación. La distancia entre dos funciones es la mayor diferencia entre sus valores, $\lVert v - u \rVert_\infty = \max_s |v(s) - u(s)|$.
 
 ::: {#lem-contraccion}
 ## Contracción
 Para cualesquiera $v$ y $u$, $\;\lVert \mathcal T v - \mathcal T u \rVert_\infty \le \gamma\, \lVert v - u \rVert_\infty$.
 :::
 
-::: {.proof}
+En la vía, tome $v = (0, 0, 0)$ y $u = (10, 20, 102)$. La distancia entre las dos es 102. Al aplicar el operador, $\mathcal T v = (0,\ \min\{4, 10\},\ \min\{24, 94\}) = (0, 4, 24)$, y $\mathcal T u = u$, como se acaba de comprobar. La distancia nueva es $\max\{10, 16, 78\} = 78$, menor que $0{,}8 \times 102 = 81{,}6$. Las dos funciones se acercan cada vez que se aplica el operador.
+
+::: {.callout-note collapse="true" title="Demostración de la contracción"}
 Fije un estado $s$ y sea $a^*$ la decisión que alcanza el mínimo para $u$. Como $a^*$ es factible
 para $v$,
 $$
@@ -200,8 +641,8 @@ $$
 Al intercambiar $v$ y $u$ se obtiene la misma cota para la diferencia contraria.
 :::
 
-::: {.proof}
-**Del @thm-optimalidad.** Una contracción tiene un único punto fijo (teorema de Banach), y ese
+::: {.callout-note collapse="true" title="Demostración de la ecuación de optimalidad"}
+Una contracción tiene un único punto fijo (teorema de Banach), y ese
 es $v_*$. Sea $\pi$ cualquier política y $\mathcal T_\pi$ el operador de su ecuación de Bellman.
 Como el mínimo no supera el valor de ninguna decisión,
 $\mathcal T v_\pi \le \mathcal T_\pi v_\pi = v_\pi$. Al aplicar $\mathcal T$ una y otra vez, que
@@ -211,7 +652,189 @@ $\pi_*$ que alcanza el mínimo cumple $\mathcal T_{\pi_*} v_* = \mathcal T v_* =
 estado. @puterman2005 demuestra que tampoco mejoran las que recuerdan la historia o sortean.
 :::
 
-### Cálculo de $q_*$ en el estado (7, 5)
+## Algoritmos de solución
+
+### Iteración de valor {#iteracion-valor}
+
+Por la contracción, al aplicar $\mathcal T$ repetidas veces se llega a $v_*$. Se empieza con cualquier función, por ejemplo $v_0 = 0$, y en cada **barrido** se recorren todos los estados.
+$$
+v_{k+1}(s) = \min_{a \in \mathcal A(s)} \Big\{ c(s, a) + \gamma \sum_{s'} p(s' \mid s, a)\, v_k(s') \Big\} \qquad \text{para todo } s.
+$$
+A la derecha solo aparecen valores del barrido anterior, de modo que no hay que resolver ningún sistema. El error se multiplica por $\gamma$ o menos en cada barrido.
+
+#### Tres barridos a mano {#barridos-via}
+
+En la vía, con $v_0 = (0, 0, 0)$, el **primer barrido** compara solo los costos de hoy.
+$$
+v_1(B) = 0, \qquad v_1(R) = \min\{4,\, 10\} = 4, \qquad v_1(M) = \min\{24,\, 94\} = 24 .
+$$
+
+El **segundo barrido** usa $v_1 = (0, 4, 24)$.
+$$
+\begin{aligned}
+v_2(B) &= 0{,}8\,(0{,}75 \times 0 + 0{,}25 \times 4) = 0{,}8\\
+v_2(R) &= \min\{\, 4 + 0{,}8\,(0{,}75 \times 4 + 0{,}25 \times 24),\;\; 10 + 0{,}8\,(0{,}75 \times 0 + 0{,}25 \times 4) \,\}\\
+&= \min\{11{,}2;\; 10{,}8\} = 10{,}8\\
+v_2(M) &= \min\{\, 24 + 0{,}8 \times 24,\;\; 94 + 0{,}8 \times 0 \,\} = \min\{43{,}2;\; 94\} = 43{,}2
+\end{aligned}
+$$
+
+En $R$ ya conviene mantener, porque ahora la cuenta incluye lo que cuesta llegar a una vía mala. El **tercer barrido** usa $v_2 = (0{,}8;\ 10{,}8;\ 43{,}2)$ y da
+$$
+\begin{aligned}
+v_3(B) &= 0{,}8\,(0{,}6 + 2{,}7) = 2{,}64\\
+v_3(R) &= \min\{\, 4 + 0{,}8\,(8{,}1 + 10{,}8),\;\; 10 + 0{,}8\,(0{,}6 + 2{,}7) \,\}\\
+&= \min\{19{,}12;\; 12{,}64\} = 12{,}64\\
+v_3(M) &= \min\{\, 24 + 0{,}8 \times 43{,}2,\;\; 94 + 0{,}8 \times 0{,}8 \,\} = \min\{58{,}56;\; 94{,}64\} = 58{,}56
+\end{aligned}
+$$
+
+```{python}
+#| echo: false
+vb = via_iterar(40)
+assert np.allclose(vb[1][0], [.8, 10.8, 43.2]) and np.allclose(vb[2][0], [2.64, 12.64, 58.56])
+assert vb[6][1][2] == "nada" and vb[7][1][2] == "rehabilitar" and abs(vb[7][0][2] - 99.588) < 1e-3
+filas_via = "\n".join(f"| {k} | {es(vb[k-1][0][0], 2)} | {es(vb[k-1][0][1], 2)} | {es(vb[k-1][0][2], 2)} | {vb[k-1][1][1]} | {vb[k-1][1][2]} | {es(abs(vb[k-1][0] - (vb[k-2][0] if k > 1 else 0)).max(), 2)} |" for k in (1, 2, 3, 4, 7, 8, 20, 40))
+from IPython.display import Markdown
+```
+
+El computador sigue con los demás barridos.
+
+```{python}
+#| echo: false
+Markdown("| Barrido | $v(B)$ | $v(R)$ | $v(M)$ | Decisión en $R$ | Decisión en $M$ | Mayor cambio |\n|:-:|:-:|:-:|:-:|:--|:--|:-:|\n" + filas_via)
+```
+
+Los valores se acercan a $(10, 20, 102)$. La decisión de rehabilitar aparece en el octavo barrido, cuando el costo acumulado de una vía mala ya supera los 94 millones que cuesta la obra más el valor descontado de tenerla buena.
+
+#### Iteración de valor en la unidad
+
+```{python}
+valores, politicas = u.iterar_valor(100)
+for k in [1, 2, 5, 10, 20, 50, 100]:
+    distintos = (politicas[k - 1] != pi).sum()
+    cambio = abs(valores[k] - valores[k - 1]).max()
+    print(f"barrido {k:3d}  v(7,5) = {valores[k][7, 5]:5.2f}  "
+          f"cambio = {cambio:7.4f}  no óptimas = {distintos}")
+```
+
+```{python}
+#| echo: false
+d20 = (politicas[19] != pi).sum(); assert d20 == 0
+```
+
+La última columna cuenta los estados con una decisión distinta de la óptima. A los 20 barridos la política ya es la óptima, aunque el valor estimado del estado $(7,5)$ sea
+`{python} es(valores[20][7, 5], 1)` y el exacto `{python} es(V[7, 5], 1)`. La decisión depende solo del
+orden entre las opciones, y ese orden deja de cambiar antes que los valores.
+
+<div data-panel="iteracion"></div>
+
+#### Regla de parada
+
+La contracción da también una cota del error, con la que se decide cuándo detener el algoritmo. Si el último barrido
+cambió los valores en $\delta = \lVert v_{k+1} - v_k \rVert_\infty$, entonces
+$$
+\lVert v_{k+1} - v_* \rVert_\infty \le \frac{\gamma}{1-\gamma}\,\delta .
+$$ {#eq-parada}
+
+En la vía $\gamma/(1 - \gamma) = 0{,}8/0{,}2 = 4$. En el tercer barrido el mayor cambio fue $58{,}56 - 43{,}2 = 15{,}36$, y la cota dice que el error es a lo sumo $4 \times 15{,}36 = 61{,}44$. El error verdadero es $102 - 58{,}56 = 43{,}44$, que cumple la cota. Si se quiere un error menor que 1, hay que seguir hasta que el cambio sea menor que 0,25.
+
+En la unidad, con $\gamma = 0{,}95$, la cota es $19\,\delta$. Un cambio de 0,1 en el
+último barrido garantiza solo que el error es menor que 1,9.
+
+::: {.callout-note collapse="true" title="Demostración de la cota"}
+Como $v_* = \mathcal T v_*$ y $v_{k+1} = \mathcal T v_k$, se tiene
+$\lVert v_{k+1} - v_* \rVert \le \gamma \lVert v_k - v_* \rVert \le \gamma \lVert v_k - v_{k+1} \rVert + \gamma \lVert v_{k+1} - v_* \rVert$.
+Se despeja $\lVert v_{k+1} - v_* \rVert$.
+:::
+
+### Iteración de política {#iteracion-politica}
+
+El segundo método alterna dos pasos. **Evalúa** la política actual con el [sistema lineal](#sistema) y
+luego la **mejora**, escogiendo en cada estado la decisión de menor
+$$
+q_\pi(s, a) = c(s,a) + \gamma \sum_{s'} p(s'\mid s,a)\, v_\pi(s'), \qquad \pi'(s) = \operatorname*{arg\,min}_{a \in \mathcal A(s)} q_\pi(s, a) .
+$$
+
+::: {#thm-mejora}
+## Mejora de políticas
+Si $\pi'$ escoge en cada estado una decisión que alcanza ese mínimo, entonces
+$v_{\pi'}(s) \le v_\pi(s)$ en todos los estados. Si ningún estado mejora, $\pi$ es óptima.
+:::
+
+::: {.callout-note collapse="true" title="Demostración"}
+Por construcción $\mathcal T_{\pi'} v_\pi = \mathcal T v_\pi \le v_\pi$. Al aplicar $\mathcal T_{\pi'}$
+muchas veces, que conserva el orden, el lado izquierdo converge a $v_{\pi'}$. Si ningún estado
+mejora, $\mathcal T v_\pi = v_\pi$ y por el @thm-optimalidad $v_\pi = v_*$.
+:::
+
+#### Solución completa de la vía {#politica-via}
+
+Se empieza con la política de no hacer nunca nada.
+
+**Evaluación de $\pi_0$ = (nada, nada, nada).** Las tres filas salen de $P(\text{nada})$.
+$$
+\begin{aligned}
+v_B &= 0 + 0{,}8\,(0{,}75\, v_B + 0{,}25\, v_R) &&\Rightarrow\; 0{,}4\, v_B = 0{,}2\, v_R\\
+v_R &= 4 + 0{,}8\,(0{,}75\, v_R + 0{,}25\, v_M) &&\Rightarrow\; 0{,}4\, v_R = 4 + 0{,}2\, v_M\\
+v_M &= 24 + 0{,}8\, v_M &&\Rightarrow\; v_M = 120
+\end{aligned}
+$$
+De la segunda, $v_R = (4 + 24)/0{,}4 = 70$. De la primera, $v_B = 35$.
+
+**Mejora de $\pi_0$.** Se calcula $q$ para cada decisión con $v = (35, 70, 120)$. La decisión actual da siempre el valor que ya se conoce.
+$$
+\begin{aligned}
+q(R, \text{nada}) &= 70\\
+q(R, \text{mantener}) &= 10 + 0{,}8\,(0{,}75 \times 35 + 0{,}25 \times 70) = 45 &&\text{cambia a mantener}\\[4pt]
+q(M, \text{nada}) &= 120\\
+q(M, \text{rehabilitar}) &= 94 + 0{,}8 \times 35 = 122 &&\text{sigue en nada}
+\end{aligned}
+$$
+
+**Evaluación de $\pi_1$ = (nada, mantener, nada).** Es el sistema que se resolvió [antes](#sistema), con solución $v = (10, 20, 120)$. Ningún valor aumentó, como dice el teorema.
+
+**Mejora de $\pi_1$.**
+$$
+\begin{aligned}
+q(R, \text{nada}) &= 4 + 0{,}8\,(0{,}75 \times 20 + 0{,}25 \times 120) = 40\\
+q(R, \text{mantener}) &= 20 &&\text{sigue en mantener}\\[4pt]
+q(M, \text{nada}) &= 120\\
+q(M, \text{rehabilitar}) &= 94 + 0{,}8 \times 10 = 102 &&\text{cambia a rehabilitar}
+\end{aligned}
+$$
+
+Rehabilitar no convenía con $\pi_0$ y ahora sí. La obra cuesta lo mismo, pero una vía que después recibe mantenimiento dura más tiempo en buen estado, y $v_B$ bajó de 35 a 10.
+
+**Evaluación de $\pi_2$ = (nada, mantener, rehabilitar).** Las dos primeras ecuaciones no cambian, y $v_M = 94 + 0{,}8 \times 10 = 102$.
+
+**Mejora de $\pi_2$.** Los valores son $(10, 20, 102)$, con los que se comprobó la [ecuación de optimalidad](#optimalidad). Ninguna decisión cambia, y la política es óptima.
+
+```{python}
+#| echo: false
+for p_, v_ in ((["nada"]*3, [35, 70, 120]), (["nada", "mantener", "nada"], [10, 20, 120]), (["nada", "mantener", "rehabilitar"], [10, 20, 102])):
+    assert np.allclose(via_evaluar(p_)[2], v_)
+q0 = via_q(np.array([35., 70, 120])); q1 = via_q(np.array([10., 20, 120])); q2 = via_q(np.array([10., 20, 102]))
+assert np.isclose(q0[1, "mantener"], 45) and np.isclose(q0[2, "rehabilitar"], 122) and np.isclose(q1[1, "nada"], 40) and np.isclose(q1[2, "rehabilitar"], 102) and np.isclose(q2[1, "nada"], 36.4) and np.isclose(q2[2, "nada"], 105.6)
+```
+
+#### Iteración de política en la unidad
+
+```{python}
+pasos = u.iterar_politica(u.reserva(0))
+for k, (p, v, mejoran) in enumerate(pasos):
+    diario = u.evaluar(p)[1]["costo"]
+    print(f"política {k}  v(7,5) = {v[7, 5]:.2f}  "
+          f"costo por día = {diario:.3f}  por mejorar = {mejoran}")
+```
+
+La última columna cuenta los estados cuya decisión se puede mejorar. Desde «admitir a todos los que quepan» bastan `{python} str(len(pasos) - 1)` mejoras para llegar al óptimo.
+Cada una exige resolver un sistema de 121 ecuaciones, mientras que un barrido de iteración de valor
+es más barato y se necesitan más.
+
+## Cálculo de $q_*$ en el estado (7, 5) de la unidad
+
+Con los valores óptimos de los 121 estados, la decisión de $(7, 5)$ se obtiene con la misma suma que en la vía. Para admitir a dos, por ejemplo, la primera columna es el costo de `{python} es(G[9, 3], 2)` que se calculó en la sección [Costo de un día](#costo), y la segunda es 0,95 por el promedio de $v_*$ con las probabilidades de la fila $(7, 5)$ de $P(2)$.
 
 ```{python}
 #| echo: false
@@ -234,78 +857,6 @@ Admitir a dos cuesta hoy `{python} es(a_hoy[2] - a_hoy[0], 2)` más que no admit
 adicionales.
 
 <div data-panel="decision" data-futuro="si"></div>
-
-## Algoritmos de solución
-
-### Iteración de valor {#iteracion-valor}
-
-Por la contracción, al aplicar $\mathcal T$ repetidas veces se llega a $v_*$. Se empieza con cualquier función, por ejemplo $v_0 = 0$, y se
-aplica $v_{k+1} = \mathcal T v_k$. El error se multiplica por $\gamma$ o menos en cada barrido.
-
-```{python}
-valores, politicas = u.iterar_valor(100)
-for k in [1, 2, 5, 10, 20, 50, 100]:
-    distintos = (politicas[k - 1] != pi).sum()
-    cambio = abs(valores[k] - valores[k - 1]).max()
-    print(f"barrido {k:3d}  v(7,5) = {valores[k][7, 5]:5.2f}  "
-          f"cambio = {cambio:7.4f}  no óptimas = {distintos}")
-```
-
-```{python}
-#| echo: false
-d20 = (politicas[19] != pi).sum(); assert d20 == 0
-```
-
-La última columna cuenta los estados con una decisión distinta de la óptima. A los 20 barridos la política ya es la óptima, aunque el valor estimado del estado $(7,5)$ sea
-`{python} es(valores[20][7, 5], 1)` y el exacto `{python} es(V[7, 5], 1)`. La decisión depende solo del
-orden entre las opciones, y ese orden deja de cambiar antes que los valores.
-
-<div data-panel="iteracion"></div>
-
-La contracción da también una cota del error, con la que se decide cuándo detener el algoritmo. Si el último barrido
-cambió los valores en $\delta = \lVert v_{k+1} - v_k \rVert_\infty$, entonces
-$$
-\lVert v_{k+1} - v_* \rVert_\infty \le \frac{\gamma}{1-\gamma}\,\delta .
-$$ {#eq-parada}
-
-Con $\gamma = 0{,}95$ la cota es $19\,\delta$. Un cambio de 0,1 en el
-último barrido garantiza solo que el error es menor que 1,9.
-
-::: {.callout-note collapse="true" title="Demostración de la cota"}
-Como $v_* = \mathcal T v_*$ y $v_{k+1} = \mathcal T v_k$, se tiene
-$\lVert v_{k+1} - v_* \rVert \le \gamma \lVert v_k - v_* \rVert \le \gamma \lVert v_k - v_{k+1} \rVert + \gamma \lVert v_{k+1} - v_* \rVert$.
-Se despeja $\lVert v_{k+1} - v_* \rVert$.
-:::
-
-### Iteración de política {#iteracion-politica}
-
-El segundo método alterna dos pasos. Evalúa la política actual resolviendo el sistema lineal y
-luego la mejora, escogiendo en cada estado la decisión con menor
-$c(s,a) + \gamma \sum_{s'} p(s'\mid s,a)\, v_\pi(s')$.
-
-::: {#thm-mejora}
-## Mejora de políticas
-Si $\pi'$ escoge en cada estado una decisión que alcanza ese mínimo, entonces
-$v_{\pi'}(s) \le v_\pi(s)$ en todos los estados. Si ningún estado mejora, $\pi$ es óptima.
-:::
-
-::: {.proof}
-Por construcción $\mathcal T_{\pi'} v_\pi = \mathcal T v_\pi \le v_\pi$. Al aplicar $\mathcal T_{\pi'}$
-muchas veces, que conserva el orden, el lado izquierdo converge a $v_{\pi'}$. Si ningún estado
-mejora, $\mathcal T v_\pi = v_\pi$ y por el @thm-optimalidad $v_\pi = v_*$.
-:::
-
-```{python}
-pasos = u.iterar_politica(u.reserva(0))
-for k, (p, v, mejoran) in enumerate(pasos):
-    diario = u.evaluar(p)[1]["costo"]
-    print(f"política {k}  v(7,5) = {v[7, 5]:.2f}  "
-          f"costo por día = {diario:.3f}  por mejorar = {mejoran}")
-```
-
-La última columna cuenta los estados cuya decisión se puede mejorar. Desde «admitir a todos los que quepan» bastan `{python} str(len(pasos) - 1)` mejoras para llegar al óptimo.
-Cada una exige resolver un sistema de 121 ecuaciones, mientras que un barrido de iteración de valor
-es más barato y se necesitan más.
 
 ## Política óptima de la unidad
 

@@ -34,7 +34,7 @@ Los dos problemas se comparan con la regla que ya usa quien toma la decisión. A
 
 Las semanas 10 a 14 siguen los mismos cinco pasos.
 
-1. **Formular el problema y resolverlo sin aprendizaje.** Se calcula el óptimo si el tamaño lo permite, y siempre el costo de la regla actual.
+1. **Formular el problema y resolverlo sin aprendizaje.** El modelo se escribe con los seis pasos de la [semana 1](../s01/capitulo.qmd#elementos), que son las etapas, las variables, el espacio de estados, las decisiones de cada estado, el costo inmediato y la transición. Se calcula el óptimo si el tamaño lo permite, y siempre el costo de la regla actual.
 2. **Entrenar con varias semillas** y comparar con el paso 1.
 3. **Buscar en qué estados la política decide distinto** y con qué frecuencia ocurren.
 4. **Resumir la política en una regla corta** y calcular cuánto cuesta.
@@ -48,15 +48,42 @@ La pregunta de la jefatura de la bodega es cuántos pedir cada lunes. Hoy se usa
 
 ### Formulación {#modelo-bodega}
 
-| Elemento | Definición |
-|:---|:--------|
-| Estado | $x_t$, los que hay el lunes con los recién llegados, e $y_t$, los que llegan el próximo lunes |
-| Decisión | $z_t$, los que se piden hoy, de 0 a 12 |
-| Incertidumbre | $D_t$, las fallas de la semana, de Poisson con media 5 |
-| Transición | $x_{t+1} = \max(x_t - D_t,\, 0) + y_t$ y $\;y_{t+1} = z_t$ |
-| Costo | $\max(x_t - D_t,\, 0) + 9 \max(D_t - x_t,\, 0)$ |
+1. **Etapas.** Cada lunes, $t = 0, 1, 2, \dots$, sin semana final.
+2. **Variables.** El estado tiene $x_t$, los transformadores que hay el lunes con los recién llegados, e $y_t$, los que llegan el próximo lunes. La decisión es $z_t$, los que se piden hoy. La variable aleatoria es $D_t$, las fallas de la semana, de Poisson con media 5.
+3. **Espacio de estados.** $\mathcal S = \{(x, y) : 0 \le x \le 22,\; 0 \le y \le 12\}$, con $23 \times 13 = 299$ estados. En la bodega caben 22, y los que pasen de ese número se devuelven sin costo. Con las políticas razonables casi nunca ocurre.
+4. **Conjunto de decisiones.** $\mathcal A(x, y) = \{0, 1, \dots, 12\}$, el mismo en todos los estados y en todas las semanas.
+5. **Costo inmediato.** Se guarda lo que sobra y se alquila lo que falta. El costo esperado de la semana es
+$$
+c(x) = \operatorname{E}[\max(x - D, 0)] + 9 \operatorname{E}[\max(D - x, 0)],
+$$
+y no depende de $y$ ni de $z$.
+6. **Matriz de transición.** El próximo lunes hay $x' = \min\{\max(x - D, 0) + y,\, 22\}$ en la bodega y $y' = z$ en camino. Por eso
+$$
+P(z)_{(x,y),(x',y')} = \begin{cases} \Pr\big(\min\{\max(x - D, 0) + y,\, 22\} = x'\big) & \text{si } y' = z,\\ 0 & \text{si } y' \ne z. \end{cases}
+$$
+Es la misma en todas las etapas. Hay 13 matrices, una por cada pedido, de $299 \times 299$.
 
 **Ejemplo.** Un lunes hay 7 en la bodega y llegan 5 el lunes siguiente. Se piden 6. En la semana fallan 9. Se usan los 7, se alquilan 2 y el costo es $9 \times 2 = 18$. El próximo lunes hay $0 + 5 = 5$ en la bodega y vienen 6 en camino. Si hubieran fallado 4, quedarían 3, el costo sería 3, y el próximo lunes habría $3 + 5 = 8$.
+
+**Una fila de la matriz.** Se calcula la del estado $(3, 2)$ con un pedido de 6. Quedan 3, 2, 1 o 0 transformadores según las fallas, y a eso se le suman los 2 que vienen en camino.
+
+| Fallas de la semana | 0 | 1 | 2 | 3 o más |
+|:--|:-:|:-:|:-:|:-:|
+| Estado del próximo lunes | $(5, 6)$ | $(4, 6)$ | $(3, 6)$ | $(2, 6)$ |
+| Probabilidad | 0,007 | 0,034 | 0,084 | 0,875 |
+
+Las otras 295 entradas de la fila son cero. El costo esperado de ese estado es
+
+$$
+c(3) = \underbrace{3 \times 0{,}007 + 2 \times 0{,}034 + 1 \times 0{,}084}_{0{,}17} + 9 \times \underbrace{\operatorname{E}[\max(D - 3, 0)]}_{2{,}17} = 19{,}7 .
+$$
+
+```{python}
+#| echo: false
+_p = poisson(5); assert np.allclose([*_p[:3], _p[3:].sum()], [.007, .034, .084, .875], atol=5e-4) and round(float(PB.esperado[3 * 13 + 2, 6]), 1) == 19.7 and PB.NE == 299
+```
+
+Para calcular el óptimo se usan las matrices. Para entrenar DQN y DCL basta una función que recibe el estado y el pedido, saca al azar las fallas y devuelve el costo y el próximo estado. Es la función `step` de los textos de aprendizaje profundo.
 
 El pedido de hoy no cambia el costo de esta semana ni el de la siguiente. Empieza a contar dentro de dos semanas. Un algoritmo que aprende de la experiencia tiene que relacionar una decisión con un costo que aparece después de otras dos decisiones, y eso hace difícil este problema.
 
@@ -236,19 +263,46 @@ Hoy se hace mantenimiento desde el desgaste 2, y en los otros turnos se produce 
 
 ### Formulación {#modelo-linea}
 
-| Elemento | Definición |
-|:---|:--------|
-| Estado | $w_t$, el desgaste de 0 a 4 o «dañada», e $i_t$, los lotes en el almacén, de 0 a 8 |
-| Decisión | Parar, producir o mantener. Si la línea está dañada, solo se puede reparar |
-| Incertidumbre | La falla, el aumento del desgaste y los lotes que se despachan, $D_t$ |
-| Transición | Si se produce sin falla, $i_{t+1} = \max(i_t + 2 - D_t, 0)$, y el desgaste sube un nivel con probabilidad 0,3. Con falla, la línea queda dañada. Después de mantener o de reparar, $w_{t+1} = 0$ |
-| Costo | 1 por lote guardado, 20 por lote que falta, 5 por mantenimiento y 60 por reparación |
+1. **Etapas.** Cada turno, $t = 0, 1, 2, \dots$, sin turno final.
+2. **Variables.** El estado tiene $w_t$, el desgaste, e $i_t$, los lotes en el almacén. La decisión $a_t$ es parar, producir o mantener. Las variables aleatorias son la falla, el aumento del desgaste y los lotes que se despachan, $D_t$.
+3. **Espacio de estados.** $w \in \{0, 1, 2, 3, 4, \text{dañada}\}$ e $i \in \{0, 1, \dots, 8\}$, con $6 \times 9 = 54$ estados.
+4. **Conjunto de decisiones.** $\mathcal A(w, i) = \{\text{parar}, \text{producir}, \text{mantener}\}$ si $w \le 4$, y $\mathcal A(\text{dañada}, i) = \{\text{reparar}\}$. No cambia con la etapa.
+5. **Costo inmediato.** Sea $n$ el número de lotes disponibles para el despacho, que es $\min(i + 2, 8)$ si se produce sin falla e $i$ en los otros casos. El costo del turno es
+$$
+\max(n - D, 0) + 20 \max(D - n, 0) + 5\,[\text{mantener}] + 60\,[\text{reparar}] .
+$$
+Los corchetes valen 1 si se toma esa decisión y 0 si no.
+6. **Matriz de transición.** El almacén pasa a $i' = \max(n - D, 0)$. El desgaste cambia según la decisión y la probabilidad de falla $\varphi_w$.
+
+| Decisión | Desgaste del próximo turno |
+|:--|:-----|
+| Parar | $w' = w$ |
+| Producir | Dañada con probabilidad $\varphi_w$, $\min(w + 1, 4)$ con $0{,}3\,(1 - \varphi_w)$, y $w$ con $0{,}7\,(1 - \varphi_w)$ |
+| Mantener o reparar | $w' = 0$ |
 
 La probabilidad de falla en un turno de producción es 0, 0,05, 0,12, 0,25 y 0,45 para los desgastes de 0 a 4. Se despachan 0, 1, 2 o 3 lotes por turno, con probabilidades 0,20, 0,35, 0,30 y 0,15.
 
 ```{python}
 #| echo: false
 assert FALLA == (0, .05, .12, .25, .45) and DEMANDA == (.2, .35, .3, .15); falta = [20 * sum(p * max(k - i, 0) for k, p in enumerate(DEMANDA)) for i in range(4)]; assert np.allclose(falta, [28, 12, 3, 0])
+```
+
+**Una fila de la matriz.** La línea tiene desgaste 1 y hay 2 lotes. Si se produce, falla con probabilidad 0,05 y el despacho se atiende con los 2 lotes que había. Si no falla hay 4 lotes, y el desgaste sigue en 1 con probabilidad $0{,}95 \times 0{,}7 = 0{,}665$ o sube a 2 con $0{,}95 \times 0{,}3 = 0{,}285$. Cada una se multiplica por la probabilidad del despacho.
+
+| Desgaste de mañana | 0 lotes | 1 lote | 2 lotes | 3 lotes | 4 lotes | Suma |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|
+| 1 | 0 | 0,100 | 0,200 | 0,233 | 0,133 | 0,665 |
+| 2 | 0 | 0,043 | 0,086 | 0,100 | 0,057 | 0,285 |
+| Dañada | 0,023 | 0,018 | 0,010 | 0 | 0 | 0,050 |
+
+Si se hace mantenimiento, la fila tiene solo tres entradas distintas de cero, $(0, 0)$ con 0,45, $(0, 1)$ con 0,35 y $(0, 2)$ con 0,20.
+
+El costo esperado de producir es $0{,}95 \times (4 - 1{,}4) + 0{,}05 \times 3{,}75 = 2{,}66$. El 3,75 es lo que se guarda, 0,75, más los lotes que faltan si solo hay 2, $20 \times 0{,}15 = 3$. El de mantener es $5 + 3{,}75 = 8{,}75$.
+
+```{python}
+#| echo: false
+_q = np.zeros(54); np.add.at(_q, PL.sigue[11, 1], PL.prob); _q = _q.reshape(6, 9)
+assert np.allclose(_q[[1, 2, 5], :5], [[0, .1, .2, .233, .133], [0, .043, .0855, .1, .057], [.0225, .0175, .01, 0, 0]], atol=6e-4) and np.allclose(PL.esperado[11, 1:], [2.6575, 8.75])
 ```
 
 **Ejemplo.** El mantenimiento cuesta 5 en materiales y personal. Además cuesta los lotes que faltan ese turno. Con el almacén vacío, se espera que falten $0{,}35 \times 1 + 0{,}30 \times 2 + 0{,}15 \times 3 = 1{,}4$ lotes, que cuestan $20 \times 1{,}4 = 28$. Con un lote guardado, faltan en promedio $0{,}30 \times 1 + 0{,}15 \times 2 = 0{,}6$, que cuestan 12.
@@ -349,11 +403,20 @@ Por eso, antes de instalar una política, se revisan sus decisiones en todos los
 
 La línea tiene hoy una inspección al comienzo de cada turno. En otra planta no se mide el desgaste y se propone instalar un sensor. Para saber cuánto vale, se resuelve el problema sin ese dato.
 
-Sin medición, el estado es el número de turnos producidos desde el último mantenimiento. La probabilidad de falla se calcula con las del desgaste. En el primer turno el desgaste es 0 y no hay fallas. En el segundo, el desgaste es 1 con probabilidad 0,3, y la probabilidad de falla es $0{,}3 \times 0{,}05 = 0{,}015$. Se sigue así, y se tiene en cuenta que la línea no ha fallado.
+Sin medición, el estado es el número de turnos producidos desde el último mantenimiento. La probabilidad de falla se calcula con las del desgaste. En el primer turno el desgaste es 0 y no hay fallas. En el segundo, el desgaste es 1 con probabilidad 0,3, y la probabilidad de falla es $0{,}3 \times 0{,}05 = 0{,}015$. Para el turno siguiente hay que tener en cuenta que la línea no ha fallado. Si $b(w)$ es la probabilidad de cada desgaste y $\varphi_w$ la de falla,
+
+$$
+\begin{aligned}
+b_{\text{sin falla}}(w) &= \frac{b(w)\,(1 - \varphi_w)}{\sum_{u} b(u)\,(1 - \varphi_u)},\\
+b_{\text{nuevo}}(w) &= 0{,}7\, b_{\text{sin falla}}(w) + 0{,}3\, b_{\text{sin falla}}(w - 1) .
+\end{aligned}
+$$ {#eq-creencia}
+
+En el tercer turno se parte de $b = (0{,}7;\; 0{,}3)$ para los desgastes 0 y 1. Los productos son $0{,}7 \times 1 = 0{,}7$ y $0{,}3 \times 0{,}95 = 0{,}285$, que suman 0,985, y dan $(0{,}711;\; 0{,}289)$. Después del posible aumento queda $(0{,}497;\; 0{,}416;\; 0{,}087)$. La probabilidad de falla es $0{,}416 \times 0{,}05 + 0{,}087 \times 0{,}12 = 0{,}031$.
 
 ```{python}
 #| echo: false
-sm = L["sin_medir"]; h = sm["falla"]; assert round(h[1], 3) == .015 and sm["calendario"][1:] == [4, 3] and sm["mixta"][1:] == [8, 2, 2]
+sm = L["sin_medir"]; h = sm["falla"]; assert round(h[2], 3) == .031 and round(h[1], 3) == .015 and sm["calendario"][1:] == [4, 3] and sm["mixta"][1:] == [8, 2, 2]
 Markdown("| Turnos producidos desde el mantenimiento | " + " | ".join(str(k) for k in range(8)) + " |\n|:---|" + ":-:|" * 8 + "\n| Probabilidad de falla, en % | " + " | ".join(pc(x, 1) for x in h[:8]) + " |\n\n: Probabilidad de falla si no se mide el desgaste.")
 ```
 

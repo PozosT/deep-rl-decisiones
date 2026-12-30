@@ -56,15 +56,25 @@ Hoy el jefe de planta atiende primero la orden que vence antes. Quiere saber si 
 
 ### Formulación {#modelo}
 
-| Elemento | Definición |
-|:---|:--------|
-| Estado | Las órdenes que están en la planta, con las máquinas que les faltan, sus horas, su plazo y su peso, y las horas que le quedan a cada máquina ocupada |
-| Decisión | Cuál de las órdenes que esperan la máquina libre comienza |
-| Incertidumbre | Las órdenes que llegan, con su hora, producto, tamaño, plazo y peso |
-| Transición | La orden ocupa la máquina, y el reloj avanza hasta que otra máquina libre tiene órdenes en espera |
-| Costo | El peso de cada orden atrasada por las horas que pasan |
+1. **Etapas.** Cada decisión es una etapa, $i = 0, 1, 2, \dots$. Se decide en la hora $T_i$, cuando una máquina está libre y alguna orden la espera. El tiempo entre dos etapas, $\tau_i = T_{i+1} - T_i$, no es fijo.
+2. **Variables.** El estado tiene, para cada orden $j$ que está en la planta, las máquinas que le faltan, sus horas, su plazo $f_j$ y su peso $w_j$, y las horas que le quedan a cada máquina ocupada. La decisión es la orden que comienza. Las variables aleatorias son las órdenes que llegan, con su hora, producto, tamaño, plazo y peso.
+3. **Espacio de estados.** Las horas y los plazos son números continuos y el número de órdenes no tiene límite. No se puede hacer una lista de estados.
+4. **Conjunto de decisiones.** $\mathcal A(s)$ son las órdenes que esperan la máquina libre. Cambia en cada etapa, y puede tener una orden o veinte.
+5. **Costo inmediato.** Es el peso de cada orden atrasada por las horas que pasan entre las dos decisiones. Si $F_j$ es la hora en que termina la orden $j$,
+$$
+c_i = \sum_j w_j \Big[\max\big(\min(T_{i+1}, F_j) - f_j,\, 0\big) - \max(T_i - f_j,\, 0)\Big],
+$$
+donde la suma incluye las órdenes que estaban en la planta en la hora $T_i$ y las que llegaron después, que no traen atraso.
+6. **Transición.** La orden ocupa la máquina, y el reloj avanza hasta la próxima decisión. No hay una matriz que se pueda escribir, y la reemplaza el simulador.
 
-Se decide cuando una máquina está libre y alguna orden la espera. Una orden que ya comenzó no se interrumpe. La máquina no se deja libre a propósito, aunque se sepa que pronto llegará algo urgente. Es un supuesto que simplifica las decisiones, y los [límites](#limites) vuelven a él.
+**Ejemplo de una transición.** En la hora 30 la impresora está libre y comienza una orden que tarda 3 horas en ella. Suponga que las otras máquinas siguen ocupadas hasta después de la hora 33. Las órdenes llegan a razón de 0,52 por hora. La probabilidad de que no llegue ninguna antes de la hora 33 es $e^{-0{,}52 \times 3} = 0{,}21$. En ese caso el próximo estado se conoce. Con probabilidad 0,79 llega al menos una, en cualquier instante y con cualquier producto, tamaño y plazo, y por cada combinación hay un estado distinto. Una fila de la matriz tendría infinitas entradas. El simulador saca al azar una de esas posibilidades y sigue desde ella, y con muchos sorteos PPO aprende lo que diría la fila completa.
+
+```{python}
+#| echo: false
+assert round(float(np.exp(-pl.LLEGADAS * 3)), 2) == .21
+```
+
+Una orden que ya comenzó no se interrumpe. La máquina no se deja libre a propósito, aunque se sepa que pronto llegará algo urgente. Es un supuesto que simplifica las decisiones, y los [límites](#limites) vuelven a él.
 
 **El número de opciones cambia en cada decisión.** A veces espera una sola orden y a veces esperan veinte. Una red como las de las semanas anteriores tiene una salida por decisión y necesita saber cuántas hay.
 
@@ -72,7 +82,7 @@ Se decide cuando una máquina está libre y alguna orden la espera. Una orden qu
 
 El tiempo entre dos decisiones puede ser de minutos o de varias horas. El costo se acumula durante ese tiempo.
 
-**Ejemplo.** Se decide en la hora 30 y la siguiente decisión es en la hora 34. Hay dos órdenes que no terminan en ese intervalo. La primera pesa 4 y venció en la hora 25. Está atrasada las cuatro horas y cuesta $4 \times 4 = 16$. La segunda pesa 1 y vence en la hora 32. Está atrasada dos horas y cuesta 2. El intervalo cuesta 18.
+**Ejemplo.** Se decide en la hora 30 y la siguiente decisión es en la hora 34. Hay dos órdenes que no terminan en ese intervalo. La primera pesa 4 y venció en la hora 25. Está atrasada las cuatro horas y cuesta $4 \times [(34 - 25) - (30 - 25)] = 4 \times 4 = 16$. La segunda pesa 1 y vence en la hora 32. Está atrasada dos horas y cuesta $1 \times [(34 - 32) - 0] = 2$. El intervalo cuesta 18.
 
 Las cinco horas de atraso que la primera traía desde la hora 25 ya se cobraron en los intervalos anteriores. Si se suma el costo de todos los intervalos se obtiene el atraso ponderado de todas las órdenes, así que no se pierde ni se repite nada.
 

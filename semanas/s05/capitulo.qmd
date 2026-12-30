@@ -53,8 +53,17 @@ Se simula la regla durante un año y se promedia el costo de los 365 días. El r
 La fórmula conocida, $s/\sqrt{n}$, supone observaciones independientes, y los días seguidos no lo son. Si hoy la unidad está llena y la lista es larga, mañana probablemente también. La correlación entre el costo de un día y el del siguiente es `{python} es(C["auto"][0], 2)`, y la de un día con el quinto siguiente
 todavía es `{python} es(C["auto"][4], 2)`. Con $s =$ `{python} es(C["sd_dia"], 1)` y $n = 365$, la fórmula da `{python} es(C["sd_dia"] / 365**.5, 2)`. La desviación de los promedios anuales, medida con 4.000 años simulados, es `{python} es(C["sd_anual"][0], 2)`. Usar los días como si fueran independientes hace ver el resultado más preciso de lo que es.
 
+La fórmula corregida incluye las correlaciones. Si $\rho_k$ es la correlación entre dos días separados por $k$ días, y $n$ es grande,
+
+$$
+\operatorname{Var}(\bar Y) \approx \frac{s^2}{n}\,\big(1 + 2\rho_1 + 2\rho_2 + 2\rho_3 + \cdots\big).
+$$ {#eq-correlacion}
+
+En la unidad las primeras correlaciones son 0,165, 0,114, 0,081 y 0,059, y todas suman 0,58. El factor es $1 + 2 \times 0{,}58 = 2{,}16$, y la desviación es $0{,}34 \times \sqrt{2{,}16} = 0{,}50$. Un año de 365 días correlacionados tiene la misma precisión que $365/2{,}16 = 169$ días independientes.
+
 ```{python}
 #| echo: false
+assert [round(x, 3) for x in C["auto"][:4]] == [.165, .114, .081, .059] and abs(1 + 2 * .58 - (C["sd_anual"][0] / (C["sd_dia"] / 365**.5))**2) < .03 and round(.339 * 2.16**.5, 2) == .50
 assert round(C["sd_dia"] / 365**.5, 2) == .34 and round(C["sd_anual"][0], 2) == .50 and all(a > b for a, b in zip(C["auto"], C["auto"][1:]))
 ```
 
@@ -108,6 +117,21 @@ $$
 0{,}066 \pm 2{,}776 \times \frac{0{,}125}{\sqrt 5} = 0{,}066 \pm 0{,}155, \qquad \text{de } -0{,}09 \text{ a } 0{,}22 .
 $$
 
+La @eq-varianza se comprueba con los mismos datos. Las varianzas de las dos filas son 0,1696 y 0,1727. Para la covarianza se multiplican, año por año, las desviaciones de cada fila respecto de su media, 1,820 y 1,754.
+
+| Año | 1 | 2 | 3 | 4 | 5 |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| Regla menos su media | 0,040 | −0,040 | 0,040 | −0,600 | 0,560 |
+| Red menos su media | 0,006 | −0,144 | −0,084 | −0,454 | 0,676 |
+| Producto | 0,0002 | 0,0058 | −0,0034 | 0,2724 | 0,3786 |
+
+Los productos suman 0,6536, y la covarianza es $0{,}6536/4 = 0{,}1634$. Entonces $\operatorname{Var}(D) = 0{,}1696 + 0{,}1727 - 2 \times 0{,}1634 = 0{,}0155$, cuya raíz es 0,125. Si la covarianza fuera cero, la varianza sería 0,3423, veintidós veces mayor.
+
+```{python}
+#| echo: false
+_c = np.cov(R[:], N[:]); assert np.allclose([_c[0, 0], _c[1, 1], _c[0, 1]], [.1696, .1727, .1634], atol=6e-5) and round((E.var(ddof=1))**.5, 3) == .125 and round(.3423 / .0155) == 22
+```
+
 Si se ignora que los años son los mismos y se comparan las dos filas como grupos separados, el error de la diferencia es 0,26 y el intervalo es $0{,}066 \pm 0{,}60$. Los datos no cambiaron. Cambió el cálculo, y el segundo desperdicia la información de que los dos años malos y los dos años buenos coinciden.
 
 ### Sincronización {#sincronizacion}
@@ -146,13 +170,13 @@ $$
 n = \left(\frac{1{,}96\; s_D}{h}\right)^2
 $$ {#eq-anos}
 
-réplicas, donde $s_D$ es la desviación de la diferencia, que se estima con unas pocas réplicas de prueba.
+réplicas, donde $s_D$ es la desviación de la diferencia, que se estima con unas pocas réplicas de prueba. Con $s_D = 0{,}124$ y $h = 0{,}02$ se necesitan $(1{,}96 \times 0{,}124/0{,}02)^2 = 12{,}15^2 = 148$ años. Para la mitad del ancho, $h = 0{,}01$, se necesitan cuatro veces más.
 
 ```{python}
 #| echo: false
 ncom, ndis = (1.96 * round(sdc, 3) / .02)**2, (1.96 * round(sdi, 3) / .02)**2
 mil = lambda x: f"{x:,.0f}".replace(",", ".")
-assert round(sdc, 2) == .12 and round(sdi, 2) == .70 and 31 < ndis / ncom < 33
+assert round(sdc, 3) == .124 and round(ncom) == 148 and round(sdc, 2) == .12 and round(sdi, 2) == .70 and 31 < ndis / ncom < 33
 ```
 
 | Simulación | $s_D$ | Años para $\pm 0{,}02$ | Años en que la red cuesta más que la regla |
@@ -233,6 +257,15 @@ z = [1.8, 1.9, 1.9, 2.0, 2.0, 2.1, 2.3, 6.0]; assert abs(np.mean(z) - 2.5) < 1e-
 
 La @eq-intervalo no se aplica a esta medida. El intervalo se calcula por **remuestreo** (*bootstrap*). Se sacan 20 semillas con reemplazo de las 20 observadas, se calcula la media intercuartílica de esa muestra, se repite miles de veces, y se toman los percentiles 2,5 y 97,5.
 
+Con tres semillas el procedimiento se puede escribir completo. Suponga costos de 1, 2 y 6, y que interesa la media. Hay $3^3 = 27$ muestras con reemplazo, todas igual de probables. Las medias posibles y el número de muestras que da cada una son
+
+| Muestra, en cualquier orden | 1,1,1 | 1,1,2 | 1,2,2 | 2,2,2 | 1,1,6 | 1,2,6 | 2,2,6 | 1,6,6 | 2,6,6 | 6,6,6 |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Media | 1 | 1,33 | 1,67 | 2 | 2,67 | 3 | 3,33 | 4,33 | 4,67 | 6 |
+| Muestras | 1 | 3 | 3 | 1 | 3 | 6 | 3 | 3 | 3 | 1 |
+
+El promedio de las 27 medias es 3, la media de los datos. Al descartar la más baja y la más alta, queda el 93 % de las muestras entre 1,33 y 4,67, que sería el intervalo. Con 20 semillas hay demasiadas muestras para escribirlas, y se sacan 5.000 al azar.
+
 ```{python}
 rng = np.random.default_rng(0)
 x = np.array(d["semillas"]["once"]["costo"])
@@ -267,13 +300,28 @@ El **valor en riesgo** (*value at risk*, VaR) al 95 % es el percentil 95 del cos
 
 **Ejemplo.** En veinte meses los costos, de mayor a menor, empiezan en 210, 160, 140, 120. El 10 % de los meses son dos, así que el CVaR al 90 % es $(210 + 160)/2 = 185$. El CVaR al 95 % es 210, el promedio de un solo mes. Con veinte datos esa cifra depende de un único mes, y no se debe usar para decidir.
 
+En general, si los $n$ costos se ordenan de mayor a menor, $y_{(1)} \ge y_{(2)} \ge \cdots$, y $m = n(1-\nu)$ es entero,
+
+$$
+\operatorname{CVaR}_\nu = \frac{1}{m} \sum_{i=1}^{m} y_{(i)} .
+$$
+
 Si $n(1-\nu)$ no es entero, donde $\nu$ es el nivel, el último mes se cuenta en la fracción que falta. Es la definición que resulta de la fórmula de @rockafellar2000,
 
 $$
 \operatorname{CVaR}_\nu(Y) = \min_{c} \; \Big\{ c + \frac{1}{1-\nu}\,\operatorname{E}\big[\max(Y - c, 0)\big] \Big\} .
 $$ {#eq-cvar}
 
-El mínimo se alcanza cuando $c$ es el VaR. La fórmula permite incluir el CVaR en un modelo de optimización, y se vuelve a usar en los problemas de finanzas.
+Con los veinte meses del ejemplo y $\nu = 0{,}9$, cada mes tiene probabilidad 1/20 y $1/(1-\nu) = 10$, así que cada exceso se multiplica por $10/20 = 0{,}5$.
+
+| $c$ | Excesos sobre $c$ | $c + 0{,}5 \times$ suma de excesos |
+|:-:|:--|:-----|
+| 120 | 90, 40 y 20 | $120 + 75 = 195$ |
+| 140 | 70 y 20 | $140 + 45 = 185$ |
+| 160 | 50 | $160 + 25 = 185$ |
+| 210 | ninguno | $210 + 0 = 210$ |
+
+El menor valor es 185, el mismo que dio el promedio de los dos peores meses. El mínimo se alcanza cuando $c$ es el VaR. La fórmula permite incluir el CVaR en un modelo de optimización, y se vuelve a usar en los problemas de finanzas.
 
 ```{python}
 #| echo: false
@@ -302,13 +350,22 @@ fijar la tolerancia antes de ver los resultados.
 
 El simulador usa una urgencia por día, dos programados y una probabilidad de alta de 0,4. Suponga que esas cifras vienen de 90 días de registros, con 90 urgencias, 180 programados y 260 altas en 650 días de hospitalización. Con otros 90 días se habrían obtenido otras cifras.
 
-La incertidumbre sobre una tasa se describe con una distribución. Si se observan $k$ llegadas de Poisson en $n$ días, una distribución razonable para la tasa es la gama con media $k/n$ y desviación $\sqrt k/n$. Para una probabilidad con $k$ casos en $n$ se usa la beta con media $k/n$. Son las distribuciones posteriores que resultan cuando no se tiene información previa.
+La incertidumbre sobre una tasa se describe con una distribución. Si se observan $k$ llegadas de Poisson en $n$ días, una distribución razonable para la tasa es la gama con media $k/n$ y desviación $\sqrt k/n$. Para una probabilidad con $k$ casos en $n$ se usa la beta con media $k/n$. Son las distribuciones posteriores que resultan cuando no se tiene información previa. Con sus medias y sus varianzas,
+
+$$
+\begin{aligned}
+\lambda \mid k, n &\sim \text{Gama}(k, n), & \operatorname{E}[\lambda] &= \frac kn, & \operatorname{Var}(\lambda) &= \frac{k}{n^2},\\
+p \mid k, n &\sim \text{Beta}(k, n - k), & \operatorname{E}[p] &= \frac kn, & \operatorname{Var}(p) &= \frac{\hat p\,(1 - \hat p)}{n + 1}, \quad \hat p = \frac kn .
+\end{aligned}
+$$
 
 | Tasa | Observado | Media | Desviación |
 |:--|:--|:-:|:-:|
 | Urgencias por día | 90 en 90 días | 1,00 | $\sqrt{90}/90 = 0{,}11$ |
 | Programados por día | 180 en 90 días | 2,00 | $\sqrt{180}/90 = 0{,}15$ |
-| Probabilidad de alta | 260 en 650 | 0,40 | $\sqrt{0{,}4 \times 0{,}6/650} = 0{,}02$ |
+| Probabilidad de alta | 260 en 650 | 0,40 | $\sqrt{0{,}4 \times 0{,}6/651} = 0{,}02$ |
+
+Para las urgencias, dos desviaciones a cada lado de la media van de 0,79 a 1,21 por día. Con 90 días de registros no se puede descartar ninguna tasa de ese intervalo.
 
 Se sacan mil combinaciones de tasas, y con cada una se calcula el costo de las dos políticas. Las políticas no cambian. La red sigue siendo la que se entrenó con las tasas originales.
 
@@ -330,13 +387,13 @@ $$
 \operatorname{Var}(D) = \underbrace{\operatorname{E}\big[\operatorname{Var}(D \mid \text{tasas})\big]}_{\text{años simulados}} + \underbrace{\operatorname{Var}\big(\operatorname{E}[D \mid \text{tasas}]\big)}_{\text{tasas desconocidas}} .
 $$ {#eq-total}
 
-Al promediar $n$ años con las mismas tasas la primera parte se divide entre $n$, y la segunda no cambia. Con cien años, la desviación por la simulación es $0{,}12/\sqrt{100} = 0{,}012$ y la de las tasas es `{python} es(m9["sd"], 3)`. Simular más no mejora la decisión. Registrar más días sí.
+Al promediar $n$ años con las mismas tasas la primera parte se divide entre $n$, y la segunda no cambia. Con cien años, la desviación por la simulación es $0{,}12/\sqrt{100} = 0{,}012$ y la de las tasas es `{python} es(m9["sd"], 3)`. La desviación total es $\sqrt{0{,}012^2 + 0{,}063^2} = 0{,}064$. Con mil años simulados sería $\sqrt{0{,}004^2 + 0{,}063^2} = 0{,}063$. Simular más no mejora la decisión. Registrar más días sí.
 
 ```{python}
 #| echo: false
 md = "| Días de registros | Mejora, intervalo del 95 % | Probabilidad de que la red cueste menos | Probabilidad de que mejore más de 0,05 |\n|:-:|:-:|:-:|:-:|\n"
 for k_ in ("90", "365", "1825"): x_ = MO[k_]; md += f"| {mil(int(k_))} | {iv(x_['rango'])} | {'más de 99' if x_['positiva'] > .995 else es(100 * x_['positiva'], 0)} % | {'más de 99' if x_['minimo'] > .995 else es(100 * x_['minimo'], 0)} % |\n"
-assert MO["365"]["rango"][0] > 0
+assert round(m9["sd"], 3) == .063 and round((.0124**2 + .063**2)**.5, 3) == .064 and MO["365"]["rango"][0] > 0
 Markdown(md + "\n: Mejora de la red si los registros confirman las mismas tasas. {.striped}")
 ```
 

@@ -66,3 +66,7 @@ table { font-size: .95rem; }
 
 // En el celular, una tabla más ancha que la pantalla se desplaza con el dedo.
 @media (max-width: 767px) { main table { display: block; position: relative; overflow-x: auto; } }
+
+/* Las ecuaciones que no caben en la columna se desplazan dentro de su espacio. */
+main mjx-container[display="true"], main .math.display { max-width: 100%; }
+main mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; padding: .15rem 0; }

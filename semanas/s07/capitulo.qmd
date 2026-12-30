@@ -44,6 +44,21 @@ $$ {#eq-softmax}
 
 La suma incluye solo las decisiones factibles. En el programa se consigue restando un número muy grande a las salidas de las demás antes de calcular la función.
 
+**Ejemplo.** Con $z = (1, 2, 0)$ para admitir a 0, 1 y 2 pacientes, las exponenciales son 2,72, 7,39 y 1, que suman 11,11. Las probabilidades son 0,24, 0,67 y 0,09. Si solo hay una cama, admitir a 2 no es factible, la suma es 10,11 y las probabilidades son 0,27 y 0,73.
+
+Para entrenar hace falta la derivada del logaritmo respecto de cada salida. Como $\ln \pi(a \mid s) = z_a - \ln \sum_{a'} e^{z_{a'}}$,
+
+$$
+\frac{\partial \ln \pi(a \mid s)}{\partial z_b} = \begin{cases} 1 - \pi(a \mid s) & \text{si } b = a,\\ -\pi(b \mid s) & \text{si } b \ne a. \end{cases}
+$$ {#eq-derivada-softmax}
+
+Si se admitió a 1, las derivadas son $-0{,}24$, $0{,}33$ y $-0{,}09$. Sumar un múltiplo de ellas a $z$ aumenta la probabilidad de esa decisión y disminuye las otras dos. Siempre suman cero.
+
+```{python}
+#| echo: false
+_e = np.exp([1., 2., 0.]); _p = _e / _e.sum(); assert _p.round(2).tolist() == [.24, .67, .09] and round(_e[0] / _e[:2].sum(), 2) == .27
+```
+
 Hay tres razones para usar probabilidades. La exploración sale de la misma política, y no hace falta un $\varepsilon$ aparte. Las probabilidades cambian poco a poco cuando cambian los parámetros, mientras que el mínimo de DQN salta de una decisión a otra. Y el método sirve igual cuando la decisión es un número real. Cuando termina el entrenamiento y la política se va a usar, se toma la decisión más probable.
 
 ## Gradiente de la política {#gradiente}
@@ -51,14 +66,19 @@ Hay tres razones para usar probabilidades. La exploración sale de la misma pol�
 Se busca reducir $J(\theta)$, el costo descontado esperado. La dificultad es que $\theta$ no aparece en los costos. Aparece en las probabilidades con que se generan los días. Sea $\tau = (s_0, a_0, s_1, a_1, \dots)$ una trayectoria con costo $C(\tau)$ y probabilidad $P(\tau;\theta)$. Como $\nabla P = P\,\nabla \ln P$,
 
 $$
-\nabla J(\theta) = \nabla \sum_\tau P(\tau;\theta)\, C(\tau) = \sum_\tau P(\tau;\theta)\, \nabla \ln P(\tau;\theta)\, C(\tau) = \operatorname{E}\big[C(\tau)\, \nabla \ln P(\tau;\theta)\big].
+\begin{aligned}
+\nabla J(\theta) &= \nabla \sum_\tau P(\tau;\theta)\, C(\tau) = \sum_\tau P(\tau;\theta)\, \nabla \ln P(\tau;\theta)\, C(\tau)\\
+&= \operatorname{E}\big[C(\tau)\, \nabla \ln P(\tau;\theta)\big].
+\end{aligned}
 $$ {#eq-truco}
 
 La probabilidad de la trayectoria es un producto de las probabilidades de la política y las del sistema. Al tomar el logaritmo el producto se vuelve suma, y las probabilidades del sistema no dependen de $\theta$,
 
 $$
-\ln P(\tau;\theta) = \ln p(s_0) + \sum_t \big[\ln \pi(a_t \mid s_t;\theta) + \ln p(s_{t+1} \mid s_t, a_t)\big], \qquad
-\nabla \ln P(\tau;\theta) = \sum_t \nabla \ln \pi(a_t \mid s_t;\theta).
+\begin{aligned}
+\ln P(\tau;\theta) &= \ln p(s_0) + \sum_t \big[\ln \pi(a_t \mid s_t;\theta) + \ln p(s_{t+1} \mid s_t, a_t)\big],\\
+\nabla \ln P(\tau;\theta) &= \sum_t \nabla \ln \pi(a_t \mid s_t;\theta).
+\end{aligned}
 $$
 
 El gradiente se puede estimar entonces con días observados, sin conocer las llegadas ni las altas. Si además se descartan los costos anteriores a cada decisión, que no dependen de ella, queda el teorema del gradiente de la política [@sutton2000].
@@ -85,6 +105,23 @@ El costo baja cuando $\theta$ aumenta, y como el descenso resta el gradiente, $p
 ```{python}
 #| echo: false
 p = .5; assert p * 4 * (1 - p) + (1 - p) * 6 * -p == -.5 == -2 * p * (1 - p)
+```
+
+### REINFORCE con una trayectoria {#ejemplo-reinforce}
+
+En la operación no se conocen los costos esperados de 4 y 6. Se observa una trayectoria. Suponga que en tres días se dejaron tres camas, una y tres, con costos de 2, 9 y 3. Con $\gamma = 0{,}9$, $\theta = 0$ y $p = 0{,}5$, el costo descontado se calcula desde el último día.
+
+| Día $t$ | Decisión | Costo | $G_t$ | $\nabla \ln \pi$ | Producto |
+|:-:|:--|:-:|:-----|:-:|:-:|
+| 2 | Tres camas | 3 | 3 | $1 - p = 0{,}5$ | 1,5 |
+| 1 | Una cama | 9 | $9 + 0{,}9 \times 3 = 11{,}7$ | $-p = -0{,}5$ | $-5{,}85$ |
+| 0 | Tres camas | 2 | $2 + 0{,}9 \times 11{,}7 = 12{,}53$ | $0{,}5$ | 6,265 |
+
+El gradiente estimado es $1{,}5 - 5{,}85 + 6{,}265 = 1{,}915$. Con un paso de 0,1, $\theta$ pasa de 0 a $-0{,}19$ y la probabilidad de dejar tres camas baja a 0,45. Es la dirección equivocada, porque el día 0 cargó con el costo de la decisión del día 1. Con muchas trayectorias el promedio va en la dirección correcta, y la sección siguiente muestra cómo reducir el número que hace falta.
+
+```{python}
+#| echo: false
+_g = [12.53, 11.7, 3.]; _s = .5 * (_g[0] - _g[1] + _g[2]); assert abs(_s - 1.915) < 1e-9 and round(1 / (1 + np.exp(.1915)), 2) == .45
 ```
 
 ## Costo de referencia {#referencia}
@@ -114,7 +151,7 @@ $$
 A_\pi(s,a) = q_\pi(s,a) - v_\pi(s)
 $$ {#eq-ventaja}
 
-se llama **ventaja** (*advantage*). Dice cuánto más cuesta tomar $a$ que seguir la política. Como se minimizan costos, una ventaja negativa indica una decisión mejor que el promedio.
+se llama **ventaja** (*advantage*). Dice cuánto más cuesta tomar $a$ que seguir la política. Como se minimizan costos, una ventaja negativa indica una decisión mejor que el promedio. En el ejemplo de dos decisiones, $v_\pi = 0{,}5 \times 4 + 0{,}5 \times 6 = 5$, y las ventajas son $4 - 5 = -1$ y $6 - 5 = 1$. Con las probabilidades de la política, el promedio de las ventajas siempre es cero.
 
 ## Actor y crítico {#actor-critico}
 
@@ -177,6 +214,8 @@ donde $\operatorname{rec}$ recorta la razón al intervalo entre $1-\epsilon$ y $
 L_ = lambda A, r: max(r * A, min(max(r, .8), 1.2) * A); assert [round(L_(*t), 1) for t in ((-3, 1.1), (-3, 1.5), (2, .5), (2, 1.5))] == [-3.3, -3.6, 1.6, 3.0]
 ```
 
+La razón se calcula con las salidas de la red. Suponga que al simular la probabilidad de la decisión que se tomó era 0,50, y que después de unos pasos es 0,55. Entonces $\rho = 0{,}55/0{,}50 = 1{,}1$, y con una ventaja de $-3$ se está en la primera fila. Cuando la probabilidad llega a 0,60, $\rho = 1{,}2$ y esa transición deja de empujar en la misma dirección.
+
 El recorte quita el incentivo de alejarse de la política anterior, y no impide volver. La función completa se escribe en pocas líneas.
 
 ```python
@@ -186,7 +225,7 @@ perdida_critico = ((critico(s) - (ventaja_sin_normalizar + v_antes)) ** 2).mean(
 perdida = perdida_actor + perdida_critico - 0.003 * entropia(actor, s).mean()
 ```
 
-El último término resta la **entropía** de la política, $-\sum_a \pi(a\mid s)\ln\pi(a\mid s)$, que es grande cuando las probabilidades están repartidas. Evita que una decisión llegue pronto a probabilidad 1 y las demás no se vuelvan a probar.
+El último término resta la **entropía** de la política, $-\sum_a \pi(a\mid s)\ln\pi(a\mid s)$, que es grande cuando las probabilidades están repartidas. Con dos decisiones de probabilidad 0,5 vale $-2 \times 0{,}5 \ln 0{,}5 = 0{,}69$. Con 0,9 y 0,1 vale $-0{,}9 \ln 0{,}9 - 0{,}1 \ln 0{,}1 = 0{,}33$, y con una sola decisión posible, 0. El término evita que una decisión llegue pronto a probabilidad 1 y las demás no se vuelvan a probar.
 
 Una ronda de PPO tiene cuatro pasos.
 
@@ -260,9 +299,28 @@ $$
 u = \tanh\big(\mu(s) + \sigma(s)\,\xi\big), \quad \xi \sim N(0,1), \qquad \text{fracción} = \frac{u+1}{2}.
 $$ {#eq-tanh}
 
+**Ejemplo.** Con $\mu = -0{,}4$, $\sigma = 0{,}3$ y $\xi = 0{,}5$, el argumento es $-0{,}25$, $u = \tanh(-0{,}25) = -0{,}245$ y la fracción es $0{,}755/2 = 0{,}38$.
+
 En la unidad la fracción se aplica a diez camas, la mitad de las que hay. Una fracción de 0,34 equivale a 3,4 camas. Como no se pueden dejar 3,4 camas libres, durante el entrenamiento se dejan 4 con probabilidad 0,4 y 3 con probabilidad 0,6. Así el costo esperado cambia de forma continua con la fracción, y el gradiente tiene sentido. Al usar la política se redondea al entero más cercano.
 
+El gradiente de la @eq-referencia también sirve aquí. Si la decisión $x$ se saca de una normal con centro $\mu$ y dispersión $\sigma$, el logaritmo de la densidad es $-\frac{(x - \mu)^2}{2\sigma^2}$ más términos que no dependen de $\mu$, y
+
+$$
+\frac{\partial \ln \pi(x)}{\partial \mu} = \frac{x - \mu}{\sigma^2} .
+$$ {#eq-normal}
+
+Suponga que se intentan dejar $\mu = 7$ camas libres con $\sigma = 1$, sale $x = 6$, el mes cuesta 5,2 por día y la referencia es 5,6. El gradiente es $(5{,}2 - 5{,}6) \times (6 - 7)/1 = 0{,}4$. Al restarlo con un paso de 0,5, el centro baja a 6,8. Se acerca a la decisión que costó menos que la referencia. Es el cálculo que hace el panel de la sección anterior.
+
 Con una decisión continua hay otra forma de calcular el gradiente. Si se tiene un crítico $\hat q(s,u)$ que es una red, se puede derivar respecto de $u$, y $u$ se puede derivar respecto de los parámetros del actor, porque el azar quedó en $\xi$, que no depende de ellos. El gradiente dice hacia dónde mover la decisión, y no solo si la que se tomó fue buena. Se conoce como gradiente por **reparametrización**.
+
+**Ejemplo.** Suponga que el crítico es $\hat q(u) = 50 + 20\,(u - 0{,}2)^2$ y que la decisión es $u = \mu + \sigma\xi$, sin la tangente. Por la regla de la cadena,
+
+$$
+\frac{\partial \hat q}{\partial \mu} = \frac{\partial \hat q}{\partial u} \cdot \frac{\partial u}{\partial \mu} = 40\,(u - 0{,}2) \times 1, \qquad
+\frac{\partial \hat q}{\partial \sigma} = 40\,(u - 0{,}2) \times \xi .
+$$
+
+Con $\mu = 0{,}5$, $\sigma = 0{,}2$ y $\xi = 1$ se obtiene $u = 0{,}7$, y las dos derivadas valen 20. El descenso reduce $\mu$ y también la dispersión. Con $\xi = -1$, $u = 0{,}3$ y las derivadas son 4 y $-4$. Con una sola decisión se sabe que hay que bajar el centro y cuánto influye.
 
 ## SAC {#sac}
 
@@ -274,11 +332,11 @@ $$
 \operatorname{E}\Big[\sum_t \gamma^t \big(c_t + \alpha \ln \pi(u_t \mid s_t)\big)\Big],
 $$ {#eq-sac}
 
-es decir, el costo menos $\alpha$ veces la entropía. El número $\alpha$ se llama **temperatura**. Con dos decisiones que cuestan 4 y 6, la política que minimiza el costo con entropía da probabilidades proporcionales a $e^{-4/\alpha}$ y $e^{-6/\alpha}$. Con $\alpha = 1$ la mejor tiene probabilidad 0,88, con $\alpha = 10$, 0,55, y con $\alpha = 0{,}1$, casi 1. Una temperatura alta explora mucho y sacrifica costo.
+es decir, el costo menos $\alpha$ veces la entropía. El número $\alpha$ se llama **temperatura**. Con dos decisiones que cuestan 4 y 6, la política que minimiza el costo con entropía da probabilidades proporcionales a $e^{-4/\alpha}$ y $e^{-6/\alpha}$. Con $\alpha = 1$ la mejor tiene probabilidad $e^{-4}/(e^{-4} + e^{-6}) = 1/(1 + e^{-2}) = 0{,}88$, con $\alpha = 10$, 0,55, y con $\alpha = 0{,}1$, casi 1. Una temperatura alta explora mucho y sacrifica costo.
 
 ```{python}
 #| echo: false
-P_ = lambda a: 1 / (1 + np.exp(-2 / a)); assert round(P_(1), 2) == .88 and round(P_(10), 2) == .55 and P_(.1) > .999
+P_ = lambda a: 1 / (1 + np.exp(-2 / a)); assert round(5 + .95 * 64.4, 1) == 66.2 and round((np.tanh(-.25) + 1) / 2, 2) == .38 and round(P_(1), 2) == .88 and round(P_(10), 2) == .55 and P_(.1) > .999
 ```
 
 La tercera son dos críticos. El actor busca las decisiones con menor $\hat q$, y encuentra las que están subestimadas por error, como el mínimo de la semana 6. SAC entrena dos críticos con distintos parámetros iniciales y usa siempre el **mayor** de los dos valores, que es la estimación más prudente cuando se minimizan costos. El objetivo del crítico es
@@ -287,7 +345,9 @@ $$
 y = c + \gamma\Big[\max_{i=1,2} \hat q_i(s', u'; \theta_i^-) + \alpha \ln \pi(u' \mid s')\Big], \qquad u' \sim \pi(\cdot \mid s').
 $$ {#eq-critico-sac}
 
-Las redes objetivo no se copian cada cierto número de días. En cada paso se mueven un 0,5 % hacia las que se entrenan. La temperatura tampoco se escoge a mano. @haarnoja2018b fijan una entropía deseada, por lo general $-1$ por cada componente de la decisión, y ajustan $\alpha$. Si la política tiene menos entropía que la deseada, $\alpha$ sube.
+**Ejemplo.** Un día costó 5. En el estado de mañana la política saca una decisión con $\ln \pi = 0{,}7$, los críticos la valoran en 60 y 63, y la temperatura es $\alpha = 2$. El objetivo es $y = 5 + 0{,}95\,[63 + 2 \times 0{,}7] = 66{,}2$. Con una decisión continua $\ln \pi$ puede ser positivo, porque es el logaritmo de una densidad.
+
+Las redes objetivo no se copian cada cierto número de días. En cada paso se mueven un 0,5 % hacia las que se entrenan, $\theta^- \leftarrow 0{,}995\,\theta^- + 0{,}005\,\theta$. Si un parámetro objetivo vale 1 y el de la red que se entrena vale 3, pasa a $0{,}995 + 0{,}015 = 1{,}01$. La temperatura tampoco se escoge a mano. @haarnoja2018b fijan una entropía deseada, por lo general $-1$ por cada componente de la decisión, y ajustan $\alpha$. Si la política tiene menos entropía que la deseada, $\alpha$ sube.
 
 ### Resultados en la unidad {#sac-unidad}
 

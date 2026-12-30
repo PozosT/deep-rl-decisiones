@@ -49,6 +49,45 @@ Las reglas son las mismas. Cada mañana se decide cuántos pacientes programados
 
 Los costos no cambian. Son 1 por cada paciente que sigue en lista un día, 15 por cada urgencia remitida y 10 por cada programado que no cabe en la lista. La probabilidad de alta sigue siendo 0,4. Con 651 estados todavía se puede calcular la política óptima, y por eso se usa esta unidad para comparar algoritmos. En las aplicaciones de las semanas siguientes ya no se podrá.
 
+### Modelo de la unidad {#modelo-20}
+
+El modelo se escribe con los seis pasos de la [semana 1](../s01/capitulo.qmd#elementos).
+
+1. **Etapas.** Cada mañana, $t = 0, 1, 2, \dots$, sin día final.
+2. **Variables.** El estado tiene las camas ocupadas $o_t$ y los pacientes en espera $w_t$. La decisión es el número de admisiones, $a_t$. Las variables aleatorias son las urgencias $U_t \sim \text{Poisson}(2{,}5)$, los programados nuevos $N_t \sim \text{Poisson}(4{,}5)$ y las altas $H_t$.
+3. **Espacio de estados.** $\mathcal S = \{(o, w) : 0 \le o \le 20,\; 0 \le w \le 30\}$, con $21 \times 31 = 651$ estados.
+4. **Conjunto de decisiones.** $\mathcal A(o, w) = \{0, 1, \dots, \min(w,\, 20 - o)\}$, el mismo en todas las etapas.
+5. **Costo inmediato.** Con $y = o + a$ y $z = w - a$, el costo esperado del día es
+$$
+c(o, w, a) = z + 15 \operatorname{E}\big[\max(y + U - 20,\, 0)\big] + 10 \operatorname{E}\big[\max(z + N - 30,\, 0)\big] .
+$$
+6. **Matriz de transición.** Después de las urgencias hay $n = \min(y + U, 20)$ pacientes hospitalizados. Cada uno se queda con probabilidad 0,6, y la lista de mañana tiene $\min(z + N, 30)$ pacientes. Por eso
+$$
+\begin{aligned}
+P(a)_{(o,w),(o',w')} ={}& \Pr\big(\min(z + N, 30) = w'\big)\\
+&\times \sum_{n} \Pr\big(\min(y + U, 20) = n\big) \binom{n}{o'} 0{,}6^{\,o'}\, 0{,}4^{\,n - o'} .
+\end{aligned}
+$$
+
+**Ejemplo.** Con 15 camas ocupadas y 8 pacientes en espera se admite a 2. Entonces $y = 17$, $z = 6$ y quedan tres camas. Las urgencias que no caben son en promedio $\operatorname{E}[\max(U - 3, 0)] = 0{,}413$, y la lista no se llena, así que el costo esperado es $6 + 15 \times 0{,}413 + 0 = 12{,}2$.
+
+Una entrada de la fila es la probabilidad de amanecer mañana en $(11, 10)$. Para que la lista tenga 10 deben llegar cuatro programados, con probabilidad 0,190. Para que haya 11 hospitalizados se suman los cuatro valores posibles de $n$.
+
+| $n$ después de las urgencias | 17 | 18 | 19 | 20 |
+|:--|:-:|:-:|:-:|:-:|
+| Probabilidad de $n$ | 0,082 | 0,205 | 0,257 | 0,456 |
+| Probabilidad de que se queden 11 | 0,184 | 0,189 | 0,180 | 0,160 |
+| Producto | 0,015 | 0,039 | 0,046 | 0,073 |
+
+Los productos suman 0,173, y la entrada es $0{,}173 \times 0{,}190 = 0{,}033$. La matriz de cada decisión tiene $651 \times 651 = 423.801$ entradas, que calcula un programa. En los algoritmos de este capítulo las reemplaza el simulador, que saca al azar $U$, $N$ y las altas.
+
+```{python}
+#| echo: false
+from unidad20 import _T, _L, _R, _C
+from scipy.stats import poisson as _po
+assert abs(_T[17, 11] - .1729) < 5e-5 and abs(_L[6, 10] - _po.pmf(4, 4.5)) < 1e-6 and round(_T[17, 11] * _L[6, 10], 3) == .033 and round(_R[17] + _C[6], 1) == 12.2 and round(_R[17] / 15, 3) == .413
+```
+
 ### Dos medidas del costo {#medida}
 
 Los algoritmos de este módulo minimizan el costo descontado con $\gamma = 0{,}95$. Un costo de dentro de un mes pesa $0{,}95^{30} = 0{,}21$. A la dirección de la unidad le interesa más bien el costo promedio de operar varios años. Las dos medidas no siempre ordenan igual las políticas, y desde esta semana se informan las dos.
@@ -60,6 +99,17 @@ J(\pi) = (1-\gamma)\sum_s d(s)\, v_\pi(s),
 $$ {#eq-medida}
 
 donde $d(s)$ es la fracción de los días en que la unidad amanece en el estado $s$ cuando opera con la regla actual. Es lo que el algoritmo intenta reducir. Ninguna política tiene un $J$ menor que el de la óptima descontada, así que sirve para saber qué tan bien aprendió. La segunda es el promedio de largo plazo, que se usó en las semanas anteriores y que es el que se lleva a la recomendación.
+
+**Ejemplo.** En el servicio de dos estados de la semana 2, con $\gamma = 0{,}8$, los costos por día son 1 y 10, los valores de la política de seguir igual son 16,25 y 27,5, y el servicio pasa 2/3 de los días tranquilo. Entonces
+
+$$
+\begin{aligned}
+J &= (1 - 0{,}8)\,\big(\tfrac23 \times 16{,}25 + \tfrac13 \times 27{,}5\big) = 0{,}2 \times 20 = 4\\
+\text{promedio} &= \tfrac23 \times 1 + \tfrac13 \times 10 = 4
+\end{aligned}
+$$
+
+Las dos medidas coinciden cuando los pesos $d(s)$ son los de la misma política que se evalúa. Por eso la regla actual de la unidad cuesta lo mismo con las dos. Para otra política, $d(s)$ sigue siendo la frecuencia de la regla, y las medidas se separan.
 
 ### Reglas de comparación {#regla-20}
 
@@ -128,6 +178,8 @@ $$ {#eq-jensen}
 ::: {.proof}
 Para cualquier decisión $b$ se tiene $\min_a \hat q(s,a) \le \hat q(s,b)$. Al tomar el valor esperado de los dos lados, $\operatorname{E}[\min_a \hat q(s,a)] \le q(s,b)$. Como vale para toda $b$, vale para la de menor costo.
 :::
+
+**Ejemplo.** Dos decisiones cuestan 10. La estimación de cada una es 8 o 12 con igual probabilidad, así que ninguna tiene sesgo. Los cuatro resultados posibles son $(8, 8)$, $(8, 12)$, $(12, 8)$ y $(12, 12)$, con mínimos 8, 8, 8 y 12. El valor esperado del mínimo es $(8 + 8 + 8 + 12)/4 = 9$, uno menos que el costo verdadero.
 
 La desigualdad es estricta cuando hay posibilidad de que el error cambie la decisión escogida. Si las $n$ decisiones cuestan lo mismo y los errores son normales con desviación $\sigma$, el sesgo solo depende de $n$.
 
@@ -242,14 +294,14 @@ $$ {#eq-prioridad}
 
 El número $\epsilon$ es pequeño y evita que una transición con error cero no se vuelva a usar. El exponente $\alpha$ está entre 0, que da la memoria de siempre, y 1. Los autores usan 0,6.
 
-**Ejemplo.** Tres transiciones tienen errores de 4, $-1$ y 0. Con $\epsilon = 0{,}01$ y $\alpha = 0{,}5$, las prioridades son 2,00, 1,00 y 0,10, y las probabilidades, 0,64, 0,32 y 0,03.
+**Ejemplo.** Tres transiciones tienen errores de 4, $-1$ y 0. Con $\epsilon = 0{,}01$ y $\alpha = 0{,}5$, las prioridades son 2,00, 1,00 y 0,10, y las probabilidades, 0,644, 0,323 y 0,032.
 
 ```{python}
 #| echo: false
-p = (np.abs([4, -1, 0]) + .01)**.5; assert [round(x, 2) for x in p] == [2.0, 1.0, .1] and [round(x, 2) for x in p / p.sum()] == [.65, .32, .03] or [round(x, 2) for x in p / p.sum()] == [.64, .32, .03]
+p = (np.abs([4, -1, 0]) + .01)**.5; pr = p / p.sum(); assert [round(x, 2) for x in p] == [2.0, 1.0, .1] and [round(x, 3) for x in pr] == [.644, .323, .032] and np.allclose(1 / (3 * pr), [.52, 1.03, 10.36], atol=.006)
 ```
 
-Escoger así cambia la frecuencia de los datos, y con ella el promedio que la red aprende. Una urgencia remitida, que cuesta 15 y ocurre pocas veces, aparecería más de lo que ocurre, y los valores quedarían demasiado altos. Se corrige con un peso menor en la pérdida para las transiciones que se escogen más, $w_i = (N\,P(i))^{-\beta}$, con $\beta$ que aumenta hasta 1 al final del entrenamiento.
+Escoger así cambia la frecuencia de los datos, y con ella el promedio que la red aprende. Una urgencia remitida, que cuesta 15 y ocurre pocas veces, aparecería más de lo que ocurre, y los valores quedarían demasiado altos. Se corrige con un peso menor en la pérdida para las transiciones que se escogen más, $w_i = (N\,P(i))^{-\beta}$, con $\beta$ que aumenta hasta 1 al final del entrenamiento. Con las tres transiciones del ejemplo y $\beta = 1$, los pesos son $1/(3 \times 0{,}644) = 0{,}52$, $1/(3 \times 0{,}323) = 1{,}03$ y $1/(3 \times 0{,}032) = 10{,}4$. El producto de la probabilidad y el peso es 1/3 en las tres, igual que en la memoria sin prioridades.
 
 La memoria con prioridades ayuda cuando los datos importantes son muy pocos. En una unidad donde todos los días hay costos, la ventaja debe ser menor.
 
@@ -322,7 +374,13 @@ La memoria es lo que más importa. Con 2.000 transiciones, que son cinco años y
 
 La red objetivo muestra que un sesgo negativo no siempre viene del mínimo. Con una copia cada 3.000 días solo hubo 20 copias, y los valores llegaron a la fracción $1 - 0{,}95^{20} = 0{,}64$ de lo que deberían, como se vio en la semana 4. La predicción queda `{python} es(-sesgo("copia_larga"), 1)` por debajo, y la política es tan buena como las demás. Antes de culpar al mínimo conviene contar las copias.
 
-La exploración es el cuarto ajuste. Aquí fue del 10 % durante todo el entrenamiento. En problemas en que las buenas decisiones son difíciles de encontrar se empieza con una exploración alta, cercana a 1, y se reduce en línea recta hasta un valor pequeño, por ejemplo en la primera décima parte de los días.
+La exploración es el cuarto ajuste. Aquí fue del 10 % durante todo el entrenamiento. En problemas en que las buenas decisiones son difíciles de encontrar se empieza con una exploración alta, cercana a 1, y se reduce en línea recta hasta un valor pequeño, por ejemplo en la primera décima parte de los días. Si baja de 1 a 0,05 en los primeros 6.000 días, el día $t$ se explora con probabilidad
+
+$$
+\varepsilon_t = \max\big\{0{,}05,\; 1 - 0{,}95\, t/6.000\big\},
+$$
+
+que vale 0,525 el día 3.000.
 
 Si solo hay tiempo para probar unos pocos ajustes, el orden recomendado es revisar primero las entradas y la forma de la decisión, después la tasa de aprendizaje y el tamaño de la memoria, y por último las variantes del algoritmo.
 
@@ -387,7 +445,13 @@ assert all(e["dias"] == 480_000 for e in ES.values() if e["nombre"] != "todas") 
 Markdown("| Búsqueda | Días por semilla | Costo de largo plazo de la escogida |\n|:------|:-:|:-:|\n" + "".join(f"| {t} | {es(ES[k]['dias'], 0)} | {es(ES[k]['costo'], 2)} |\n" for k, t in (("azar", "8 combinaciones completas"), ("larga", "14 hasta el día 24.000 y 4 hasta el final"), ("corta", "32 hasta el día 6.000, 10 hasta el 18.000 y 4 hasta el final"), ("todas", "32 combinaciones completas"))) + "\n: Cuatro formas de buscar entre las 32 combinaciones, con cuatro semillas. En las dos primeras es el promedio de 4.000 repeticiones, que cambian las combinaciones que se prueban. {.striped}")
 ```
 
-La reducción con una primera etapa larga casi no mejora la búsqueda al azar. La que empieza con 32 combinaciones y 6.000 días es la peor, y descarta temprano la que habría ganado. La correlación de rangos entre el costo en un día y el costo al final explica la diferencia. A los 6.000 días es de `{python} es(CO[6000], 2)`, es decir, el orden de ese día no dice nada del orden final. A los 24.000 es de `{python} es(CO[24000], 2)` y a los 40.000, de `{python} es(CO[40000], 2)`. La causa es la red objetivo. A los 6.000 días, una combinación que copia cada 3.000 solo ha hecho dos copias, y sus valores están lejos de los que tendrá al final. El orden de ese día depende sobre todo de los días entre copias, con una correlación de `{python} es(cop[0], 2)`. Al final es de `{python} es(cop[1], 2)`.
+La reducción con una primera etapa larga casi no mejora la búsqueda al azar. La que empieza con 32 combinaciones y 6.000 días es la peor, y descarta temprano la que habría ganado. La correlación de rangos entre el costo en un día y el costo al final explica la diferencia. Se ordenan las $n$ combinaciones por costo en los dos momentos, y si $d_i$ es la diferencia entre los dos puestos de la combinación $i$,
+
+$$
+\rho = 1 - \frac{6 \sum_i d_i^2}{n\,(n^2 - 1)} .
+$$
+
+Por ejemplo, si cuatro combinaciones van en los puestos 1, 2, 3 y 4 y terminan en 2, 1, 3 y 4, las diferencias al cuadrado suman 2 y $\rho = 1 - 12/60 = 0{,}8$. El mismo orden da 1, y órdenes sin relación dan un valor cercano a 0. En las 32 combinaciones, a los 6.000 días es de `{python} es(CO[6000], 2)`, es decir, el orden de ese día no dice nada del orden final. A los 24.000 es de `{python} es(CO[24000], 2)` y a los 40.000, de `{python} es(CO[40000], 2)`. La causa es la red objetivo. A los 6.000 días, una combinación que copia cada 3.000 solo ha hecho dos copias, y sus valores están lejos de los que tendrá al final. El orden de ese día depende sobre todo de los días entre copias, con una correlación de `{python} es(cop[0], 2)`. Al final es de `{python} es(cop[1], 2)`.
 
 Antes de usar la reducción sucesiva conviene entrenar unas pocas combinaciones completas y ver desde qué día su orden se parece al final. Ese día es la duración mínima de la primera etapa.
 

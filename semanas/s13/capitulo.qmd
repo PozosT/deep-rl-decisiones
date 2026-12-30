@@ -34,22 +34,25 @@ La región es un cuadrado de 40 kilómetros de lado, con la planta y las fincas 
 
 ```{python}
 #| echo: false
-assert (ru.LADO, ru.N, ru.VARIA, ru.MEDIAS) == (40.0, 20, .35, (.06, .30)); xy, m = ru.regiones(2000, 5); assert 3.55 < m.sum(1).mean() < 3.65
+assert 21 * 2**20 * 51 > 1e9 and (ru.LADO, ru.N, ru.VARIA, ru.MEDIAS) == (40.0, 20, .35, (.06, .30)); xy, m = ru.regiones(2000, 5); assert 3.55 < m.sum(1).mean() < 3.65
 ```
 
 En promedio hay que recoger 3,6 camiones de leche, de modo que se hacen por lo menos cuatro viajes. El conductor sabe cuánto espacio le queda. No sabe cuánto hay en las fincas que faltan.
 
 ### Formulación {#modelo}
 
-| Elemento | Definición |
-|:---|:--------|
-| Estado | El lugar del camión, el espacio que le queda y, para cada finca, si falta por recoger. Si ya se visitó y quedó leche, también cuánta |
-| Decisión | La próxima finca, o volver a la planta a descargar |
-| Incertidumbre | La cantidad de cada finca, que se conoce al llegar |
-| Transición | El camión carga lo que cabe. Si va a la planta, queda vacío |
-| Costo | Los kilómetros hasta el siguiente lugar |
+1. **Etapas.** Cada parada del camión, $t = 0, 1, 2, \dots$. El recorrido termina cuando no queda leche y el camión está en la planta, así que el número de etapas depende del día.
+2. **Variables.** El estado es $(i, c, r)$. El lugar del camión es $i$, con 0 para la planta. El espacio que le queda es $c$, como fracción de la capacidad. El vector $r$ dice, para cada finca, si no se ha visitado, si ya se recogió todo o cuánta leche quedó. La decisión es $j$, el próximo lugar. La variable aleatoria es $q_j$, la cantidad de la finca, que se conoce al llegar.
+3. **Espacio de estados.** Aunque el espacio se redondee a 51 niveles y no se cuenten las fincas que se recogen a medias, hay $21 \times 2^{20} \times 51$ estados, más de mil millones.
+4. **Conjunto de decisiones.** Si $c > 0$, las fincas con leche y la planta. Si $c = 0$, solo la planta. Desde la planta se va a una finca.
+5. **Costo inmediato.** Los kilómetros $d_{ij}$ entre los dos lugares. No depende del azar.
+6. **Matriz de transición.** El camión carga $\min(q_j, c)$. Si va a una finca que no se ha visitado,
+$$
+(i, c) \;\to\; \big(j,\, \max(c - q_j, 0)\big), \qquad r_j = \max(q_j - c, 0),
+$$
+con la probabilidad de esa cantidad $q_j$. Si va a la planta, queda con $c = 1$ con probabilidad 1.
 
-El recorrido termina cuando no queda leche y el camión está en la planta. El conductor puede volver a descargar cuando quiera. @dror1989 formularon el problema de esta manera, y mostraron que las rutas fijas y las decisiones en el camino tienen costos distintos.
+El conductor puede volver a descargar cuando quiera. @dror1989 formularon el problema de esta manera, y mostraron que las rutas fijas y las decisiones en el camino tienen costos distintos.
 
 **Ejemplo.** Al camión le queda 0,15 de su capacidad y está a 12 kilómetros de la planta. Va a una finca que queda a 5 kilómetros, cuya cantidad media es 0,12. Hoy hay 0,20. Carga 0,15 y quedan 0,05. El nuevo estado es el camión en esa finca, sin espacio, con 0,05 pendientes. El costo es de 5 kilómetros. La única decisión posible es volver a la planta, y después hay que regresar por esos 0,05.
 
@@ -58,7 +61,17 @@ El recorrido termina cuando no queda leche y el camión está en la planta. El c
 r_ = ru.Recorrido(np.array([[[0, 12, 9], [12, 0, 5], [9, 5, 0]]], float), np.array([[0, .1, .12]]), np.array([[0, .85, .2]])); r_.ir([1]); assert abs(r_.cabe[0] - .15) < 1e-9; r_.ir([2]); assert abs(r_.cabe[0]) < 1e-9 and abs(r_.falta[0, 2] - .05) < 1e-9 and r_.km[0] == 17 and r_.puede()[0].tolist() == [True, False, False]
 ```
 
-El número de estados es enorme, porque cada combinación de fincas pendientes es distinta y el espacio es un número continuo. Con ocho fincas todavía se puede calcular el óptimo. Con veinte no.
+**Una fila de la matriz.** Para escribirla hay que suponer pocas cantidades posibles. Suponga que esa finca entrega 0,08, 0,12 o 0,20, con probabilidades 0,3, 0,4 y 0,3. Desde el estado del ejemplo, con espacio 0,15, la decisión de ir a ella lleva a tres estados.
+
+| Cantidad | Espacio que queda | Leche pendiente en la finca | Probabilidad |
+|:-:|:-:|:-:|:-:|
+| 0,08 | 0,07 | 0 | 0,3 |
+| 0,12 | 0,03 | 0 | 0,4 |
+| 0,20 | 0 | 0,05 | 0,3 |
+
+Con probabilidad 0,3 el camión tendrá que ir a la planta y volver.
+
+La cantidad real es un número continuo, y la fila tendría infinitas entradas. La red aprende con un simulador que saca al azar la cantidad de cada finca. Con ocho fincas y el espacio en niveles todavía se puede calcular el óptimo. Con veinte no.
 
 ## Rutas calculadas antes de salir {#fijas}
 

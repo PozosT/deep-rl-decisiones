@@ -62,8 +62,42 @@ $$ {#eq-perdida}
 
 La raíz de $L$ se mide en las mismas unidades que el valor, y es la que se informa en las tablas de este capítulo.
 
-La función más sencilla es lineal en el estado, $\hat v(o, w; \theta) = \theta_0 + \theta_1 o + \theta_2 w$. Es la regresión múltiple de los cursos de estadística.
-Ajustada con los valores exactos de los 121 estados da
+Se empieza con el caso más pequeño, una entrada y tres datos.
+
+### Ajuste de una recta con tres datos {#ecuaciones-normales}
+
+Sean los datos $(0, 1)$, $(1, 2)$ y $(2, 6)$ y la función $\hat y = \theta_0 + \theta_1 x$. La pérdida es
+
+$$
+L(\theta) = \tfrac13 \big[(\theta_0 - 1)^2 + (\theta_0 + \theta_1 - 2)^2 + (\theta_0 + 2\theta_1 - 6)^2\big] .
+$$
+
+En el mínimo las dos derivadas valen cero. Cada derivada produce una ecuación.
+
+$$
+\begin{aligned}
+\frac{\partial L}{\partial \theta_0} = 0: \quad & (\theta_0 - 1) + (\theta_0 + \theta_1 - 2) + (\theta_0 + 2\theta_1 - 6) = 0 & &\Rightarrow\; 3\,\theta_0 + 3\,\theta_1 = 9\\
+\frac{\partial L}{\partial \theta_1} = 0: \quad & 0 + 1\,(\theta_0 + \theta_1 - 2) + 2\,(\theta_0 + 2\theta_1 - 6) = 0 & &\Rightarrow\; 3\,\theta_0 + 5\,\theta_1 = 14
+\end{aligned}
+$$
+
+Al restar la primera de la segunda, $2\,\theta_1 = 5$. Entonces $\theta_1 = 2{,}5$ y $\theta_0 = 0{,}5$. La recta predice 0,5, 3 y 5,5, con errores de $-0{,}5$, $1$ y $-0{,}5$, y la pérdida es $(0{,}25 + 1 + 0{,}25)/3 = 0{,}5$.
+
+Las mismas ecuaciones se escriben con matrices. Si $X$ tiene una fila por dato, con un 1 y las entradas, y $y$ es el vector de etiquetas,
+
+$$
+X^\top X\, \theta = X^\top y, \qquad
+X = \begin{pmatrix} 1 & 0\\ 1 & 1\\ 1 & 2 \end{pmatrix}, \quad
+X^\top X = \begin{pmatrix} 3 & 3\\ 3 & 5 \end{pmatrix}, \quad
+X^\top y = \begin{pmatrix} 9\\ 14 \end{pmatrix} .
+$$ {#eq-normales}
+
+Se llaman **ecuaciones normales**. Hay una por cada parámetro, sin importar el número de datos.
+
+### Modelo lineal de la unidad
+
+Con dos entradas la función es $\hat v(o, w; \theta) = \theta_0 + \theta_1 o + \theta_2 w$, la regresión múltiple de los cursos de estadística.
+La matriz $X$ tiene 121 filas, una por estado, y tres columnas, así que las ecuaciones normales son tres. Con los valores exactos de los 121 estados, la solución es
 
 ```{python}
 #| echo: false
@@ -104,7 +138,7 @@ assert cl > 1.88
 
 ## Descenso de gradiente {#gradiente}
 
-Los parámetros del modelo lineal se obtienen resolviendo un sistema de ecuaciones. En una red ese sistema no tiene solución cerrada, y $\theta$ se ajusta
+Los parámetros del modelo lineal se obtienen con las ecuaciones normales. En una red, igualar a cero las derivadas produce ecuaciones no lineales que no se pueden despejar, y $\theta$ se ajusta
 paso a paso en la dirección en que la pérdida disminuye,
 
 $$
@@ -224,6 +258,8 @@ $$
 porque cada término cambia la pendiente en $t_i$ y no modifica lo que está a su izquierda. Es una red con $m$ neuronas.
 :::
 
+Por ejemplo, para $f(x) = x^2$ en $[0, 2]$ con los puntos 0, 1 y 2, los valores son 0, 1 y 4 y las pendientes son $s_0 = 1$ y $s_1 = 3$. La red es $g(x) = 0 + 1 \cdot \max(x, 0) + (3 - 1) \max(x - 1, 0)$. En $x = 1{,}5$ da $1{,}5 + 2 \times 0{,}5 = 2{,}5$, y el valor exacto es 2,25. Con más puntos el error disminuye.
+
 La demostración es la construcción que hizo la lectura, con un quiebre en cada neurona. Con varias entradas el resultado también es cierto. @cybenko1989 y @hornik1989 lo demostraron para activaciones de tipo sigmoide, y @leshno1993
 para cualquier activación continua que no sea un polinomio, entre ellas la ReLU. El teorema garantiza que existen unos parámetros adecuados. No dice cuántas neuronas hacen falta, ni que el entrenamiento los encuentre, ni qué pasa en los
 estados sin datos.
@@ -315,8 +351,35 @@ desviación se calculan con todos los datos, las etiquetas de los estados nuevos
 Con pocos datos cada paso usa el promedio de todos, como en el ejemplo. Con millones de datos ese promedio es costoso, y se estima con un grupo pequeño tomado al azar, llamado **minilote** (*minibatch*). El gradiente del
 minilote es un estimador insesgado del gradiente completo, así que el método es una aproximación estocástica como las de la semana 2, y ahí se aplican las mismas condiciones sobre el paso.
 
+Con los dos datos del [ejemplo de un parámetro](#ejemplo-un-parametro) y $\theta = 1$, la derivada que aporta el primero es $-1 \times 1 = -1$ y la del segundo es $-4 \times 2 = -8$. Un minilote de un solo dato usa una de las dos, cada una con probabilidad 1/2. El promedio es $-4{,}5$, la derivada completa, aunque ninguno de los dos pasos sea igual a ella.
+
 **Adam**, de @kingma2015, guarda un promedio móvil de cada derivada y otro de su cuadrado, y divide el primero entre la raíz del segundo. Cada parámetro avanza entonces una cantidad cercana a $\eta$, sin importar la escala de su
-derivada. Es la opción habitual para empezar, con $\eta$ entre 0,0001 y 0,01.
+derivada. Si $g_k$ es la derivada en el paso $k$,
+
+$$
+\begin{aligned}
+m_k &= 0{,}9\, m_{k-1} + 0{,}1\, g_k, & u_k &= 0{,}999\, u_{k-1} + 0{,}001\, g_k^2,\\
+\hat m_k &= \frac{m_k}{1 - 0{,}9^k}, & \hat u_k &= \frac{u_k}{1 - 0{,}999^k},\\
+\theta &\leftarrow \theta - \eta\, \frac{\hat m_k}{\sqrt{\hat u_k} + 10^{-8}} .
+\end{aligned}
+$$ {#eq-adam}
+
+Los promedios empiezan en cero, y las dos divisiones de la segunda línea corrigen ese comienzo. En el ejemplo de un parámetro, con $\theta = 1$ y $\eta = 0{,}2$, los dos primeros pasos son los siguientes.
+
+| Paso | $g_k$ | $m_k$ | $u_k$ | $\hat m_k$ | $\sqrt{\hat u_k}$ | $\theta$ nuevo |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-----|
+| 1 | $-4{,}5$ | $-0{,}45$ | 0,02025 | $-4{,}5$ | 4,5 | $1 + 0{,}2 \times 1 = 1{,}2$ |
+| 2 | $2{,}5 \times 1{,}2 - 7 = -4$ | $-0{,}805$ | 0,03623 | $-4{,}237$ | 4,257 | $1{,}2 + 0{,}2 \times 0{,}995 = 1{,}399$ |
+
+```{python}
+#| echo: false
+_t, _m, _u = 1., 0., 0.
+for _k in (1, 2):
+    _g = 2.5 * _t - 7; _m = .9 * _m + .1 * _g; _u = .999 * _u + .001 * _g**2; _mh, _uh = _m / (1 - .9**_k), (_u / (1 - .999**_k)) ** .5; _t -= .2 * _mh / _uh
+assert np.allclose([_m, _u, _mh, _uh, _t], [-.805, .03623, -4.237, 4.257, 1.399], atol=6e-4)
+```
+
+El descenso de gradiente avanzó 0,9 en el primer paso y 0,45 en el segundo. Adam avanzó casi 0,2 en los dos. Es la opción habitual para empezar, con $\eta$ entre 0,0001 y 0,01.
 
 ```{python}
 #| echo: false
@@ -395,6 +458,8 @@ $$
 y se eleva al cuadrado. El término cruzado tiene esperanza cero, porque dado $S$ el segundo factor es constante y el primero tiene media cero.
 :::
 
+Suponga que en un estado el retorno es 10 o 30 con igual probabilidad. El valor es 20 y la varianza es $\tfrac12(10^2 + 10^2) = 100$. Una función que predice $f = 23$ tiene un error esperado de $\tfrac12\big[(10 - 23)^2 + (30 - 23)^2\big] = \tfrac12(169 + 49) = 109$, que es el ruido de 100 más $(20 - 23)^2 = 9$. Aunque la función fuera perfecta, el error medido con retornos seguiría en 100.
+
 La proposición tiene dos consecuencias. La función que minimiza la pérdida esperada es $v_\pi$, así que entrenar con retornos es correcto aunque cada uno esté lejos del valor. Además, el error que se mide con retornos nunca baja del ruido, por buena que sea la red. El ruido
 no depende de $f$, y por eso la medición sirve para comparar dos funciones.
 
@@ -447,6 +512,8 @@ La activación de salida debe producir valores posibles para la cantidad que se 
 | Las probabilidades de varias opciones, como las decisiones de una política | Softmax, $e^{z_i} / \sum_j e^{z_j}$ | Entropía cruzada |
 | Una cantidad positiva, como una tasa de llegadas o una desviación estándar | Exponencial, $e^{z}$ | Menos el logaritmo de la verosimilitud |
 | Una fracción o una decisión entre dos límites, como la carga de una batería | Tangente hiperbólica o sigmoide, llevada a los límites | La que corresponda a la decisión |
+
+Las tres activaciones se calculan así. Si la última capa entrega $z = 2$ y debe ser una probabilidad, $\sigma(2) = 1/(1 + e^{-2}) = 0{,}88$. Si hay tres opciones y la capa entrega $z = (2, 1, 0)$, las exponenciales son 7,39, 2,72 y 1, que suman 11,11, y el softmax da $7{,}39/11{,}11 = 0{,}67$, $0{,}24$ y $0{,}09$. Si debe ser una tasa, $e^{0{,}7} = 2{,}01$ siempre es positiva, aunque $z$ sea negativa.
 
 La función de valor de la unidad es siempre positiva, y aun así se deja la salida sin activación, porque las etiquetas se restan de su media y se dividen por su desviación. La red predice esa versión estandarizada, que toma los dos signos. Poner una ReLU en la salida es un error frecuente. Si la salida queda en cero para
 todos los datos, la derivada también es cero y la red deja de aprender.
@@ -571,7 +638,13 @@ $$
 y al despejar resulta la cota. Es el resultado de @singh1994.
 :::
 
-Con $\gamma = 0{,}95$ la cota es $38\,\varepsilon$. Un error de 2 en los valores permitiría una pérdida de 76, más que el valor de casi todos los estados. En la primera tabla la pérdida fue casi nula, porque las decisiones dependen de
+En la [vía rural](../s01/capitulo.qmd#via) de la semana 1 los valores óptimos son $(10, 20, 102)$, con $\gamma = 0{,}8$. Suponga que la red da $\hat v = (20, 20, 92)$, con un error máximo de $\varepsilon = 10$. En una vía mala compara
+$$
+\text{nada: } 24 + 0{,}8 \times 92 = 97{,}6, \qquad \text{rehabilitar: } 94 + 0{,}8 \times 20 = 110,
+$$
+y no hace nada, cuando lo óptimo es rehabilitar. Con esa política una vía mala cuesta 120 en lugar de 102, una pérdida de 18. La cota permite hasta $\frac{2 \times 0{,}8}{0{,}2} \times 10 = 80$.
+
+En la unidad, con $\gamma = 0{,}95$, la cota es $38\,\varepsilon$. Un error de 2 en los valores permitiría una pérdida de 76, más que el valor de casi todos los estados. En la primera tabla la pérdida fue casi nula, porque las decisiones dependen de
 las diferencias entre estados cercanos, y esas diferencias se conservan si la función se equivoca de manera parecida en todos ellos. La cota tampoco se puede ignorar, como muestra el caso de los retornos.
 
 ```{python}

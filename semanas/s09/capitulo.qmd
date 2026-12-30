@@ -81,6 +81,8 @@ $$
 \Delta(a) = q_\pi(s,a) - \min_{a'} q_\pi(s,a').
 $$ {#eq-adicional}
 
+Por ejemplo, si admitir a 4, 5 y 6 pacientes cuesta en total 102,3, 100,0 y 100,1, el menor es 100,0 y los costos adicionales son 2,3, 0 y 0,1.
+
 Se puede calcular con el modelo, con las simulaciones de escenarios comunes de la semana 8, o con la propia red si da valores de cada decisión. Este último cálculo es el menos confiable, porque la semana 6 mostró que esos valores tienen error.
 
 ```{python}
@@ -127,11 +129,19 @@ En el primer mapa se ve que la red deja tres camas cuando la lista es corta y me
 
 > Deje tres camas libres si hay $k$ pacientes o menos en espera, y dos si hay más.
 
+Con $o$ camas ocupadas y $w$ pacientes en espera, las admisiones son
+
+$$
+a(o, w) = \min\{w,\; \max(20 - o - \ell(w),\, 0)\}, \qquad \ell(w) = \begin{cases} 3 & \text{si } w \le k,\\ 2 & \text{si } w > k. \end{cases}
+$$ {#eq-niveles}
+
+Con $k = 11$, si hay 13 ocupadas y 14 en espera se dejan dos libres y se admite a $20 - 13 - 2 = 5$. Si hay 13 ocupadas y 6 en espera se dejan tres y se admite a 4.
+
 Falta escoger $k$. Hay dos criterios.
 
-**Parecido con la red.** Se busca el valor con que la regla decide lo mismo que la red en más días. Es $k = {}$`{python} str(RG["imita"][1])`, con el `{python} pc(RG["imita"][4])` % de los días iguales. Su costo es `{python} es(RG["imita"][3], 2)`, el mismo de la red.
+**Parecido con la red.** Se busca el valor con que la regla decide lo mismo que la red en más días. Es la suma de las frecuencias $d(s)$ de los estados en que coinciden, $\sum_s d(s)\, \mathbb 1[a_{\text{regla}}(s) = a_{\text{red}}(s)]$. Si coinciden en tres estados con frecuencias 0,30, 0,25 y 0,20 y difieren en los demás, el parecido es del 75 %. Es $k =$ `{python} str(RG["imita"][1])`, con el `{python} pc(RG["imita"][4])` % de los días iguales. Su costo es `{python} es(RG["imita"][3], 2)`, el mismo de la red.
 
-**Costo.** Se evalúan todas las reglas de esa forma y se escoge la más barata. Es $k = {}$`{python} str(RG["mejores"][0][1])`, que cuesta `{python} es(RG["mejores"][0][3], 2)` y coincide con la red solo en el `{python} pc(RG["mejores"][0][4])` % de los días.
+**Costo.** Se evalúan todas las reglas de esa forma y se escoge la más barata. Es $k =$ `{python} str(RG["mejores"][0][1])`, que cuesta `{python} es(RG["mejores"][0][3], 2)` y coincide con la red solo en el `{python} pc(RG["mejores"][0][4])` % de los días.
 
 ```{python}
 #| echo: false
@@ -198,7 +208,26 @@ Markdown("| Costo de remitir | " + " | ".join(map(str, sel)) + " |\n|:---|" + ":
 
 Dejar tres camas es lo mejor, entre las reglas de un número fijo, para cualquier costo de remitir entre 14 y 30. La discusión entre 15 y 20 no cambia la regla. La decisión de hoy, admitir a 5, se mantiene entre 14 y 20. Con 12 o menos conviene admitir al menos a uno más.
 
-La tabla se puede leer en la otra dirección. Una unidad que siempre deja tres camas libres actúa como si remitir una urgencia costara entre 14 y 30 días de espera. Si deja una sola, actúa como si costara cerca de 5. Mostrarle a un equipo el supuesto que corresponde a su costumbre es una buena forma de empezar la conversación.
+### Punto de cambio entre dos reglas {#punto-cambio}
+
+El valor desde el que conviene otra regla se puede calcular a mano. Sea $c$ el costo de remitir. El costo de una regla es la espera más $c$ por las urgencias que remite en promedio cada día, así que es una recta en $c$. En el largo plazo las dos reglas dan estos promedios por día.
+
+| Regla | Pacientes en espera y rechazos | Urgencias remitidas | Costo por día |
+|:--|:-:|:-:|:-:|
+| Dejar dos camas | 0,707 | 0,293 | $0{,}707 + 0{,}293\, c$ |
+| Dejar tres camas | 1,899 | 0,205 | $1{,}899 + 0{,}205\, c$ |
+
+Las dos rectas se cruzan cuando $0{,}707 + 0{,}293\, c = 1{,}899 + 0{,}205\, c$, es decir, en $c = 1{,}192/0{,}088 = 13{,}5$. Con un costo menor conviene dejar dos camas, y con uno mayor, tres. Coincide con la tabla, en la que el cambio está entre 12 y 14. Con $c = 15$ la segunda regla cuesta $1{,}899 + 3{,}075 = 4{,}97$.
+
+```{python}
+#| echo: false
+from unidad20 import _C, _R, frecuencia
+_f = []
+for _r in (2, 3): _p = reserva(_r); _d = frecuencia(_p); _f.append(((_d * _C[W - _p]).sum(), (_d * _R[O + _p]).sum() / 15))
+assert np.allclose(_f, [[.707, .293], [1.899, .205]], atol=6e-4) and round((_f[1][0] - _f[0][0]) / (_f[0][1] - _f[1][1]), 1) == 13.5
+```
+
+La tabla de decisiones según el costo de remitir se puede leer en la otra dirección. Una unidad que siempre deja tres camas libres actúa como si remitir una urgencia costara entre 14 y 30 días de espera. Si deja una sola, actúa como si costara cerca de 5. Mostrarle a un equipo el supuesto que corresponde a su costumbre es una buena forma de empezar la conversación.
 
 En el panel puede cambiar el estado de hoy y tres supuestos. La política se vuelve a calcular con cada cambio.
 
@@ -256,8 +285,11 @@ $$
 
 ```{python}
 #| echo: false
-assert round(VI["limite"], 2) == 5.66 and round((4.5 / 30)**.5, 2) == .39 and TA["prog_alta"][2] / TA["base"][2] > 1.6
+from scipy.stats import poisson as _po
+assert round(_po.sf(169, 135), 3) == .002 and round(_po.sf(169, 165), 2) == .36 and round(VI["limite"], 2) == 5.66 and round((4.5 / 30)**.5, 2) == .39 and TA["prog_alta"][2] / TA["base"][2] > 1.6
 ```
+
+La probabilidad de una alarma se calcula con la suma de los 30 días, que es de Poisson con media $30\lambda$. El promedio pasa de 5,66 cuando la suma es de 170 o más. Con la tasa original la media es $30 \times 4{,}5 = 135$, y $\Pr(\text{suma} \ge 170) = 0{,}002$. Si la tasa sube a 5,5, la media es 165, y esa probabilidad es 0,36.
 
 Si nada cambió, el promedio pasa del límite en el `{python} pc(VI["falsa"], 1)` % de los meses, y la alarma casi nunca es falsa. Si la tasa sube a 5,5, la alarma suena en un mes con probabilidad `{python} es(VI["5.5"], 2)`, y si sube a 6, con `{python} es(VI["6.0"], 2)`. Un aumento a 5, que ya es costoso, solo se detecta en el `{python} pc(VI["5.0"])` % de los meses. Para cambios pequeños hay que usar períodos más largos o un límite más bajo, y aceptar más alarmas falsas. Es la misma elección de cualquier gráfico de control.
 

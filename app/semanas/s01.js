@@ -6,7 +6,7 @@
 
   const temas = {
     lectura: ["Lectura de la semana", LEC],
-    elementos: ["Elementos del modelo", CAP + "#elementos"],
+    elementos: ["Modelamiento de una decisión secuencial", CAP + "#elementos"],
     markov: ["Variable de estado y propiedad de Markov", CAP + "#estado"],
     transicion: ["Transición", CAP + "#transicion"],
     costo: ["Costo de un día", CAP + "#costo"],

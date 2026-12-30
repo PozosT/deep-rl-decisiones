@@ -51,11 +51,11 @@ camas ocupadas y cinco pacientes en la lista**.
 
 | Parte | Contenido | Minutos |
 |:-:|:------------|:-:|
-| 1 | Modelo de decisión: estado, decisión, información exógena, transición y costo | 45 |
+| 1 | Modelo de decisión en seis pasos: etapas, variables, estados, decisiones, costo y transición | 50 |
 | 2 | Evaluación de una política: valor y ecuación de Bellman | 35 |
 | 3 | Política óptima: ecuación de optimalidad y demostración | 35 |
 | 4 | Iteración de valor e iteración de política | 35 |
-| 5 | Recomendación y sensibilidad a los supuestos | 30 |
+| 5 | Recomendación y sensibilidad a los supuestos | 25 |
 
 ::: {.notes}
 Dejar una pausa de diez minutos después de la parte 2 y recortarla de las partes 3 y 4.
@@ -82,18 +82,64 @@ Anotar en el tablero cuántos dijeron 0, 1, 2 y 3. Comparar con la recomendació
 
 # 1. Modelo de decisión
 
-## Elementos de un problema de decisión secuencial
+## Seis pasos para escribir el modelo
 
-| Elemento | Pregunta | En la unidad |
-|:--|:--|:--|
-| Estado $S_t$ | ¿Qué hay que saber hoy para decidir? | Camas ocupadas $o$, pacientes en espera $w$ |
-| Decisión $a_t$ | ¿Qué se controla? | Cuántos programados admitir |
-| Información exógena $W_{t+1}$ | ¿Qué se conoce después? | Urgencias $U$, altas $D$, programados nuevos $N$ |
-| Transición | ¿Cómo se calcula el estado siguiente? | Una ecuación para $o$ y otra para $w$ |
-| Objetivo | ¿Qué se minimiza y por cuánto tiempo? | Espera, remisión y lista llena |
+| Paso | Pregunta | En la unidad de 10 camas |
+|:--|:---|:----|
+| 1. Etapas | ¿Cuándo se decide? | Cada mañana, sin día final |
+| 2. Variables | ¿Qué se observa, qué se controla y qué es aleatorio? | Estado $(o, w)$, decisión $a$, y urgencias $U$, altas $D$ y nuevos $N$ |
+| 3. Espacio de estados | ¿Qué valores puede tomar el estado? | $0 \le o \le 10$ y $0 \le w \le 10$, 121 estados |
+| 4. Conjunto de decisiones | ¿Qué se puede hacer en cada estado y en cada etapa? | $\mathcal A(o, w) = \{0, \dots, \min(w, 10 - o)\}$ |
+| 5. Costo o recompensa inmediata | ¿Cuánto cuesta esta etapa? | Espera, remisión y lista llena |
+| 6. Matriz de transición | ¿Con qué probabilidad se llega a cada estado? | Una matriz $P(a)$ de $121 \times 121$ por cada decisión |
 
-La clasificación es la de @powell2022 y se usará en todos los problemas del curso, de inventarios, producción,
-logística, finanzas, salud y desastres.
+El orden es el del capítulo 2 de @puterman2005, y se usa en todos los problemas del curso.
+
+## Ejemplo pequeño: conservación de una vía rural
+
+Cada año se revisa la vía y se decide qué obra contratar.
+
+1. **Etapas.** Los años, $t = 1, 2, \dots$
+2. **Variables.** Estado de la vía, obra que se contrata y deterioro del año, que es aleatorio.
+3. **Estados.** $\mathcal S = \{B, R, M\}$, buena, regular y mala.
+4. **Decisiones.** $\mathcal A(B) = \{\text{nada}\}$, $\mathcal A(R) = \{\text{nada, mantener}\}$, $\mathcal A(M) = \{\text{nada, rehabilitar}\}$.
+5. **Costo inmediato.** Los usuarios pagan 0, 4 o 24 según el estado. Mantener cuesta 6 más y rehabilitar, 70 más.
+
+::: {.caso}
+Falta el paso 6. Si no se hace nada, una vía buena pasa a regular con probabilidad 0,25, y una regular pasa a mala con probabilidad 0,25. Una mala sigue mala.
+Escriba la matriz de «no hacer nada».
+:::
+
+## Matrices de transición de la vía rural
+
+$$
+P(\text{nada}) = \begin{array}{c|ccc} & B & R & M \\ \hline B & 0{,}75 & 0{,}25 & 0 \\ R & 0 & 0{,}75 & 0{,}25 \\ M & 0 & 0 & 1 \end{array}
+\qquad
+\begin{aligned}
+P(\text{mantener}) &= \begin{array}{c|ccc} & B & R & M \\ \hline R & 0{,}75 & 0{,}25 & 0 \end{array}\\[6pt]
+P(\text{rehabilitar}) &= \begin{array}{c|ccc} & B & R & M \\ \hline M & 1 & 0 & 0 \end{array}
+\end{aligned}
+$$
+
+- Hay una matriz por cada decisión. La fila es el estado de hoy y la columna, el de mañana.
+- Cada fila suma 1.
+- Las matrices de mantener y rehabilitar tienen una sola fila, porque esas decisiones solo existen en un estado.
+- Si las probabilidades cambian con la etapa, hay una matriz $P_t(a)$ por decisión y por etapa.
+
+## La matriz de transición en los textos de deep RL
+
+::: {.definicion}
+**Cambio de nombre.** En esos textos se llama **función de transición**, **dinámica del ambiente** o **modelo**, y se escribe $p(s' \mid s, a)$. En los programas es la función `step` del ambiente.
+:::
+
+| En este curso | En los textos de *deep RL* |
+|:---|:---|
+| Etapa, y horizonte de $T$ etapas | *Time step*, y *episode* |
+| Costo inmediato $c(s,a)$ | *Reward*, $r = -c$ |
+| Matriz $P(a)$, con entradas $p(s' \mid s, a)$ | *Transition function*, *dynamics* o *model* |
+| Matrices conocidas, o solo transiciones observadas | *Model-based*, o *model-free* |
+
+Desde la semana 2 la matriz se reemplaza por un simulador, que recibe $(s, a)$ y saca al azar **un** estado de mañana.
 
 ## Orden de los eventos en un día
 
