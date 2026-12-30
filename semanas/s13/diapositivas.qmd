@@ -407,7 +407,7 @@ Quince minutos por artículo, diez para presentar y cinco para preguntas. La for
 - ¿Quién decide, qué decide y por qué es difícil?
 - ¿Cuáles son el estado, la acción, el costo y el algoritmo?
 - ¿Qué tamaño tiene el caso de estudio, y de dónde salen los datos?
-- ¿El rival también puede decidir en el camino? ¿Cuánto tiempo de cálculo tuvo?
+- ¿Cuánto mejora el método, y el rival también puede decidir en el camino?
 
 ::: {.chico}
 Cualquier integrante responde las preguntas. Los artículos, la guía de lectura y la rúbrica están en la [página del artículo](../../articulo/index.qmd).
