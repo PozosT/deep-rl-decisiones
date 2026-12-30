@@ -1,0 +1,80 @@
+---
+title: "Rúbrica de la presentación del artículo"
+toc: false
+---
+
+::: {.content-visible when-format="html"}
+[Versión de una página para imprimir](rubrica.pdf)
+:::
+
+Cada grupo tiene diez minutos para presentar y cinco para preguntas. La forma es libre y no lleva puntos. En todos los criterios se califica lo que el grupo demuestra que entiende.
+
+| Criterio | Qué se evalúa | Puntos |
+|:----|:-----------|:-:|
+| Relación con el curso | Relaciona el artículo con al menos dos objetivos del curso, y señala en qué parte del artículo aparece cada uno. | 20 |
+| Problema | Dice quién decide, qué decide, con qué información y por qué los métodos conocidos no bastan. | 20 |
+| Metodología | Explica el estado, la acción, el costo y el algoritmo con un ejemplo propio, y por qué ese algoritmo sirve para el problema. | 20 |
+| Caso de estudio | Describe el tamaño, los datos y los supuestos del caso, y dice qué tanto se parece a la realidad. | 20 |
+| Resultados | Interpreta la tabla o la figura principal en unidades del problema, dice con qué se compara, cuánta incertidumbre hay y si recomendaría el método. | 20 |
+
+: {tbl-colwidths="[20,69,11]"}
+
+Cada criterio se califica con uno de estos cuatro niveles.
+
+| Nivel | Lo que demuestra el grupo |
+|:-:|:-----------|
+| 100 % | Lo explica con sus palabras, y cualquier integrante responde cuando se cambia un supuesto. |
+| 70 % | Lo explica bien, con errores pequeños o con una pregunta sin responder. |
+| 30 % | Repite lo que dice el artículo y no puede explicarlo, o tiene un error que cambia la conclusión. |
+| 0 % | No lo presenta, o lo que dice no corresponde al artículo. |
+
+: {tbl-colwidths="[11,89]"}
+
+La profesora escoge quién responde cada pregunta, y la respuesta es la de todo el grupo. **Una explicación correcta en la presentación que nadie puede sostener en las preguntas obtiene el 30 %.** Las reglas del curso para usar la IA también se aplican a este trabajo.
+
+::: {.content-visible when-format="html"}
+## Objetivos del curso {#objetivos}
+
+Estos son los objetivos para el primer criterio.
+
+1. Formular un problema real como una decisión secuencial y justificar sus supuestos.
+2. Elegir un método de aprendizaje por refuerzo según el problema, y reconocer cuándo basta un método clásico.
+3. Entrenar un agente y diagnosticar qué falla cuando no aprende.
+4. Calcular la incertidumbre de los resultados y compararlos de forma justa con otras alternativas.
+5. Explicar qué hace una política aprendida y en qué condiciones deja de convenir.
+6. Usar el modelo entrenado para sustentar una recomendación ante quien decide.
+
+Por ejemplo, el estudio de ambulancias se relaciona con el quinto objetivo, porque la regla nueva reduce las llegadas tarde y aumenta el tiempo promedio. Decir solamente que «usa un proceso de decisión de Markov, como el curso» no alcanza.
+
+## Preguntas para ensayar {#ensayo}
+
+- Expliquen el problema sin usar las palabras *agente*, *estado* ni *recompensa*.
+- Tomen un estado concreto. ¿Qué haría la política del artículo y qué haría la regla de comparación?
+- ¿Qué pasaría con la política si se duplica uno de los costos?
+- ¿Qué otro algoritmo del curso habría servido, y qué se perdería al usarlo?
+- ¿Qué supuesto del caso se cumple menos en la realidad? ¿A quién favorece?
+- ¿Cuál fue el peor resultado del método, y por qué ocurrió?
+- ¿Qué dato le pedirían a los autores antes de usar el método en una empresa colombiana?
+- ¿Qué parte del artículo no entendieron al comienzo, y cómo la resolvieron?
+:::
+
+::: {.content-visible when-format="pdf"}
+## Calificación
+
+Grupo: \underline{\hspace{4.2cm}} \hfill Artículo: \underline{\hspace{8.2cm}}
+
+```{=latex}
+\medskip
+\renewcommand{\arraystretch}{1.35}
+\noindent\begin{tabular}{|p{3.7cm}|c|c|c|c|p{7.1cm}|}
+\hline
+Criterio & 20 & 14 & 6 & 0 & Quién respondió y observaciones \\ \hline
+Relación con el curso & & & & & \\ \hline
+Problema & & & & & \\ \hline
+Metodología & & & & & \\ \hline
+Caso de estudio & & & & & \\ \hline
+Resultados & & & & & \\ \hline
+\multicolumn{5}{|r|}{Total sobre 100} & \\ \hline
+\end{tabular}
+```
+:::

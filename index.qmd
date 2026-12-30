@@ -27,6 +27,7 @@ El curso comienza en la [**semana 1**](semanas/s01/index.qmd). Cada semana empie
 |:----|:----------|
 | [Libro](semanas/index.qmd) | La lectura, el capítulo interactivo, las diapositivas y el bono de cada semana |
 | [Ejercicios](ejercicios.qmd) | Ejercicios de modelamiento y de implementación, con registro de intentos y explicación de los errores |
+| [Artículo](articulo/index.qmd) | Artículos sugeridos para la presentación, guía de lectura y rúbrica |
 | [Programa](programa.qmd) | Calendario, evaluación, bonos y reglas para usar la IA |
 
 : {tbl-colwidths="[18,82]"}

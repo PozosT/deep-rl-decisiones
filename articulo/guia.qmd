@@ -1,0 +1,69 @@
+---
+title: "Cómo leer y entender un artículo"
+subtitle: "Presentación de un artículo científico"
+toc: false
+---
+
+::: {.content-visible when-format="html"}
+[Versión de dos páginas para imprimir](guia.pdf)
+:::
+
+Un artículo se lee varias veces, y en cada una se busca algo distinto. Keshav (2007) propone tres lecturas. Aquí se adaptan a los artículos del curso, con ejemplos del estudio de ambulancias de la semana 11. Los tres integrantes leen el artículo completo, porque cualquiera responde las preguntas.
+
+## Primera lectura, de diez minutos
+
+Lea el título, el resumen, la introducción, los títulos de las secciones y las conclusiones. Al terminar, escriba en dos o tres frases quién decide, qué se hace hoy, qué proponen los autores y qué resultado anuncian. En el estudio de ambulancias la nota sería la siguiente.
+
+> La central decide cuál ambulancia envía a cada llamada. Hoy envía la más cercana. Los autores proponen otra regla, con la que las llegadas tarde bajan un 18 % y el tiempo promedio sube un 37 %.
+
+Si no puede escribir esa nota, vuelva a la introducción antes de seguir. Esta lectura también sirve para decidir si el artículo le interesa.
+
+## Segunda lectura, de una hora
+
+Empiece por las tablas y las figuras. En cada una diga qué se mide, en qué unidades, qué se compara y qué se concluye. Después lea el texto y deje las demostraciones para más tarde. Mientras lee, llene esta tabla con sus palabras.
+
+| Elemento | Qué debe poder responder | Dónde suele estar |
+|:---|:---------|:----|
+| Problema | ¿Quién decide, qué decide y cada cuánto? ¿Por qué es difícil? | Introducción |
+| Estado | ¿Qué se sabe en el momento de decidir? | Modelo |
+| Acción | ¿Qué opciones hay, y cuáles están prohibidas? | Modelo |
+| Costo | ¿Qué se suma en cada período? ¿Qué quedó por fuera? | Modelo |
+| Azar | ¿Qué es incierto, y de dónde salen sus probabilidades? | Modelo y datos |
+| Algoritmo | ¿Qué aprende la red, el valor o la política? ¿Con qué datos? | Método |
+| Rival | ¿Con qué se compara? ¿Es la mejor regla sencilla? | Experimentos |
+| Caso | ¿Qué tamaño tiene? ¿Los datos son reales o simulados? | Experimentos |
+| Resultado | ¿Cuánto mejora, en qué unidades y con qué variación? | Tablas |
+
+: {tbl-colwidths="[13,60,27]"}
+
+Una casilla vacía puede indicar que falta leer con más cuidado o que el artículo no lo dice. El segundo caso es un hallazgo y se menciona en la presentación.
+
+## Tercera lectura, de varias horas
+
+En esta lectura se reconstruye el trabajo. Es la que prepara para las preguntas.
+
+1. **Escriba el modelo** con la notación del curso, aunque el artículo use otra.
+2. **Haga una cuenta pequeña a mano.** Tome dos estados y dos acciones, invente los números y calcule el objetivo con el que aprende la red.
+3. **Explique cada ecuación importante** con una frase que diga qué entra, qué sale y para qué se usa. Si una no se entiende, busque el tema en el capítulo de la semana correspondiente.
+4. **Cambie un supuesto** y diga qué esperaría que ocurriera. Busque si el artículo lo probó.
+5. **Anote las dudas** con la página, y llévelas al horario de atención.
+
+## Revisión de los resultados
+
+El resumen presenta el mejor resultado y las tablas los traen todos. Compárelos, y busque también los casos en que el método no gana. Estas preguntas son las mismas que se usan en el curso para evaluar una política.
+
+- ¿La regla de comparación se ajustó con el mismo cuidado que la red?
+- ¿Las políticas se probaron con los mismos sucesos, y estos son distintos de los del entrenamiento?
+- ¿Cuántas semillas se usaron? ¿La diferencia es mayor que la variación entre ellas?
+- ¿Alguna medida o algún grupo quedó peor?
+- ¿El resultado se obtuvo en un solo caso? El estudio de ambulancias usó una región, y sus autores advierten que la regla nueva no se debe adoptar sin más.
+
+## Uso de la IA
+
+Haga la primera y la segunda lectura sin IA. Después puede pedirle que le explique un párrafo, que le haga preguntas o que revise su cuenta. Compruebe cada respuesta en el artículo y anote la página, porque la IA puede atribuirle datos que no tiene. Un resumen hecho por ella no alcanza para responder las preguntas de la presentación.
+
+## Comprobación final
+
+Cierre el artículo y explíquele a un compañero el problema, el método y el resultado principal en tres minutos. El compañero pregunta «¿por qué?» después de cada afirmación. Lo que no pueda responder es lo que falta leer.
+
+**Fuente.** Keshav, S. (2007). [How to read a paper](https://doi.org/10.1145/1273445.1273458). ACM SIGCOMM Computer Communication Review, 37(3), 83-84.

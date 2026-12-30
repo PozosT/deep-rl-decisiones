@@ -11,15 +11,20 @@ Ocho municipios dependen de una bodega que recibe menos ayuda de la que se neces
 |:--|:-----------|
 | Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s14#lectura) de tres preguntas en la app. |
 | En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
-| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los estudiantes que indique la profesora. |
+| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los grupos que tienen turno. |
 | Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s14#modelamiento) y de [implementación](../../app/index.html?semana=s14#implementacion) en la app. |
 | Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
 | Antes de la semana 15 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. Prepare lo que pide la [guía de trabajo en el proyecto](../s15/index.qmd). |
 
-## Artículos propuestos para la presentación
+## Artículos sugeridos para la presentación
 
-- Van Steenbergen, van Heeswijk y Mes (2023), [*The stochastic dynamic post-disaster inventory allocation problem with trucks and UAVs*](https://arxiv.org/abs/2312.00140). Es el estudio de la lectura. Compara dos aproximaciones del valor, un plan que se recalcula y PPO en el terremoto de Nepal.
-- Holguín-Veras, Pérez, Jaller, Van Wassenhove y Aros-Vera (2013), [*On the appropriate objective function for post-disaster humanitarian logistics models*](https://doi.org/10.1016/j.jom.2013.06.002). Explica por qué el objetivo debe incluir el costo de privación y qué ocurre con otros objetivos.
+Estos son los que mejor encajan en la semana. La página del [artículo](../../articulo/index.qmd) los describe, y también tiene la [guía de lectura](../../articulo/guia.qmd) y la [rúbrica](../../articulo/rubrica.qmd).
+
+- [Van Steenbergen y otros (2025)](../../articulo/index.qmd#steenbergen), ayuda con camiones y drones.
+- [Yu y otros (2021)](../../articulo/index.qmd#yu), reparto de recursos de emergencia.
+- [Bastani y otros (2025)](../../articulo/index.qmd#bastani), consejos de una red a personas.
+
+Holguín-Veras, Pérez, Jaller, Van Wassenhove y Aros-Vera (2013), [*On the appropriate objective function for post-disaster humanitarian logistics models*](https://doi.org/10.1016/j.jom.2013.06.002), explica por qué el objetivo debe incluir el costo de privación. Es una lectura complementaria.
 
 ## Al terminar la semana
 

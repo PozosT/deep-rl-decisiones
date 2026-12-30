@@ -11,15 +11,20 @@ Comienzan las aplicaciones. Se resuelven dos problemas en los que se puede calcu
 |:--|:-----------|
 | Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s10#lectura) de tres preguntas en la app. |
 | En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
-| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los estudiantes que indique la profesora. |
+| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los grupos que tienen turno. |
 | Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s10#modelamiento) y de [implementación](../../app/index.html?semana=s10#implementacion) en la app. |
 | Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
 | Antes de la semana 11 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
 
-## Artículos propuestos para la presentación
+## Artículos sugeridos para la presentación
 
-- Gijsbrechts, Boute, Van Mieghem y Zhang (2022), [*Can deep reinforcement learning improve inventory management?*](https://doi.org/10.1287/msom.2021.1064) Usa un algoritmo de actor y crítico en tres problemas de inventario, entre ellos el de la semana.
-- Temizöz, Imdahl, Dijkman, Lamghari-Idrissi y van Jaarsveld (2025), [*Deep controlled learning for inventory control*](https://arxiv.org/abs/2011.15122). Es el artículo de DCL, y resuelve la bodega con demoras más largas.
+Estos son los que mejor encajan en la semana. La página del [artículo](../../articulo/index.qmd) los describe, y también tiene la [guía de lectura](../../articulo/guia.qmd) y la [rúbrica](../../articulo/rubrica.qmd).
+
+- [Gijsbrechts y otros (2022)](../../articulo/index.qmd#gijsbrechts), tres problemas de inventario.
+- [Temizöz y otros (2025)](../../articulo/index.qmd#temizoz), pedidos con entrega demorada.
+- [Oroojlooyjadid y otros (2022)](../../articulo/index.qmd#oroojlooyjadid), coordinación de una cadena de suministro.
+- [Vanvuchelen y otros (2020)](../../articulo/index.qmd#vanvuchelen), dos empresas que comparten camiones.
+- [Huang y otros (2020)](../../articulo/index.qmd#huang), mantenimiento de una línea de producción.
 
 ## Al terminar la semana
 

@@ -399,18 +399,18 @@ Varios camiones que se reparten las fincas en el camino, fincas que se agregan d
 
 # 5. Presentación de artículos
 
-## Guía para la presentación
+## Criterios de la presentación
 
-Quince minutos por artículo, con las preguntas incluidas.
+Quince minutos por artículo, diez para presentar y cinco para preguntas. La forma es libre.
 
-- ¿Qué se conoce antes de salir y qué se conoce en el camino?
-- ¿El método clásico con el que se compara también puede decidir en el camino?
-- ¿Cuánto tiempo de cálculo tuvo cada uno?
-- ¿Con cuántos clientes se entrenó y con cuántos se probó?
-- ¿Usted recomendaría la política? ¿Qué le falta al estudio para decidirlo?
+- ¿Con qué objetivos del curso se relaciona, y en qué parte del artículo?
+- ¿Quién decide, qué decide y por qué es difícil?
+- ¿Cuáles son el estado, la acción, el costo y el algoritmo?
+- ¿Qué tamaño tiene el caso de estudio, y de dónde salen los datos?
+- ¿El rival también puede decidir en el camino? ¿Cuánto tiempo de cálculo tuvo?
 
 ::: {.chico}
-Artículos propuestos. Kool, van Hoof y Welling (2019), e Iklassov, Sobirov, Solozabal y Takáč (2023).
+Cualquier integrante responde las preguntas. Los artículos, la guía de lectura y la rúbrica están en la [página del artículo](../../articulo/index.qmd).
 :::
 
 ## Referencias

@@ -1,0 +1,189 @@
+---
+title: "Presentación de un artículo científico"
+toc: true
+---
+
+Su grupo escoge un artículo que use aprendizaje por refuerzo para resolver un problema de decisión, lo estudia y se lo explica al curso. Vale el 20 % de la nota definitiva, y se presenta en las semanas 10, 11, 13 y 14.
+
+## Qué se hace {#actividad}
+
+1. Escoja un artículo de esta página o proponga otro. Si propone otro, debe tener un caso de estudio y resultados, porque los dos se califican.
+2. Avísele a la profesora por lo menos dos semanas antes del turno. Dos grupos no presentan el mismo artículo.
+3. Léalo completo. La [guía de lectura](guia.qmd) explica cómo hacerlo y qué se debe entender.
+4. Prepare la presentación con la [rúbrica](rubrica.qmd) al lado.
+
+Cada grupo tiene quince minutos, diez para presentar y cinco para preguntas. **La forma de presentarlo es libre.** Sirven unas diapositivas, el tablero, un programa que reproduzca una parte del método, una demostración o cualquier otra que ayude a entender el artículo.
+
+Las [reglas para usar la IA](../programa.qmd#uso-de-la-inteligencia-artificial) son las mismas de los demás trabajos.
+
+## Artículos sugeridos {#sugeridos}
+
+Están agrupados por la semana de presentación en que mejor encajan. La columna de la derecha indica las semanas del curso que ayudan a entender cada uno. La dificultad se refiere a la lectura de la metodología.
+
+| Se presenta en | Artículo | Problema | Dificultad | Semanas |
+|:-:|:---|:-----|:--|:-:|
+| 10 | [Gijsbrechts y otros (2022)](#gijsbrechts) | Tres problemas de inventario | Media | 7 y 10 |
+| 10 | [Temizöz y otros (2025)](#temizoz) | Pedidos con entrega demorada | Alta | 8 y 10 |
+| 10 | [Oroojlooyjadid y otros (2022)](#oroojlooyjadid) | Coordinación de una cadena de suministro | Media | 6 y 9 |
+| 10 | [Vanvuchelen y otros (2020)](#vanvuchelen) | Dos empresas que comparten camiones | Baja | 7 |
+| 10 | [Huang y otros (2020)](#huang) | Mantenimiento de una línea de producción | Media | 6 y 10 |
+| 11 | [Jagtenberg y otros (2017)](#jagtenberg) | Despacho de ambulancias | Baja | 1 y 11 |
+| 11 | [Sun y otros (2025)](#sun) | Asignación de camas en un hospital | Alta | 7 y 11 |
+| 11 | [Komorowski y otros (2018)](#komorowski) | Tratamiento en cuidados intensivos | Media | 2 y 8 |
+| 11 | [Cao y otros (2023)](#cao) | Cobertura del riesgo de opciones | Alta | 7 y 11 |
+| 11 | [Jiang y otros (2017)](#jiang) | Composición de un portafolio | Media | 7 y 11 |
+| 13 | [Zhang y otros (2020)](#zhang) | Programación de un taller | Alta | 7 y 12 |
+| 13 | [Iklassov y otros (2023)](#iklassov) | Rutas con demanda y costos inciertos | Media | 7 y 13 |
+| 13 | [Joe y Lau (2020)](#joe) | Rutas con pedidos que llegan durante el día | Media | 4 y 13 |
+| 13 | [Qin y otros (2020)](#qin) | Asignación de viajes a conductores | Media | 4 y 9 |
+| 14 | [Van Steenbergen y otros (2025)](#steenbergen) | Ayuda con camiones y drones | Alta | 4 y 14 |
+| 14 | [Yu y otros (2021)](#yu) | Reparto de recursos de emergencia | Baja | 2 y 14 |
+| 14 | [Bastani y otros (2025)](#bastani) | Consejos de una red a personas | Media | 7 y 9 |
+
+: {tbl-colwidths="[13,29,34,12,12]"}
+
+Los artículos marcados con «biblioteca» se buscan en la biblioteca de la universidad. Los demás tienen una versión de acceso libre en el enlace.
+
+## Semana 10. Inventarios, producción y mantenimiento {#semana10}
+
+### Tres problemas de inventario {#gijsbrechts}
+
+Gijsbrechts, Boute, Van Mieghem y Zhang (2022), [*Can deep reinforcement learning improve inventory management? Performance on lost sales, dual-sourcing, and multi-echelon problems*](https://lirias.kuleuven.be/retrieve/638853), Manufacturing & Service Operations Management 24(3).
+
+Aplica un mismo algoritmo de actor y crítico a tres problemas conocidos y lo compara con las reglas que ya existen para cada uno. Un anexo trae el caso de una empresa que repone por tren y por carretera.
+
+*Para preparar.* ¿En cuál de los tres problemas gana una regla sencilla, y qué haría usted con esa información?
+
+### Pedidos con entrega demorada {#temizoz}
+
+Temizöz, Imdahl, Dijkman, Lamghari-Idrissi y van Jaarsveld (2025), [*Deep controlled learning for inventory control*](https://arxiv.org/abs/2011.15122), European Journal of Operational Research 324(1).
+
+Es el artículo de DCL, el método de la semana 8. La red aprende de decisiones que se comparan antes en un simulador. Se prueba con ventas perdidas, productos perecederos y tiempos de entrega aleatorios.
+
+*Para preparar.* ¿Por qué se necesitan menos simulaciones cuando todas las decisiones se comparan con los mismos sucesos?
+
+### Coordinación de una cadena de suministro {#oroojlooyjadid}
+
+Oroojlooyjadid, Nazari, Snyder y Takáč (2022), [*A deep Q-network for the beer game: Deep reinforcement learning for inventory optimization*](https://arxiv.org/abs/1708.05924), Manufacturing & Service Operations Management 24(1).
+
+En el juego de la cerveza, cuatro participantes piden por separado y sin comunicarse. Una red DQN ocupa el puesto de uno de ellos. El caso usa demandas simuladas y ventas reales de dos conjuntos de datos.
+
+*Para preparar.* ¿Por qué la ventaja de la red depende de cómo ordenan los otros tres?
+
+### Dos empresas que comparten camiones {#vanvuchelen}
+
+Vanvuchelen, Gijsbrechts y Boute (2020), [*Use of proximal policy optimization for the joint replenishment problem*](https://repository.vlerick.com/server/api/core/bitstreams/1e5ce7aa-0024-47cf-b16d-dc36c5ca31ce/content), Computers in Industry 119, 103239.
+
+Dos empresas llenan camiones completos entre las dos. En los casos pequeños PPO se compara con el óptimo y sus políticas se dibujan junto a las de dos reglas. En los grandes el óptimo no se conoce.
+
+*Para preparar.* ¿Cómo se juzga una política cuando ya no se puede calcular el óptimo?
+
+### Mantenimiento de una línea de producción {#huang}
+
+Huang, Chang y Arinez (2020), [*Deep reinforcement learning based preventive maintenance policy for serial production lines*](https://doi.org/10.1016/j.eswa.2020.113701), Expert Systems with Applications 160, 113701 (biblioteca).
+
+Decide cuándo detener cada máquina de una línea en serie. El costo incluye la producción que se pierde, y el resultado se compara con una regla por edad y con otra que aprovecha las paradas.
+
+*Para preparar.* ¿Qué debe saber el agente sobre las demás máquinas para decidir si detiene una?
+
+## Semana 11. Salud y finanzas {#semana11}
+
+### Despacho de ambulancias {#jagtenberg}
+
+Jagtenberg, Bhulai y van der Mei (2017), [*Dynamic ambulance dispatching: Is the closest-idle policy always optimal?*](https://ir.cwi.nl/pub/24632/), Health Care Management Science 20(4).
+
+Formula el despacho como un proceso de decisión y propone además una regla para ciudades grandes. No usa redes neuronales, así que conviene explicar qué parte de su método reemplazaría una. El caso es una región de los Países Bajos.
+
+*Para preparar.* ¿Cuál de las dos medidas del servicio debería usar una ciudad, y quién debería decidirlo?
+
+### Asignación de camas en un hospital {#sun}
+
+Sun, Shi y Dai (2025), [*Inpatient overflow management with proximal policy optimization*](https://arxiv.org/abs/2410.13767), Manufacturing & Service Operations Management.
+
+Cuando se llena el piso que le corresponde a un paciente, el hospital debe decidir si espera o va a otro. PPO toma la decisión paciente por paciente, y se prueba con hasta veinte tipos de pacientes y veinte pisos.
+
+*Para preparar.* ¿Qué se gana al decidir un paciente a la vez y no todos juntos?
+
+### Tratamiento en cuidados intensivos {#komorowski}
+
+Komorowski, Celi, Badawi, Gordon y Faisal (2018), [*The Artificial Intelligence Clinician learns optimal treatment strategies for sepsis in intensive care*](https://spiral.imperial.ac.uk/entities/publication/b4fa2588-71f9-418b-978b-8408bdec510b), Nature Medicine 24.
+
+Calcula una política de dosis con historias clínicas de pacientes con sepsis, sin probarla en ninguno. El método es sencillo y lo difícil es la evaluación. Se puede acompañar con [las recomendaciones de Gottesman y otros (2019)](https://doi.org/10.1038/s41591-018-0310-5) para este tipo de estudios.
+
+*Para preparar.* ¿Cómo se estima el resultado de una política que nadie ha aplicado, y qué puede salir mal?
+
+### Cobertura del riesgo de opciones {#cao}
+
+Cao, Chen, Farghadani, Hull, Poulos, Wang y Yuan (2023), [*Gamma and vega hedging using deep distributional reinforcement learning*](https://arxiv.org/abs/2205.05614), Frontiers in Artificial Intelligence 6.
+
+Un operador vende opciones y decide cada día cuánto riesgo cubrir, con un costo por transacción. La red aprende los cuantiles de la pérdida, como en la semana 11. El mercado es simulado. Requiere saber qué es una opción.
+
+*Para preparar.* ¿Cómo cambia la política cuando cambia la medida de riesgo?
+
+### Composición de un portafolio {#jiang}
+
+Jiang, Xu y Liang (2017), [*A deep reinforcement learning framework for the financial portfolio management problem*](https://arxiv.org/abs/1706.10059), arXiv.
+
+Una red decide cada media hora cómo repartir el dinero entre doce criptomonedas, con una comisión del 0,25 %. Anuncia ganancias muy altas, de modo que la presentación debe examinar con cuidado los supuestos. Es un documento de arXiv.
+
+*Para preparar.* ¿Qué supone el artículo sobre el efecto de sus propias compras en el precio?
+
+## Semana 13. Producción y transporte {#semana13}
+
+### Programación de un taller {#zhang}
+
+Zhang, Song, Cao, Zhang, Tan y Chi (2020), [*Learning to dispatch for job shop scheduling via deep reinforcement learning*](https://arxiv.org/abs/2010.12367), Advances in Neural Information Processing Systems 33.
+
+Una red sobre el grafo del taller aprende con PPO cuál operación programar. Se compara con cuatro reglas de despacho en problemas de prueba que usan otros investigadores.
+
+*Para preparar.* ¿Por qué la misma red sirve en talleres más grandes que los del entrenamiento?
+
+### Rutas con demanda y costos inciertos {#iklassov}
+
+Iklassov, Sobirov, Solozabal y Takáč (2023), [*Reinforcement learning for solving stochastic vehicle routing problem*](https://arxiv.org/abs/2311.07708), arXiv.
+
+La demanda de los clientes y el costo de cada viaje dependen del clima. La red se entrena con REINFORCE y se compara con tres métodos clásicos. Los datos son simulados.
+
+*Para preparar.* ¿Cuánto vale conocer el clima antes de salir?
+
+### Rutas con pedidos que llegan durante el día {#joe}
+
+Joe y Lau (2020), [*Deep reinforcement learning approach to solve dynamic vehicle routing problem with stochastic customers*](https://cdn.aaai.org/ojs/6685/6685-40-9914-1-10-20200521.pdf), International Conference on Automated Planning and Scheduling (ICAPS).
+
+Una red pequeña estima el costo futuro y un método de búsqueda modifica las rutas cada vez que entra un pedido. El caso usa dos meses de entregas de un operador logístico, con días distintos para entrenar y para probar.
+
+*Para preparar.* ¿Con qué proporción de pedidos nuevos deja de convenir el método?
+
+### Asignación de viajes a conductores {#qin}
+
+Qin, Tang, Jiao, Zhang, Xu, Zhu y Ye (2020), [*Ride-hailing order dispatching at DiDi via reinforcement learning*](https://mktal.github.io/pdfs/rl_dispatching_wagner-full-rev4.pdf), INFORMS Journal on Applied Analytics 50(5).
+
+Describe cómo una empresa pasó de asignar por distancia a usar el valor futuro de cada conductor, primero con una tabla y después con una red. Los resultados vienen de la operación en varias ciudades.
+
+*Para preparar.* ¿Cómo se comparan dos políticas en una ciudad donde no pueden operar al mismo tiempo?
+
+## Semana 14. Desastres y decisiones de las personas {#semana14}
+
+### Ayuda con camiones y drones {#steenbergen}
+
+Van Steenbergen, van Heeswijk y Mes (2025), [*The stochastic dynamic postdisaster inventory allocation problem with trucks and UAVs*](https://arxiv.org/abs/2312.00140), Transportation Science 59(2).
+
+Es el estudio de la lectura de la semana 14, sobre el terremoto de Nepal. Compara dos aproximaciones del valor con un plan que se calcula de nuevo en cada período y con PPO.
+
+*Para preparar.* ¿Qué cambia en el problema cuando hay drones, y por qué favorece a los métodos que aprenden?
+
+### Reparto de recursos de emergencia {#yu}
+
+Yu, Zhang, Jiang, Yang y Shang (2021), [*Reinforcement learning approach for resource allocation in humanitarian logistics*](https://doi.org/10.1016/j.eswa.2021.114663), Expert Systems with Applications 173, 114663 (biblioteca).
+
+Reparte un recurso escaso con Q-learning y busca a la vez eficiencia, eficacia y equidad. Se compara con programación dinámica y con una regla. El método es el de la semana 2, y se puede programar para la presentación.
+
+*Para preparar.* ¿Cómo se reúnen los tres objetivos en una sola medida, y quién escoge los pesos?
+
+### Consejos de una red a personas {#bastani}
+
+Bastani, Bastani y Sinchaisri (2025), [*Improving human sequential decision making with reinforcement learning*](https://arxiv.org/abs/2108.08454), Management Science.
+
+Una red aprende a dirigir una cocina virtual, y de ella se obtiene un solo consejo que se le da a personas. El experimento mide si el consejo mejora sus decisiones y si lo siguen.
+
+*Para preparar.* ¿Por qué las personas pueden rechazar un consejo correcto, y qué implica eso para usar una red en una empresa?

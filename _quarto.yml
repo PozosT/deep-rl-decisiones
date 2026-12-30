@@ -7,6 +7,7 @@ project:
     - "/app/**"
     - "/interactivos/**"
     - "/semanas/**/*.pdf"
+    - "/articulo/*.pdf"
 
 lang: es
 
@@ -33,6 +34,8 @@ website:
         text: Libro
       - href: ejercicios.qmd
         text: Ejercicios
+      - href: articulo/index.qmd
+        text: Artículo
   sidebar:
     - id: libro
       title: Libro del curso
@@ -241,6 +244,14 @@ website:
               href: semanas/s15/index.qmd
             - text: "S16 · Presentación"
               href: semanas/s16/index.qmd
+        - section: "Presentación de un artículo"
+          contents:
+            - text: "Artículos sugeridos"
+              href: articulo/index.qmd
+            - text: "Cómo leer un artículo"
+              href: articulo/guia.qmd
+            - text: "Rúbrica"
+              href: articulo/rubrica.qmd
   page-footer:
     left: "Departamento de Ingeniería Industrial · Universidad de los Andes"
     right: "Alejandra Tabares Pozos"

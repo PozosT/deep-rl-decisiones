@@ -359,18 +359,18 @@ La reserva con fondo es la mejor en la otra región. PPO tiene la mayor ventaja 
 
 # 5. Presentación de artículos
 
-## Guía para la presentación
+## Criterios de la presentación
 
-Quince minutos por artículo, con las preguntas incluidas.
+Quince minutos por artículo, diez para presentar y cinco para preguntas. La forma es libre.
 
-- ¿Qué se decide, quién lo decide hoy y con qué información?
-- ¿Cómo se mide el sufrimiento, y de dónde sale esa medida?
-- ¿Se informa el resultado de cada grupo o solo el total?
-- ¿Con qué se compara el método, y qué ocurrió con el que funcionó peor?
-- ¿Usted recomendaría la política? ¿Qué le falta al estudio para decidirlo?
+- ¿Con qué objetivos del curso se relaciona, y en qué parte del artículo?
+- ¿Quién decide, qué decide y por qué es difícil?
+- ¿Cuáles son el estado, la acción, el costo y el algoritmo?
+- ¿Qué tamaño tiene el caso de estudio, y de dónde salen los datos?
+- ¿Quién queda peor? ¿Se informa cada grupo o solo el total?
 
 ::: {.chico}
-Artículos propuestos. Van Steenbergen, van Heeswijk y Mes (2023), y Holguín-Veras, Pérez, Jaller, Van Wassenhove y Aros-Vera (2013).
+Cualquier integrante responde las preguntas. Los artículos, la guía de lectura y la rúbrica están en la [página del artículo](../../articulo/index.qmd).
 :::
 
 ## Referencias

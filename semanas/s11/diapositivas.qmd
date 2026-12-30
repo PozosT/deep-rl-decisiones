@@ -571,17 +571,18 @@ Markdown("| | Ambulancias, por llamada | Fondo, por mes |\n|:---|:-:|:-:|\n" + "
 
 # 5. Presentación de artículos
 
-## Guía para la presentación
+## Criterios de la presentación
 
-Quince minutos por artículo, con las preguntas incluidas.
+Quince minutos por artículo, diez para presentar y cinco para preguntas. La forma es libre.
 
-- ¿Qué decisión se toma, y qué datos forman el estado?
-- ¿Qué medida se mejora? ¿Alguna otra medida empeora, y los autores lo dicen?
-- ¿Con qué se compara el algoritmo? ¿Se incluyó una regla sencilla bien ajustada?
-- ¿Usted recomendaría la política? ¿Qué le falta al estudio para decidirlo?
+- ¿Con qué objetivos del curso se relaciona, y en qué parte del artículo?
+- ¿Quién decide, qué decide y por qué es difícil?
+- ¿Cuáles son el estado, la acción, el costo y el algoritmo?
+- ¿Qué tamaño tiene el caso de estudio, y de dónde salen los datos?
+- ¿Qué medida mejora, y cuál empeora?
 
 ::: {.chico}
-Artículos propuestos. Jagtenberg, Bhulai y van der Mei (2017), y Cao, Chen, Farghadani, Hull, Poulos, Wang y Yuan (2023).
+Cualquier integrante responde las preguntas. Los artículos, la guía de lectura y la rúbrica están en la [página del artículo](../../articulo/index.qmd).
 :::
 
 ## Referencias

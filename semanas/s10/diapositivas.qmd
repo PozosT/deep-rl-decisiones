@@ -435,17 +435,18 @@ Markdown("| Política | Bodega, por semana | Línea, por turno |\n|:---|:-:|:-:|
 
 # 5. Presentación de artículos
 
-## Guía para la presentación
+## Criterios de la presentación
 
-Quince minutos por artículo, con las preguntas incluidas.
+Quince minutos por artículo, diez para presentar y cinco para preguntas. La forma es libre.
 
-- ¿Qué decisión se toma, y qué datos forman el estado?
-- ¿Con qué se compara el algoritmo? ¿Se incluyó una regla sencilla bien ajustada?
-- ¿Cuántas semillas se usaron y cómo se informa la variación?
-- ¿Usted recomendaría la política en una empresa? ¿Qué le falta al estudio para decidirlo?
+- ¿Con qué objetivos del curso se relaciona, y en qué parte del artículo?
+- ¿Quién decide, qué decide y por qué es difícil?
+- ¿Cuáles son el estado, la acción, el costo y el algoritmo?
+- ¿Qué tamaño tiene el caso de estudio, y de dónde salen los datos?
+- ¿Cuánto gana la red frente a la mejor regla sencilla? ¿Cuántas semillas se usaron?
 
 ::: {.chico}
-Artículos propuestos. Gijsbrechts, Boute, Van Mieghem y Zhang (2022), y Temizöz, Imdahl, Dijkman, Lamghari-Idrissi y van Jaarsveld (2025).
+Cualquier integrante responde las preguntas. Los artículos, la guía de lectura y la rúbrica están en la [página del artículo](../../articulo/index.qmd).
 :::
 
 ## Referencias

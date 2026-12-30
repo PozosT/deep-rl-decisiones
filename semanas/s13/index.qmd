@@ -11,15 +11,21 @@ Un camión recoge la leche de veinte fincas y solo conoce la cantidad de cada un
 |:--|:-----------|
 | Al comenzar la semana | [Lectura](lectura.qmd) de dos páginas, sin IA y con lápiz y papel ([versión para imprimir](lectura.pdf)). Después, la [comprobación](../../app/index.html?semana=s13#lectura) de tres preguntas en la app. |
 | En la clase | [Diapositivas](diapositivas.qmd). Traiga escritas las respuestas a las preguntas de la lectura. |
-| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los estudiantes que indique la profesora. |
+| En los últimos 30 minutos | Presentación de dos artículos, a cargo de los grupos que tienen turno. |
 | Después de la clase | [Capítulo](capitulo.qmd) y ejercicios de [modelamiento](../../app/index.html?semana=s13#modelamiento) y de [implementación](../../app/index.html?semana=s13#implementacion) en la app. |
 | Horario de atención | [Bono](bono.qmd) a mano, opcional, en presencia del monitor y sin ayuda de tecnología. |
 | Antes de la semana 14 | Descargue su registro de intentos de la app y entréguelo donde indique la profesora. |
 
-## Artículos propuestos para la presentación
+## Artículos sugeridos para la presentación
 
-- Kool, van Hoof y Welling (2019), [*Attention, learn to solve routing problems!*](https://arxiv.org/abs/1803.08475) Es el modelo de atención que se usa en la clase, para problemas en los que todo se conoce antes de salir.
-- Iklassov, Sobirov, Solozabal y Takáč (2023), [*Reinforcement learning for solving stochastic vehicle routing problem*](https://arxiv.org/abs/2311.07708). Agrega demandas y costos de viaje inciertos, y compara con una metaheurística.
+Estos son los que mejor encajan en la semana. La página del [artículo](../../articulo/index.qmd) los describe, y también tiene la [guía de lectura](../../articulo/guia.qmd) y la [rúbrica](../../articulo/rubrica.qmd).
+
+- [Zhang y otros (2020)](../../articulo/index.qmd#zhang), programación de un taller.
+- [Iklassov y otros (2023)](../../articulo/index.qmd#iklassov), rutas con demanda y costos inciertos.
+- [Joe y Lau (2020)](../../articulo/index.qmd#joe), rutas con pedidos que llegan durante el día.
+- [Qin y otros (2020)](../../articulo/index.qmd#qin), asignación de viajes a conductores.
+
+El modelo de atención de la clase es de Kool, van Hoof y Welling (2019), [*Attention, learn to solve routing problems!*](https://arxiv.org/abs/1803.08475). Es una lectura complementaria.
 
 ## Al terminar la semana
 

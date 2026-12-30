@@ -40,8 +40,10 @@ modelamiento y de implementación, que le explican cada error y le indican qué 
 |:--|:-:|:-:|
 | Taller 1, sustentación oral | 7 | 25 % |
 | Taller 2, sustentación oral | 12 | 25 % |
-| Presentación de un artículo científico | 10, 11, 13 y 14 | 20 % |
+| [Presentación de un artículo científico](articulo/index.qmd) | 10, 11, 13 y 14 | 20 % |
 | Aplicación real, con IA como asistente | 16 | 30 % |
+
+El artículo lo escoge cada grupo entre los [sugeridos](articulo/index.qmd#sugeridos) o propone otro, y la forma de presentarlo es libre. Hay una [guía de lectura](articulo/guia.qmd) y una [rúbrica](articulo/rubrica.qmd).
 
 La aplicación real es el proyecto del curso. En la [semana 15](semanas/s15/index.qmd) se trabaja en él durante la clase, y en la [16](semanas/s16/index.qmd) se presenta.
 
